@@ -300,6 +300,29 @@ A homebrew condition (DAS Homebrew, a house module) uses them to act without pat
   verdict: null }`, where `natural` is the kept die. Set `verdict` to `true` (success) or `false`
   (failure): the outcome changes, the die and the total do not. Left `null`, the total against
   the DC decides. A `false` verdict skips the help offered after a failed save.
+- `dnd5e-combat.ammunitionHit(context)`: active GM, once per creature hit by an attack that fired
+  an ammunition item, after the resolution (and after the activities of its `ammunition` content
+  key). `context`: `{ ammunition, identifier, activity, actor, sourceToken, targetToken, critical,
+  damaged, resolution }`. `ammunition` is the round recorded by the attack message (rebuilt by
+  dnd5e when the last one was spent). Rare rounds the content key does not describe (Phoenix,
+  Deathbomb Arrow) are handled here; act through Foundry's documents.
+
+## Special ammunition
+
+The content key `ammunition`, set on an ammunition item (DAS Homebrew: the Special ammunition
+recipe), describes what an attack fired with it adds:
+
+```json
+{ "onHit": ["activityId000000"], "ifDamaged": true, "versus": ["dragon"], "exclude": ["undead"],
+  "damageType": "psychic", "noDamage": true, "advantage": "friendly",
+  "extraDamage": [{ "formula": "1d6", "damageType": "poison", "versus": ["plant"] }] }
+```
+
+- `onHit`: activities of the ammunition used against each creature hit (a save and its effects,
+  healing), only if the hit dealt damage (`ifDamaged`), against `versus`, never against `exclude`.
+- `damageType` turns the attack's physical damage into this type; `noDamage` cancels it.
+- `advantage`: Advantage against a `friendly` or a `wounded` creature.
+- `extraDamage`: dice added to the damage roll, optionally only against some creature types.
 
 ## Validation and limits
 

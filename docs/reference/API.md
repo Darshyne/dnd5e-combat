@@ -128,8 +128,8 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.content.recipes.factOptions` | _données (4 clés)_ |  |  |
 | `api.content.recipes.facts` | _données (25 clés)_ |  |  |
 | `api.content.recipes.fieldKinds` | _liste (11)_ |  |  |
-| `api.content.recipes.list` | _données (15 clés)_ |  |  |
-| `api.content.recipes.publicKeys` | _liste (7)_ |  |  |
+| `api.content.recipes.list` | _données (16 clés)_ |  |  |
+| `api.content.recipes.publicKeys` | _liste (8)_ |  |  |
 | `api.content.recipes.version` | _number_ |  |  |
 | `api.content.register` | `(source, table, { sources={} }={})` | `runtime/content.mjs` | Enregistre la table de contenu d'un autre module (voir l'en-tête). Validée entrée par entrée comme le contenu livré. @param {string} source L'id du module qui l'apporte. @param {Record<string, object>} table `{ identifi… |
 | `api.content.registered` | `()` | `content/index.mjs` | Ce qui est enregistré : `{ source: [identifiants] }`. |

@@ -387,6 +387,7 @@
   ],
   "hooks": [
     "dnd5e-combat.ammunition",
+    "dnd5e-combat.ammunitionHit",
     "dnd5e-combat.attackModifiers",
     "dnd5e-combat.attackTargetRules",
     "dnd5e-combat.awaiting",

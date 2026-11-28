@@ -11,6 +11,7 @@ import { unpreparedSpell } from "./resources.mjs";
 import { originItemOf, factsFor, comesFromItemEffect, weaponKind, swornEnemyOf, tokenOf } from "./facts.mjs";
 import { hasReactionAdvantage, takeReactionAdvantage, hasReactionDisadvantage, takeReactionDisadvantage } from "./marks.mjs";
 import { markModifiers } from "./mastery.mjs";
+import { ammunitionAdvantage } from "./ammo.mjs";
 import { exclusiveWeaponHindrances } from "../core/attack.mjs";
 import { isVanilla } from "./vanilla-state.mjs";
 import { shownActivityOf, usesHolderOf } from "./uses.mjs";
@@ -203,6 +204,9 @@ export function declaredAttackModifiers(sourceToken, targetToken, activity) {
   // §21 : les marques des bottes d'arme — Sape (Désavantage de l'attaquant), Coup vexant (Avantage contre cette cible).
   const marks = markModifiers(sourceToken, targetToken, activity);
   for ( const type of ["advantage", "disadvantage"] ) for ( const name of marks[type] ) if ( !out[type].includes(name) ) out[type].push(name);
+  // Special ammunition: Advantage against a friendly or a wounded creature (Healing, Bloodseeker Arrow).
+  const round = ammunitionAdvantage(sourceToken, targetToken, activity);
+  if ( round && !out.advantage.includes(round) ) out.advantage.push(round);
   const context = { source, target, sourceToken, targetToken, activity, advantage: [], disadvantage: [] };
   // Public hook `dnd5e-combat.attackModifiers(context)`: neighbours push the name of a reason into `advantage` or `disadvantage`
   // (a homebrew condition such as Exposed: attack rolls against the creature have Advantage).

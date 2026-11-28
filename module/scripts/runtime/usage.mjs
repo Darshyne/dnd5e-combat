@@ -6,9 +6,12 @@
  *
  *  - Emplacement de sort : celui que dnd5e propose s'il en reste, sinon le plus bas disponible au moins du niveau du sort
  *    (core/usage.mjs), et le niveau de lancement suit (`scaling`).
- *  - §106 : un sort qui peut se lancer plus haut (il reste un emplacement d'un niveau supérieur) garde la fenêtre de dnd5e, où se
- *    choisit le niveau — depuis la fiche notamment. Qui a déjà choisi l'emplacement la saute lui-même (`configure: false` : tiroir
- *    de la barre de darsh-dnd-ui), comme les utilisations du moteur.
+ *  - §106: a spell that can be cast higher (a slot of a higher level remains) keeps the dnd5e dialog, where the level is chosen —
+ *    from the sheet in particular. A caller that already chose the slot skips it itself (`configure: false`: the darsh-dnd-ui bar
+ *    drawer), like engine uses. A level picker registered by a neighboring module
+ *    (`api.ui.setLevelPicker`, the DAS UI drawer) then replaces this dialog for every spell that can be upcast; while registered,
+ *    a spell with no available slot neither opens nor launches (`blockedWithoutSlot`).
+ *  - A chosen damage type (Chromatic Orb…) is asked for before level and attack (`damageTypeFirstDialog`).
  *  - Plus de ressources (aucun emplacement, utilisations de l'activité ou de l'item épuisées) : §77, le MJ peut toujours lancer — une
  *    fenêtre d'avertissement le laisse lancer sans rien consommer, ou renoncer (que la fenêtre de dnd5e soit passée ou non) ; un
  *    joueur non — dnd5e refuse l'utilisation avec son propre avertissement.
@@ -27,6 +30,8 @@ import { movableZoneOf } from "./zones.mjs";
 import { route } from "./router.mjs";
 import { log, loc } from "./shared.mjs";
 import { summonChoicesOf, applySummonCount, applyPreferredActors, concentrationOn } from "../adapter/summons.mjs";
+import { askDamageType, damageTypeChoices } from "../adapter/messages.mjs";
+import { relaunchUse } from "./relaunch.mjs";
 
 export const AUTO_USAGE_SETTING = "autoUsage";
 
@@ -103,8 +108,119 @@ function placeAlways(activity, usageConfig) {
   }
 }
 
+/** The level picker from a neighboring module (DAS UI), on this client: `(activity, { level, slot }) => Promise<string|null>`. */
+let levelPicker = null;
+
+/**
+ * Registers (or removes with null) the level picker that replaces the dnd5e dialog when it only chooses the spell level
+ * (§106). It returns the chosen slot key (`spell3`, `pact`…), or null if the player cancels.
+ */
+export function setLevelPicker(fn) {
+  levelPicker = (typeof fn === "function") ? fn : null;
+  return !!levelPicker;
+}
+
+/**
+ * Registered picker, leveled spell that spends a slot, no slot available: the use stops there, with no dialog
+ * or targeting (nothing opens, nothing launches). Not for a confirmed or forced reroll (§77), or a spell that spends no slot.
+ */
+export function blockedWithoutSlot(activity, usageConfig) {
+  if ( !levelPicker || !activity?.requiresSpellSlot || (usageConfig?.consume?.spellSlot === false) ) return false;
+  const ours = usageConfig?.[MODULE_ID] ?? {};
+  if ( ours.forced || ours.confirmed ) return false;
+  const slots = activity.actor?.system.spells;
+  const level = Number(activity.item?.system.level) || 0;
+  if ( !slots || pickSpellSlot(slots, usageConfig?.spell?.slot ?? `spell${level}`, level) ) return false;
+  log(`${activity.item.name}: no spell slot left, nothing cast (level picker)`);
+  return true;
+}
+
+/**
+ * The “dialog” that replaces dnd5e's when the spell level is to be chosen (no other choice offered by that dialog
+ * alone, with a higher slot available) and a picker is registered; otherwise null. Same contract as
+ * `ActivityUsageDialog.create`: the completed configuration, or a rejection without error when canceled (dnd5e then uses nothing).
+ * A picker error returns control to the dnd5e dialog.
+ */
+export function levelChoiceDialog(activity, usageConfig, dialogConfig) {
+  const picker = levelPicker;
+  if ( !picker || !activity?.requiresSpellSlot || !usageConfig?.consume?.spellSlot || (usageConfig.scaling === false) ) return null;
+  if ( needsChoice(activity) ) return null;
+  const slots = activity.actor?.system.spells;
+  const level = Number(activity.item.system.level) || 0;
+  if ( !slots || !canCastHigher(slots, level) || !pickSpellSlot(slots, usageConfig.spell?.slot, level) ) return null;
+  const fallback = dialogConfig?.applicationClass;
+  return class LevelPicker {
+    static async create(act, config, options) {
+      let slot;
+      try { slot = await picker(act, { level, slot: config.spell?.slot ?? null }); }
+      catch(err) {
+        console.error(`${MODULE_ID} | level picker`, err);
+        if ( fallback?.create ) return fallback.create(act, config, options);
+        throw err;
+      }
+      const chosen = act.actor?.system.spells?.[slot];
+      // Reject without error, like a closed dnd5e dialog: launch nothing.
+      if ( !slot || !(chosen?.max > 0) ) throw undefined;   // eslint-disable-line no-throw-literal
+      config.spell = { ...(config.spell ?? {}), slot };
+      config.scaling = Math.max(0, (Number(chosen.level) || level) - level);
+      log(`${act.item.name}: level ${Number(chosen.level) || level} picked (${slot})`);
+      return config;
+    }
+  };
+}
+
+/**
+ * The damage type at use (Chromatic Orb, Dragon Breath…): asked before spell level and the attack roll,
+ * then stored on the use card (`damageTypePick`) where the damage roll reads it (adapter/messages.mjs, `chosenDamageType`).
+ * A “dialog” that asks the question, then passes control to `inner` (the level picker or dnd5e dialog), or returns
+ * the configuration when none should open. Cancel: nothing launches. Null if the type is already chosen (DAS UI Bar) or
+ * if there is no choice; without a dialog (`configure: false`, engine uses), the question remains at the damage roll.
+ */
+export function damageTypeFirstDialog(activity, usageConfig, dialogConfig, messageConfig, { inner=null }={}) {
+  if ( !dialogConfig?.configure ) return null;
+  const types = damageTypeChoices(activity);
+  if ( (types.length < 2) || types.includes(usageConfig?.[MODULE_ID]?.damageTypePick) ) return null;
+  return class DamageTypeFirst {
+    static async create(act, config, options) {
+      const type = await askDamageType(act, types, { atUse: true });
+      // Reject without error, like a closed dnd5e dialog: launch nothing.
+      if ( !type ) throw undefined;   // eslint-disable-line no-throw-literal
+      config[MODULE_ID] = { ...(config[MODULE_ID] ?? {}), damageTypePick: type };
+      if ( messageConfig ) foundry.utils.setProperty(messageConfig, `data.flags.${MODULE_ID}.damageTypePick`, type);
+      log(`${act.item.name}: ${type} damage picked`);
+      return inner?.create ? inner.create(act, config, options) : config;
+    }
+  };
+}
+
+/**
+ * The damage type at use when no use dialog opens (weapon attack, cantrip, pact weapon, Psychic Blades,
+ * or bar use without a dialog): the hook is synchronous — suspend, ask, then restart the use with the
+ * type (`damageTypePick`), before the attack. Cancel: nothing launches. Uses confirmed by the engine (AI, rerolls) and
+ * uses for an actor we do not own keep the question at the damage roll. Returns true if the use is suspended.
+ */
+function damageTypeBeforeUse(activity, usageConfig, dialogConfig, messageConfig) {
+  const ours = usageConfig?.[MODULE_ID] ?? {};
+  if ( (ours.confirmed && !ours.forced) || !activity?.actor?.isOwner ) return false;
+  const types = damageTypeChoices(activity);
+  if ( (types.length < 2) || types.includes(ours.damageTypePick) ) return false;
+  // The targets of the suspended use go along with the restart.
+  const targets = Array.from(game.user.targets);
+  askDamageType(activity, types, { atUse: true }).then(type => {
+    if ( !type ) return;
+    if ( !game.user.targets.size ) for ( const t of targets ) t.setTarget(true, { releaseOthers: false });
+    log(`${activity.item.name}: ${type} damage picked`);
+    return relaunchUse(activity, { ...usageConfig, [MODULE_ID]: { ...ours, damageTypePick: type } }, dialogConfig, messageConfig);
+  }).catch(err => console.error(`${MODULE_ID} | damage type at use`, err));
+  return true;
+}
+
 function onPreUse(activity, usageConfig, dialogConfig, messageConfig) {
   if ( !activity?.item ) return;
+  // When no use dialog is coming, ask for damage type here, before everything else (level, attack); with it,
+  // `damageTypeFirstDialog` asks for it first.
+  const noWindow = !dialogConfig?.configure || !activity._requiresConfigurationDialog?.(usageConfig);
+  if ( noWindow && !usageConfig[MODULE_ID]?.forced && damageTypeBeforeUse(activity, usageConfig, dialogConfig, messageConfig) ) return false;
   // §111 : une zone déplaçable déjà posée — l'utilisation la déplace (ui/pointer.mjs, §16.14), rien n'est lancé : ni emplacement
   // à choisir ou à corriger, ni « plus de charge » chez le MJ. Un appelant qui confirme d'office lance vraiment (même règle).
   if ( !usageConfig[MODULE_ID]?.confirmed && movableZoneOf(activity) ) return;
@@ -149,6 +265,7 @@ function onPreUse(activity, usageConfig, dialogConfig, messageConfig) {
     placeAlways(activity, usageConfig);
     return;
   }
+  if ( blockedWithoutSlot(activity, usageConfig) ) return false;
   let auto = !!dialogConfig?.configure && game.settings.get(MODULE_ID, AUTO_USAGE_SETTING) && !needsChoice(activity);
   let lacking = false;
   const slots = activity.actor?.system.spells;
@@ -163,15 +280,27 @@ function onPreUse(activity, usageConfig, dialogConfig, messageConfig) {
       log(`${activity.item.name}: no ${proposed} slot left, cast with ${slot}`);
     }
   }
-  // §106 : le niveau est un vrai choix — la fenêtre de dnd5e reste (avec l'emplacement corrigé ci-dessus, s'il l'a été).
+  // §106: the level is a real choice — the dnd5e dialog remains (with the slot corrected above, if it was),
+  // or a level picker registered by a neighboring module (`api.ui.setLevelPicker`) replaces it.
   if ( auto && !lacking && activity.requiresSpellSlot && usageConfig.consume?.spellSlot && (usageConfig.scaling !== false)
     && canCastHigher(slots, Number(activity.item.system.level) || 0) ) auto = false;
+  // The registered picker replaces the dialog for every spell that can be upcast, whether or not there is a use dialog.
+  if ( dialogConfig?.configure && !lacking ) {
+    const picker = levelChoiceDialog(activity, usageConfig, dialogConfig);
+    if ( picker ) { dialogConfig.applicationClass = picker; auto = false; }
+  }
   const slotLacking = lacking;
   if ( !lacking ) lacking = lacksUses(activity, usageConfig);
   // §77, §410 (issue #44, lot 3) : plus de ressources — plus de refus sec ni de fenêtre propre au MJ : ce qui manque est noté pour la
   // fenêtre de légalité (runtime/turn.mjs, inscrite après), qui le dit à tous, MJ et joueurs ; forcé, l'utilisation repart avec
   // `forced` (ci-dessus : rien n'est consommé, le sort à son niveau).
   if ( lacking ) usageConfig[MODULE_ID] = { ...(usageConfig[MODULE_ID] ?? {}), lacking: slotLacking ? "noSlot" : "noUses" };
+  // Damage type first: before level (the picker or dnd5e dialog held behind) and before attack.
+  if ( !lacking ) {
+    const first = damageTypeFirstDialog(activity, usageConfig, dialogConfig, messageConfig,
+      { inner: auto ? null : dialogConfig.applicationClass });
+    if ( first ) { dialogConfig.applicationClass = first; auto = false; }
+  }
   if ( auto ) dialogConfig.configure = false;
   placeAlways(activity, usageConfig);
 }

@@ -1,7 +1,6 @@
 /** Resolves Heroic Inspiration preferences and prompts on the owning player’s client. */
 
 import { MODULE_ID } from "../constants.mjs";
-import { heroicPrompt } from "../ui/heroic-prompt.mjs";
 import { rollerFor } from "./concentration.mjs";
 import { queryPlayer, waitLabel } from "./player-wait.mjs";
 import { HEROIC_MODES, liveDice } from "../core/heroic.mjs";
@@ -16,9 +15,17 @@ export const HEROIC_MAX_SECONDS = 60;
 /** Délai d'attente de la réponse d'un joueur (au-delà de celui de sa fenêtre). */
 const HEROIC_TIMEOUT = (HEROIC_MAX_SECONDS + 5) * 1000;
 
-/** Le réglage de ce client : « on », « failure » ou « off » (« on » s'il n'est pas lisible). */
 export const HEROIC_TYPES = Object.freeze({ attack: "heroicAttack", save: "heroicSave", check: "heroicCheck" });
 
+/** The pill placed by ui/heroic-prompt.mjs (the adapter does not import the interface). */
+let prompt = null;
+
+/** The interface registers its pill: `(actor, payload, seconds) => Promise<{ id } | null>`. */
+export function setHeroicPrompt(fn) {
+  prompt = (typeof fn === "function") ? fn : null;
+}
+
+/** Le réglage de ce client : « on », « failure » ou « off » (« on » s'il n'est pas lisible). */
 export function heroicMode(kind) {
   try {
     const mode = game.settings.get(MODULE_ID, HEROIC_TYPES[kind] ?? HEROIC_SETTING);
@@ -66,7 +73,7 @@ export function damageDice(rolls) {
 
 /**
  * Chez celui qui répond : son réglage d'abord (`failed` : le jet est raté — true, false, ou null quand l'issue n'est pas connue),
- * puis la pastille. Rend `{ id }` (« skip » : le réglage n'en veut pas).
+ * then the pill. Returns `{ id }` (“skip”: the setting does not request it).
  */
 export async function handleHeroicQuery(payload, { user=null }={}) {
   if (!payload?.kind || !Object.hasOwn(HEROIC_TYPES, payload.kind)) return { id: "skip" };
@@ -79,11 +86,11 @@ export async function handleHeroicQuery(payload, { user=null }={}) {
   const configured = game.settings.get(MODULE_ID, HEROIC_SECONDS_SETTING);
   const seconds = Number.isInteger(configured) && configured >= 1 && configured <= HEROIC_MAX_SECONDS
     ? configured : HEROIC_DEFAULT_SECONDS;
-  return heroicPrompt(actor, payload, seconds);
+  return prompt ? prompt(actor, payload, seconds) : { id: "skip" };
 }
 
 /**
- * Sans joueur propriétaire connecté, le jet est gardé et l’Inspiration reste disponible.
+ * With no connected owner player, the roll is kept and Inspiration remains available.
  */
 export async function askHeroic(actor, payload) {
   const userId = rollerFor(actor);

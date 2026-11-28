@@ -455,7 +455,7 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
     });
     return false;
   }
-  for ( const key of ["choice", "attackMode", "saveChoice", "legendary", "autoReact", "recast", "cost", "damageType", "order", "cleave", "metamagic", "basicChoice", "ammunition", "overridden", "forcedThrough", "potionMode", "administer"] ) {
+  for ( const key of ["choice", "attackMode", "saveChoice", "legendary", "autoReact", "recast", "cost", "damageType", "damageTypePick", "order", "cleave", "metamagic", "basicChoice", "ammunition", "overridden", "forcedThrough", "potionMode", "administer"] ) {
     const value = usageConfig[MODULE_ID]?.[key];
     if ( value && messageConfig ) foundry.utils.setProperty(messageConfig, `data.flags.${MODULE_ID}.${key}`, value);
   }

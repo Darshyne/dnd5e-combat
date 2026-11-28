@@ -83,7 +83,8 @@ function configureD20Thresholds(config, rollConfig) {
   const low = options.criticalFailure ?? 1;
   const request = { actor, item: activity?.item ?? null, activity,
     kind: config.hookNames?.[0] ?? "d20Test", high, low };
-  Hooks.callAll(MODULE_ID + ".criticalThresholds", request);
+  // Before a d20 roll: an extension can change `request.high` / `request.low`, and the critical success and failure thresholds.
+  Hooks.callAll(`${MODULE_ID}.criticalThresholds`, request);
   if (!Number.isInteger(request.high) || !Number.isInteger(request.low)
     || request.low < 1 || request.high > 20 || request.low >= request.high) return;
   if (request.high !== high) options.criticalSuccess = request.high;
@@ -98,7 +99,8 @@ function publishCriticalRoll(message, _options, userId) {
   for (const roll of message.rolls ?? []) {
     if (!(roll instanceof CONFIG.Dice.D20Roll)) continue;
     const outcome = roll.isFumble === true ? "failure" : roll.isCritical === true ? "success" : null;
-    if (outcome) Hooks.callAll(MODULE_ID + ".criticalRoll", {
+    // A critical success or critical failure d20 posted by this client: `outcome` is “success” or “failure”.
+    if (outcome) Hooks.callAll(`${MODULE_ID}.criticalRoll`, {
       actor, item: activity?.item ?? null, activity, message, roll, outcome, natural: roll.d20?.total
     });
   }

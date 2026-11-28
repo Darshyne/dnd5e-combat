@@ -4,7 +4,7 @@
 
 ## Hooks émis par le moteur
 
-43 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
+45 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
 `Hooks.call` — un écouteur qui rend `false` arrête la suite. La description est le commentaire placé juste avant la constante
 qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a un) ; les § renvoient au journal.
 
@@ -19,6 +19,8 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 | `dnd5e-combat.conesChanged` |  |  | `runtime/vision.mjs` | §182 | §182 : sur chaque client, quand le réglage des cônes de vision hors combat (créatures du MJ) ou celui de leurs angles par type de créature change : `dnd5e-combat.conesChanged`, sans argument — les cônes affichés se rede… |
 | `dnd5e-combat.creatureDefeated` |  | `{ token, actor: token.actor, combat: combatOf(token), cause }` | `runtime/combat-outcome.mjs` | §555 | §555: on the active GM, when a creature becomes defeated — the `dead` status (Foundry's DEFEATED) placed on it, or the tracker's « defeated » ticked: `({ token, actor, combat, cause })` — `token` the TokenDocument, `com… |
 | `dnd5e-combat.criticalHit` |  | `decision` | `adapter/criticals.mjs` | §207 | §207 : sur le client de l'attaquant, sur un coup critique, avant les dégâts : `(decision)`, `{ actor, activity, target, mode }`. Un écouteur peut changer `decision.mode` : « standard » (dés doublés), « choice », « table… |
+| `dnd5e-combat.criticalRoll` |  | `{ actor, item: activity?.item ?? null, activity, message, roll, outcome, natural: roll.d2…` | `runtime/criticals.mjs` |  | A critical success or critical failure d20 posted by this client: `outcome` is “success” or “failure”. |
+| `dnd5e-combat.criticalThresholds` |  | `request` | `runtime/criticals.mjs` |  | Before a d20 roll: an extension can change `request.high` / `request.low`, and the critical success and failure thresholds. |
 | `dnd5e-combat.debug` |  | `debugApi` | `runtime/debug.mjs` | §380 | §380 : sur chaque client, au `setup` de Foundry (même moteur en veille) : `(debugApi)`, le débogueur — un voisin s'y déclare (`register`) et ajoute ses gestes à la piste (`trail`). |
 | `dnd5e-combat.debugProbe` |  | `{ message }` | `runtime/testing-debug.mjs` |  | Une sonde pour les scénarios : un inscrit du routeur qui échoue exprès (message « DAS debug probe … »). |
 | `dnd5e-combat.doorMenu` |  | `entries, context` | `ui/pointer-menu.mjs` | §247 | §247 : sur le client qui construit le menu d'une porte (clic droit, `api.ui.doorMenu`), hook `dnd5e-combat.doorMenu` : `(entries, { token, wall })` — `wall` le WallDocument ; pousser `{ icon, label, run(event) }` (une p… |
@@ -105,7 +107,7 @@ contexte du moment) et sert de clé `on` aux déclarations de contenu.
 
 ## Hooks écoutés, dans l'ordre d'appel
 
-149 hooks, relevés par `api.routes()` sur le module chargé au niveau d'automatisation « full ». Un seul écouteur par hook
+152 hooks, relevés par `api.routes()` sur le module chargé au niveau d'automatisation « full ». Un seul écouteur par hook
 (`runtime/router.mjs`) appelle les inscrits dans cet ordre, qui est celui des `register…()` de `dnd5e-combat.mjs`. **MJ** : l'inscrit
 ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendant `false`.
 
@@ -273,14 +275,14 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 4. targets released
 5. Flurry of Blows: targeting not opened
 6. budget: spending not recorded _(MJ)_
-7. Dispel Magic: nothing dispelled _(MJ)_
-8. trace or mark not handled _(MJ)_
-9. manual roll mode: GM not told _(MJ)_
-10. granted activity not given _(MJ)_
-11. backfire: explosion chance not rolled _(MJ)_
-12. weapon mastery: mark not used up _(MJ)_
-13. maneuver: Bait and Switch or Commander's Strike not played _(MJ)_
-14. Heroic Inspiration not offered on Initiative _(MJ)_
+7. critical d20 result for extensions
+8. Dispel Magic: nothing dispelled _(MJ)_
+9. trace or mark not handled _(MJ)_
+10. manual roll mode: GM not told _(MJ)_
+11. granted activity not given _(MJ)_
+12. backfire: explosion chance not rolled _(MJ)_
+13. weapon mastery: mark not used up _(MJ)_
+14. maneuver: Bait and Switch or Commander's Strike not played _(MJ)_
 15. Initiative d20 not rerolled _(MJ)_
 16. effect end when the caster targets another creature: not judged _(MJ)_
 17. Rage: upkeep not recorded _(MJ)_
@@ -534,7 +536,8 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 ### `dnd5e-combat.factionsChanged`
 
 1. auras: recalculation requested
-2. factions: window refresh
+2. chat: faction colors changed
+3. factions: window refresh
 
 ### `dnd5e-combat.gmQueue`
 
@@ -674,9 +677,14 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 1. attack roll range _(stop)_
 
+### `dnd5e.postBuildD20TestRollConfig`
+
+1. critical thresholds for extensions
+
 ### `dnd5e.postDamageRollConfiguration`
 
 1. critical hit: extra dice apart for the critical targets (#269) _(stop)_
+2. NPC average damage
 
 ### `dnd5e.postSummon`
 
@@ -793,6 +801,10 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 1. Mage Slayer: concentration _(stop)_
 
+### `dnd5e.preRollD20TestV2`
+
+1. Heroic Inspiration: pill not closed
+
 ### `dnd5e.preRollDamageV2`
 
 1. healing dice at their maximum _(stop)_
@@ -814,6 +826,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 17. maneuver: promised die _(stop)_
 18. Toll the Dead: target's dice _(stop)_
 19. off hand: Two-Weapon Fighting _(stop)_
+20. Heroic Inspiration: pill not closed
 
 ### `dnd5e.preRollDeathSaveV2`
 
@@ -867,6 +880,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 21. ground item: area placed on use, copy kept
 22. light object: placed on cast _(stop)_
 23. light source: dnd5e consumption not skipped
+24. Heroic Inspiration: pill not closed
 
 ### `dnd5e.preUseLinkedSpell`
 
@@ -1204,9 +1218,10 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 14. granted speed not synced _(MJ)_
 15. hearing: ranges to read again
 16. Wild Shape: end at 0 Hit Points _(MJ)_
-17. perception: Devil's Sight or blind hearing not granted after an update
-18. weapon mastery window not refreshed
-19. sneak: cones redrawn
+17. chat: speaker faction changed
+18. perception: Devil's Sight or blind hearing not granted after an update
+19. weapon mastery window not refreshed
+20. sneak: cones redrawn
 
 ### `updateAmbientLight`
 
@@ -1310,10 +1325,15 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 14. burning: flammable zone not ignited by a burning creature _(MJ)_
 15. combat launch: seen creature not shown _(MJ)_
 16. passive perception _(MJ)_
-17. tracker: movement
-18. perception: Devil's Sight or blind hearing not granted after an update
+17. chat: speaker faction changed
+18. tracker: movement
 19. perception: Devil's Sight or blind hearing not granted after an update
-20. sneak: cones redrawn
+20. perception: Devil's Sight or blind hearing not granted after an update
+21. sneak: cones redrawn
+
+### `updateUser`
+
+1. chat: player colors changed
 
 ### `updateWall`
 
@@ -1332,9 +1352,3 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 1. debug: relay
 2. awaiting: a disconnected user's prompts not cleared
 3. GM queue: a roll due by a player who left
-
-### Critical d20 rolls
-
-- `dnd5e-combat.criticalThresholds` receives `{ actor, item, activity, kind, high, low }` after the D&D 5e roll configuration is built. Listeners may change the inclusive integer thresholds for this roll, with `1 <= low < high <= 20`. The actor, item and activity allow a listener to limit a rule to particular abilities. Changing a threshold does not by itself change a saving throw DC or grant an automatic hit.
-- `dnd5e-combat.criticalRoll` receives `{ actor, item, activity, message, roll, outcome, natural }` on the client that posted the chat message. The outcome is `"success"` or `"failure"` and describes the posted die. It does not describe the final per-target combat outcome after reactions or rerolls.
-- `dnd5e-combat.criticalHit` still controls the damage treatment of a confirmed hit. Set `mode` to `"maxDice"` for a normal roll plus maximized extra dice.

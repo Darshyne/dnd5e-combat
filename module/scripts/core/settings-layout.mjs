@@ -20,7 +20,7 @@ export const SETTINGS_TABS = Object.freeze([
   { id: "general", icon: "fa-solid fa-dragon", keys: ["automationLevel", "refusalMode", "silentGMOverride", "reactionPrompts", "damageFlow", "theaterOfMind", "etherealPlane", "provideBasicActions", "autoUsage", "autoTranslate", "dataFixes", "realTimeClock", "groupRollSeconds", "inlineChecksEngine", "combatLaunchButton", "sidebarButton"],
     groups: [
       g("automation", "fa-solid fa-gauge", ["automationLevel", "theaterOfMind", "autoUsage", "provideBasicActions"]),
-      g("flow", "fa-solid fa-sliders", ["refusalMode", "silentGMOverride", "reactionPrompts", "damageFlow"]),   // §417 : comment le moteur s'y prend — refus (puis réactions, dégâts)
+      g("flow", "fa-solid fa-sliders", ["refusalMode", "silentGMOverride", "reactionPrompts", "damageFlow"]),   // §417: how the engine proceeds — refusal (then reactions, damage)
       g("ethereal", "fa-solid fa-ghost", ["etherealPlane"]),
       g("data", "fa-solid fa-language", ["autoTranslate", "dataFixes"]),
       g("time", "fa-solid fa-clock", ["realTimeClock"]),
@@ -72,17 +72,18 @@ export const SETTINGS_TABS = Object.freeze([
     tools: [{ id: "factions", icon: "fa-solid fa-flag" }] },
   { id: "mouse", icon: "fa-solid fa-crosshairs",
     keys: ["clickToAttack", "targetingMode", "fastAttack", "quickRolls", "ammoPrompt", "releaseTargets", "situationalCursor", "targetingBanner",
-      "closeSheetOnUse", "hitChance", "hitChancePlayers", "coverPreview", "attackLine", "attackLineMelee"],
+      "closeSheetOnUse", "rangedApproach", "rangeDisplay", "rangeDisplayOutOfCombat", "rangeShape", "hitChance", "hitChancePlayers", "coverPreview", "attackLine", "attackLineMelee"],
     groups: [
-      g("clickAttack", "fa-solid fa-hand-pointer", ["clickToAttack", "fastAttack", "quickRolls", "ammoPrompt"]),
-      g("targeting", "fa-solid fa-crosshairs", ["targetingMode", "releaseTargets", "targetingBanner", "situationalCursor"]),
+      g("clickAttack", "fa-solid fa-hand-pointer", ["clickToAttack", "fastAttack", "quickRolls", "ammoPrompt", "rangedApproach"]),
+      g("targeting", "fa-solid fa-crosshairs", ["targetingMode", "releaseTargets", "targetingBanner", "situationalCursor", "rangeDisplay", "rangeDisplayOutOfCombat", "rangeShape"],
+        { sub: { rangeDisplayOutOfCombat: offIf("rangeDisplay", false), rangeShape: offIf("rangeDisplay", false) } }),
       g("hitChance", "fa-solid fa-percent", ["hitChance", "hitChancePlayers", "coverPreview", "attackLine", "attackLineMelee"]),
       g("sheet", "fa-solid fa-id-card", ["closeSheetOnUse"])
     ] },
   { id: "chat", icon: "fa-solid fa-comments",
-    keys: ["chatLight", "chatCompact", "chatRows", "chatPlayerColors", "chatPurgeMax", "chatPurgeKeep", "syncAnimations", "animationWait", "gmAlerts", "gmAlertBanner", "gmAlertSeconds", "forcedAlerts", "overrideVisibility"],
+    keys: ["chatLight", "chatCompact", "chatRows", "chatPlayerColors", "chatPlayerBackground", "chatPurgeMax", "chatPurgeKeep", "syncAnimations", "animationWait", "gmAlerts", "gmAlertBanner", "gmAlertSeconds", "forcedAlerts", "overrideVisibility"],
     groups: [
-      g("cards", "fa-solid fa-message", ["chatLight", "chatCompact", "chatRows", "chatPlayerColors"]),
+      g("cards", "fa-solid fa-message", ["chatLight", "chatCompact", "chatRows", "chatPlayerColors", "chatPlayerBackground"]),
       g("purge", "fa-solid fa-broom", ["chatPurgeMax", "chatPurgeKeep"]),
       g("animations", "fa-solid fa-wand-sparkles", ["syncAnimations", "animationWait"], { sub: { animationWait: offIf("syncAnimations", false) } }),
       g("gmAlerts", "fa-solid fa-triangle-exclamation", ["gmAlerts", "gmAlertBanner", "gmAlertSeconds", "forcedAlerts", "overrideVisibility"],

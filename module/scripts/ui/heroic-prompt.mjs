@@ -1,7 +1,22 @@
 
+import { setHeroicPrompt } from "../adapter/heroic.mjs";
+import { route } from "../runtime/router.mjs";
 import { loc } from "../runtime/shared.mjs";
 
 let dismissCurrent;
+
+/** A new action or roll closes the open pill (the original roll is kept). */
+function dismissOpen() {
+  dismissCurrent?.();
+}
+
+/** Registers the pill with the adapter and its closures with the router. */
+export function registerHeroicUI() {
+  setHeroicPrompt(heroicPrompt);
+  for ( const hook of ["dnd5e.preUseActivity", "dnd5e.preRollD20TestV2", "dnd5e.preRollDamageV2"] ) {
+    route(hook, dismissOpen, { label: "Heroic Inspiration: pill not closed" });
+  }
+}
 
 /** One heroism prompt per client. Esc and new actions keep the original roll. */
 export function heroicPrompt(actor, { options }, seconds) {
@@ -30,8 +45,6 @@ export function heroicPrompt(actor, { options }, seconds) {
     let finished = false;
     const events = new AbortController();
     const dismiss = () => finish(null);
-    const hooks = ["dnd5e.preUseActivity", "dnd5e.preRollD20TestV2", "dnd5e.preRollDamageV2"];
-    const subscriptions = hooks.map(hook => [hook, Hooks.on(hook, dismiss)]);
     const timeout = setTimeout(dismiss, seconds * 1000);
     dismissCurrent = dismiss;
 
@@ -41,7 +54,6 @@ export function heroicPrompt(actor, { options }, seconds) {
       clearTimeout(timeout);
       cancelAnimationFrame(frame);
       events.abort();
-      for (const [hook, handler] of subscriptions) Hooks.off(hook, handler);
       if (dismissCurrent === dismiss) dismissCurrent = undefined;
       dock.remove();
       resolve(id === null ? null : { id });

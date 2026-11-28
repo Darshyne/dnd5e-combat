@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-139 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
+151 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
 `client` = ce poste, `user` = ce joueur. **Onglet** : celui de la fenêtre de réglages DAS (`core/settings-layout.mjs`) ; sans onglet,
 le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêtre dédiée). Le libellé est celui de `lang/fr.json`.
 
@@ -24,6 +24,7 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `realTimeClock` | Horloge en temps réel hors combat | world | Boolean | `false` |  | `runtime/clock.mjs` |
 | `refusalMode` | Action impossible | world | String | `"level"` | level, window, notice, strict, off | `runtime/forced.mjs` |
 | `sidebarButton` | Bouton DAS dans l'onglet Réglages | client | Boolean | `true` |  | `ui/settings.mjs` |
+| `silentGMOverride` | Forcer silencieusement en tant que MJ | world | Boolean | `false` |  | `runtime/forced.mjs` |
 | `theaterOfMind` | Théâtre de l'esprit | world | Boolean | `false` |  | `runtime/theater.mjs` |
 
 ## Onglet `combat`
@@ -35,7 +36,7 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `combatWindowSeconds` | Délai des fenêtres du combat (secondes) | world | Number | `10` |  | `runtime/basics.mjs` |
 | `combatWindowUnlimited` | Fenêtres du combat sans délai | world | Boolean | `false` |  | `runtime/player-waits.mjs` |
 | `cover` | Abri | world | Boolean | `true` |  | `runtime/vision.mjs` |
-| `criticalMode` | Coups critiques | world | String | `"standard"` | standard, choice, table | `runtime/criticals.mjs` |
+| `criticalMode` | Coups critiques | world | String | `"standard"` | standard, maxDice, choice, table | `runtime/criticals.mjs` |
 | `criticalNpc` | Table de critiques pour les PNJ aussi | world | Boolean | `false` |  | `runtime/criticals.mjs` |
 | `criticalTable` | Table de critiques | world | String | `""` |  | `runtime/criticals.mjs` |
 | `critMargin` | Critique en dépassant la CA | world | Number | `0` |  | `runtime/criticals.mjs` |
@@ -43,10 +44,14 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `flanking` | Prise en tenaille (règle maison) | world | String | `"off"` | off, advantage | `runtime/flanking.mjs` |
 | `flankingConga` | Prise en tenaille : pas de tenaille en chaîne | world | Boolean | `false` |  | `runtime/flanking.mjs` |
 | `flankingSide` | Prise en tenaille : qui en profite | world | String | `"all"` | all, pc, npc | `runtime/flanking.mjs` |
-| `heroicInspiration` | Inspiration héroïque (ce poste) | client | String | `"on"` | on, failure, off | `runtime/heroic.mjs` |
+| `heroicAttack` | Inspiration héroïque sur les jets d’attaque | client | String | `"on"` | off, failure, on | `runtime/heroic.mjs` |
+| `heroicCheck` | Inspiration héroïque sur les jets de compétence | client | String | `"on"` | off, failure, on | `runtime/heroic.mjs` |
+| `heroicPromptSeconds` | Durée de la demande (secondes) | client | Number | `10` |  | `runtime/heroic.mjs` |
+| `heroicSave` | Inspiration héroïque sur les jets de sauvegarde | client | String | `"on"` | off, failure, on | `runtime/heroic.mjs` |
 | `legendaryResistance` | Résistance légendaire (PNJ) | world | String | `"ask"` | ask, always, never | `runtime/basics.mjs` |
 | `masteryRules` | Bottes d'arme : nombre et changements | world | Boolean | `true` |  | `runtime/mastery-choices.mjs` |
 | `nonLethalMenu` | Coups non létaux dans le menu contextuel | world | Boolean | `false` |  | `ui/pointer.mjs` |
+| `npcAverageDamage` | Dégâts moyens des PNJ | world | Boolean | `false` |  | `runtime/criticals.mjs` |
 | `npcSaveChoice` | Sauvegarde au choix de la cible (PNJ) | world | String | `"ask"` | ask, best | `runtime/basics.mjs` |
 | `portent` | Présage du Devin | world | Boolean | `true` |  | `runtime/portent.mjs` |
 | `potionHealing` | Potions de soins : action Bonus ou action (règle maison) | world | Boolean | `false` |  | `runtime/potion-choice.mjs` |
@@ -108,6 +113,10 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `hitChance` | Chance de toucher au survol | client | Boolean | `true` |  | `ui/hitchance.mjs` |
 | `hitChancePlayers` | Chance de toucher : ce que voient les joueurs | world | String | `"full"` | full, percent, advantage, off | `ui/hitchance.mjs` |
 | `quickRolls` | Jets sans fenêtre (attaque, dégâts, soins) | client | Boolean | `true` |  | `ui/pointer.mjs` |
+| `rangedApproach` | Approcher pour les actions à distance | client | Boolean | `true` |  | `ui/pointer.mjs` |
+| `rangeDisplay` | Afficher la portée des actions | client | Boolean | `true` |  | `ui/pointer.mjs` |
+| `rangeDisplayOutOfCombat` | Afficher la portée hors combat | client | Boolean | `true` |  | `ui/pointer.mjs` |
+| `rangeShape` | Forme de la portée | client | String | `"circle"` | circle, grid | `ui/pointer.mjs` |
 | `releaseTargets` | Relâcher les cibles automatiquement | client | Boolean | `true` |  | `ui/pointer.mjs` |
 | `situationalCursor` | Curseur selon la situation | client | Boolean | `true` |  | `ui/pointer.mjs` |
 | `targetingBanner` | Visée : bandeau de consigne | client | Boolean | `true` |  | `ui/pointer.mjs` |
@@ -120,6 +129,8 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `animationWait` | Attente maximale d'une animation | world | Number | `3` |  | `runtime/animations.mjs` |
 | `chatCompact` | Carte unique par action | world | Boolean | `true` |  | `ui/compact.mjs` |
 | `chatLight` | Journal de chat allégé | world | Boolean | `true` |  | `runtime/engine.mjs` |
+| `chatPlayerBackground` | Fond des cartes des PJ | world | String | `"user"` | user, party | `ui/chat.mjs` |
+| `chatPlayerColors` | Couleurs des factions et joueurs dans le chat | world | Boolean | `false` |  | `ui/chat.mjs` |
 | `chatPurgeKeep` | Purge du journal : messages gardés | world | Number | `150` |  | `runtime/purge.mjs` |
 | `chatPurgeMax` | Purge du journal : au-delà de | world | Number | `300` |  | `runtime/purge.mjs` |
 | `chatRows` | Une rangée par cible | world | Boolean | `false` |  | `ui/chat.mjs` |
@@ -186,6 +197,7 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `factions` |  | world | Object | `{"factions":[{"id":"party","color":"#3a…` |  | `runtime/factions.mjs` |
 | `floatCoreMuted` |  | world | Boolean | `false` |  | `ui/feedback.mjs` |
 | `floatTheme` |  | world | Object | `{}` |  | `ui/feedback.mjs` |
+| `heroicInspiration` |  | client | String | `"on"` |  | `runtime/heroic.mjs` |
 | `itemReports` |  | world | Object | `{}` |  | `ui/automation.mjs` |
 | `summonPermissionsSeen` |  | world | String | `""` |  | `ui/summon-permissions.mjs` |
 | `welcomeSeen` |  | world | String | `""` |  | `ui/welcome.mjs` |

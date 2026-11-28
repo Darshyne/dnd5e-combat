@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-355 fonctions dans 35 groupes, relevées sur l'objet réel du module chargé. La description est le
+363 fonctions dans 35 groupes, relevées sur l'objet réel du module chargé. La description est le
 commentaire de la fonction dans le code (début seulement) ; le fichier est relatif à `module/scripts/`. Les valeurs non
 fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de test du connecteur, MJ seulement.
 
@@ -90,7 +90,9 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 |---|---|---|---|
 | `api.combat.addEvent` | `({ combat=game.combat, name, img=null, initiative=20, rounds=1, key=null, data={}, hidden=false }={})` | `runtime/combat-events.mjs` | Ajouter un évènement au combat. `rounds` : combien de rounds il joue à partir du round courant (1 par défaut : ce round seulement ; null : jusqu'à ce qu'on le retire). Un évènement de même `key` déjà là est remplacé. @r… |
 | `api.combat.events` | `(combat=game.combat)` | `runtime/combat-events.mjs` | Les évènements d'un combat. |
+| `api.combat.isDead` | `(combatant)` | `runtime/combat-events.mjs` | A dead combatant to remove from initiative? A creature dead according to engine rules, never an event or member of the PC party (a PC or something owned by a player): down or dead, it remains in combat. |
 | `api.combat.isEvent` | `(combatant)` | `runtime/combat-events.mjs` | Un évènement du combat (pas une créature) ? |
+| `api.combat.removeDead` | `(combat=game.combat)` | `runtime/combat-events.mjs` | Removes from combat creatures dead according to engine rules, without deleting their tokens or actors. GM only. Creatures still alive at 0 HP, the PC party and events remain; Foundry adjusts the current turn. @returns {… |
 | `api.combat.removeEvent` | `(target, combat=game.combat)` | `runtime/combat-events.mjs` | Retirer un évènement (par sa clé ou le combattant). |
 
 ## `api.combatLaunch`
@@ -226,7 +228,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | Chemin | Signature | Fichier | Description |
 |---|---|---|---|
 | `api.heroic.has` | `(actor)` | `adapter/heroic.mjs` | Le personnage joueur a-t-il l'Inspiration héroïque ? |
-| `api.heroic.mode` | `()` | `adapter/heroic.mjs` | Le réglage de ce client : « on », « failure » ou « off » (« on » s'il n'est pas lisible). |
+| `api.heroic.mode` | `(kind)` | `adapter/heroic.mjs` | Le réglage de ce client : « on », « failure » ou « off » (« on » s'il n'est pas lisible). |
 | `api.heroic.set` | `(actor, on)` | `dnd5e-combat.mjs` | MJ : donne (`on` vrai) ou retire l'Inspiration héroïque d'un personnage joueur, avec une carte de chat → vrai si elle a changé. |
 
 ## `api.mastery`
@@ -501,9 +503,12 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.ui.budget` | `(combatant)` | `ui/api.mjs` | Le budget du tour d'un combattant, tel que le moteur le juge : une action reste disponible tant que l'action Attaquer a des attaques à donner ; la réaction suit « pas deux dans le même tour » (§19.6). null hors d'un com… |
 | `api.ui.carriedLight` | `(item)` | `ui/api.mjs` | L'état d'une source de lumière portée (item ou uuid) : `{ uuid, name, img, lit, left, full, fuel }`, ou null si l'item n'en est pas une. |
 | `api.ui.carriedLights` | `(actor)` | `ui/api.mjs` | §121 : `carriedLights(actor)` — les sources de lumière portées de l'acteur : `{ uuid, name, img, lit, left, full, fuel }` (`left`, `full` en secondes ou null ; `fuel` : `{ identifier, name, quantity }` ou null). `toggle… |
+| `api.ui.castPreview` | `(activity, level)` | `ui/api.mjs` | `castPreview(activity, level)`: a spell cast with a level-`level` slot (activity or uuid) — `{ level, scaling, range, damage, targets, projectiles, duration, concentration }`, damage scaled by dnd5e, and targets, projec… |
 | `api.ui.cell` | `(activity)` | `ui/api.mjs` | §205 : les raisons (`issues`) et le coût (`cost`) d'une case d'interface en un seul calcul. Les deux passent par `useIssues` : une barre qui les demandait séparément le faisait deux fois par case (28 cases : ~14 ms chac… |
+| `api.ui.clearRange` | `()` | `ui/api.mjs` | `clearRange()`: end of hover — clears the range outline on this client, or restores that of targeting or area placement in progress (an action launched without a dialog from the bar opens targeting before the mouse leav… |
 | `api.ui.cost` | `(activity)` | `ui/api.mjs` | §137 : ce que coûterait cette activité au budget du tour, tel que le moteur le jugera — « action », « bonus », « reaction », autre chose ou null. Diffère de l'activation de la donnée quand une règle la change (Observate… |
 | `api.ui.cover` | `(attacker, target, activity, options={})` | `ui/api.mjs` | #33 : l'abri qu'aurait `target` contre une attaque de `attacker` avec `activity`, tel que CE client peut le montrer — le calcul du verdict, mais un joueur ne compte que les créatures qu'il voit (l'invisible ne se trahit… |
+| `api.ui.damageTypeChoices` | `(activity)` | `adapter/messages.mjs` | Les types au choix d'une activité (Orbe chromatique : acide, froid, feu… ; Étincelle divine : nécrotique ou radiant) : ceux de la première part de dégâts qui en propose plusieurs (`DamageData#types`, un Set). dnd5e ne l… |
 | `api.ui.doorMenu` | `(wall)` | `ui/pointer-menu.mjs` | Le menu d'une porte (`wall` : Wall, WallDocument ou id) et celui d'une case (`point` : `{ x, y }` de la scène) pour le token en main, comme `menuEntriesFor` : les mêmes entrées que le clic droit, celles des voisins comp… |
 | `api.ui.globalLight` | `()` | `ui/illumination.mjs` | Ce que donne la lumière globale de la scène affichée, selon les règles du moteur (§16.52 : plage d'obscurité, « vive », crépuscule) — pour un module d'affichage qui veut le même « plein jour » que les règles (`api.ui.gl… |
 | `api.ui.groundMenu` | `(point)` | `ui/pointer-menu.mjs` | Le menu d'une case (`point` : `{ x, y }` de la scène) pour le token en main : `[{ icon, label, run }]`, voisins compris ; vide sans token en main. |
@@ -514,6 +519,9 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.ui.multiattackLeft` | `(actor)` | `ui/api.mjs` | §18.19 : ce qui reste des Attaques multiples ouvertes ce tour par cet acteur — uuids des items encore jouables (`left`), de ceux du plan qui n'ont plus rien (`spent`), noms des premiers. null sans plan ouvert. @param {A… |
 | `api.ui.potion` | `(activity)` | `ui/api.mjs` | Issue #31 : `potion(activity)` — la règle maison des potions de soins (réglage `potionHealing`) : null si elle ne s'applique pas (réglage coupé, autre chose qu'une potion de soins en action Bonus) ; sinon `{ ask, mode,… |
 | `api.ui.ritual` | `(activity)` | `ui/api.mjs` | §139 : comment ce sort se lancerait maintenant — « ritual » : en rituel d'office (sans emplacement, même non préparé avec Savoir rituel) ; « ask » : le joueur choisira rituel ou emplacement ; « none » : comme d'habitude… |
+| `api.ui.setDamageTypePicker` | `(fn)` | `adapter/damage-type-picker.mjs` | Register (or remove with null) the picker `fn(activity, { types, fallback, signal })`: it returns the chosen type, or null to cancel (the first type, as when a dialog is left unanswered). Returns true if registered. |
+| `api.ui.setLevelPicker` | `(fn)` | `runtime/usage.mjs` | Registers (or removes with null) the level picker that replaces the dnd5e dialog when it only chooses the spell level (§106). It returns the chosen slot key (`spell3`, `pact`…), or null if the player cancels. |
+| `api.ui.showRange` | `(token, activity, options={})` | `ui/api.mjs` | Range of an activity around the acting token — called by an interface when hovering an action. `token` and `activity` accept a UUID or document (or rendered Token). Display respects `rangeDisplay` and `rangeDisplayOutOf… |
 | `api.ui.spellWeapons` | `(actor)` | `ui/api.mjs` | §554: the actor's active spell weapons (a spell that puts an attack in hand while it lasts: Flame Blade, Produce Flame) — `[{ uuid, item, itemId, activityId, effect, name, img, level, favorite }]`, `uuid` the attack act… |
 | `api.ui.targeting` | `()` | `ui/pointer.mjs` | §118 : la visée que ce client attend, pour les modules voisins (`api.ui.targeting()`) — tant qu'elle est ouverte, le clic gauche est au moteur, quel que soit ce qu'il y a sous la souris (cadavre, coffre, marchand). `{ t… |
 | `api.ui.timer` | `({ token, seconds, label="", icon="gear", id=null }={})` | `ui/timers.mjs` | Lance une minuterie au-dessus d'un token, chez tous les clients connectés. @param {{token: TokenDocument\|Token\|string, seconds: number, label?: string, icon?: string, id?: string}} options @returns {{id: string, done: P… |

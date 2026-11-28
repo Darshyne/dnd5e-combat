@@ -7,10 +7,10 @@ import { HEROIC_QUERY, HEROIC_SETTING, HEROIC_TYPES, HEROIC_SECONDS_SETTING, HER
 import { route } from "./router.mjs";
 import { loc, log, notice, tokenOfActor, waitForDice } from "./shared.mjs";
 
-/** Le résultat de la question posée sur un jet (un `Roll`), pour les dés qui attendent leur tour. */
+/** The result of the prompt for a roll (`Roll`), for dice waiting their turn. */
 const pending = new WeakMap();
 
-/** Les dés d'après le jet attendent que l'Inspiration héroïque soit tranchée sur ce test (`Roll`) ; null sinon. */
+/** Dice after the roll wait for the Heroic Inspiration decision on this check (`Roll`); otherwise null. */
 export function heroicAfter(key) {
   return pending.get(key) ?? null;
 }

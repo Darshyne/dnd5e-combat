@@ -43,9 +43,59 @@ describe("public reaction recommendations retain normal consent", () => {
     expect(wait.mock.calls[0][1].fallback).toBe("none");
   });
 
+  it("executes the selected NPC reaction once through native DAS without the choice dialog when explicitly automated", async () => {
+    const { actor, payload } = setup();
+    actor.type = "npc";
+    game.user = { isGM: true };
+    const activity = { uuid: payload.options[1].activity, actor,
+      item: { type: "feat", system: {} }, use: vi.fn(async () => ({ message: { id: "reaction-message" } })) };
+    const original = fromUuid;
+    globalThis.fromUuid = uuid => uuid === activity.uuid ? Promise.resolve(activity) : original(uuid);
+    register({ id: "automatic", recommend: () => ({ optionId: "use1", automatic: true }) });
+    await handleReactionQuery({ ...payload, checkpoint: true });
+    expect(wait).not.toHaveBeenCalled();
+    expect(activity.use).toHaveBeenCalledOnce();
+    expect(activity.use.mock.calls[0][0]["dnd5e-combat"].confirmed).toBe(true);
+    expect(activity.use.mock.calls[0][2].data.flags["dnd5e-combat"]).toMatchObject({ cost: "reaction", reaction: true });
+  });
+
+  it.each(["player-owned", "character", "non-GM", "untrusted"])("keeps confirmation for %s even if a provider requests automation", async kind => {
+    const { actor, payload } = setup();
+    actor.type = kind === "character" ? "character" : "npc";
+    actor.hasPlayerOwner = kind === "player-owned";
+    game.user = { isGM: kind !== "non-GM" };
+    actor.testUserPermission = () => false;
+    register({ id: "automatic", recommend: () => ({ optionId: "use1", automatic: true }) });
+    await handleReactionQuery(payload, { user: kind === "untrusted" ? { name: "Player", isGM: false } : null });
+    expect(wait).toHaveBeenCalledOnce();
+    expect(wait.mock.calls[0][0].buttons.map(b => !!b.default)).toEqual([false, true, false]);
+  });
+
+  it("allows an explicit automatic decline without using an activity or spending a reaction", async () => {
+    const { actor, payload } = setup();
+    actor.type = "npc";
+    game.user = { isGM: true };
+    register({ id: "decline", recommend: () => ({ optionId: "none", automatic: true }) });
+    expect(await handleReactionQuery(payload)).toBeNull();
+    expect(wait).not.toHaveBeenCalled();
+    expect(fromUuid).not.toHaveBeenCalledWith(payload.options[0].activity);
+  });
+
+  it("rechecks authorization after awaiting an automatic recommendation", async () => {
+    const { actor, payload } = setup();
+    actor.type = "npc";
+    game.user = { isGM: true };
+    register({ id: "automatic", recommend: async () => {
+      actor.isOwner = false;
+      return { optionId: "use0", automatic: true };
+    } });
+    expect(await handleReactionQuery(payload)).toBeNull();
+    expect(wait).not.toHaveBeenCalled();
+  });
+
   it("does not consult providers or resurrect disabled/unauthorized reaction dialogs", async () => {
     const { actor, payload } = setup("off");
-    const provider = vi.fn(() => ({ optionId: "use0" }));
+    const provider = vi.fn(() => ({ optionId: "use0", automatic: true }));
     register({ id: "test", recommend: provider });
     expect(await handleReactionQuery(payload)).toBeNull();
     expect(provider).not.toHaveBeenCalled();

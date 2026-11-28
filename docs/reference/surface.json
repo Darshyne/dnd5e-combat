@@ -313,6 +313,7 @@
     "queue.open",
     "queue.roll",
     "reactions.registerRecommendationProvider",
+    "reactions.supportsAutomaticRecommendations",
     "reason",
     "releaseNotes.open",
     "reports.clear",

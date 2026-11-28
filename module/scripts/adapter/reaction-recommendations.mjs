@@ -3,7 +3,7 @@ let diagnostic = (entry, err) => console.warn(`dnd5e-combat | ${entry.label}`, e
 
 export function setRecommendationDiagnostic(fn) { diagnostic = fn; }
 
-/** Register an awaited recommendation for offered reaction options; normal user confirmation is never automated. Returns unsubscribe. */
+/** Register an awaited choice for offered reaction options. Automatic NPC choices require explicit opt-in. Returns unsubscribe. */
 export function registerRecommendationProvider({ id, recommend }={}) {
   if ( typeof id !== "string" || !id.trim() || typeof recommend !== "function" ) {
     throw new TypeError("A provider needs a non-empty id and a recommend(context) function");
@@ -27,7 +27,7 @@ export async function reactionRecommendation(context) {
       ]);
       if ( providers.get(provider.id) !== provider || recommendation == null ) continue;
       if ( !allowed.has(recommendation.optionId) ) throw new Error("Recommendation is not an offered option ID");
-      return recommendation.optionId;
+      return Object.freeze({ optionId: recommendation.optionId, automatic: recommendation.automatic === true });
     } catch(err) {
       diagnostic({ hook: "reactionRecommendation", label: `reaction provider "${provider.id}"`, level: "warn" }, err);
     } finally { clearTimeout(timer); }

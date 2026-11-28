@@ -1,10 +1,9 @@
-# Public integration intents (local patch based on 0.293.0)
+# Public integration intents
 
 Client API: `game.modules.get("dnd5e-combat").api`. These APIs know no consuming module.
 They do not change world settings, simulate confirmation, set `confirmed`/`forced`/`autoReact`,
 or disable DAS rules. Native dnd5e usage dialogs, DAS targeting, legality, reactions, forms,
 resource checks, concentration, area placement and damage preferences remain authoritative.
-No Foundry installation or world is modified by building this patch.
 
 ## Awaited native use
 
@@ -252,8 +251,16 @@ unique linked-token candidate. Option `activity` is a UUID string, not an Activi
 Providers run only after ownership/security and the offered-reaction setting checks, before the
 normal timed dialog. Registration order wins at the first valid explicit recommendation.
 Null/undefined abstains without changing defaults; `{optionId:"none"}` explicitly recommends decline.
-Only dialog defaults change; no use, payment, target, confirmation or cancel action is automated.
-Security/setting checks are repeated before the dialog. Disabled reactions are never resurrected.
+By default only dialog defaults change; no use, payment, target, confirmation or cancel
+action is automated. An integration may explicitly return `{optionId, automatic:true}`
+after its own NPC automation opt-in. This skips only the choice dialog, and only for a
+non-player-owned NPC on an owning GM client processing a trusted request. Player-owned
+actors, non-NPCs, non-GM clients and untrusted queries still receive the normal dialog.
+`{optionId:"none", automatic:true}` declines without using an activity or spending a reaction.
+`api.reactions.supportsAutomaticRecommendations === true` advertises this capability.
+Selection still goes through the same native activity ownership, targeting, resource,
+reaction-spell gates and resolution path. Security/setting checks are repeated after
+awaiting the provider. Disabled reactions are never resurrected.
 Provider errors, invalid IDs and 1.5-second provider timeouts go to the DAS diagnostic;
 the normal dialog retains its original defaults when no valid recommendation exists.
 The existing private scenario `auto` path is unchanged and does not consult providers.
@@ -288,6 +295,3 @@ zone creation does not certify future entry/start-turn/end-turn damage or the zo
 Child work lacking explicit integration metadata or native message-origin linkage cannot be
 certified. A native card-only use can complete without an observed DAS resolution; this does
 not promise that future manual damage/effect commands have already been executed.
-This locally built public-integrations zip is not an upstream published release; the manifest's upstream
-update URL is unchanged. Install only with authorization and avoid replacing it with an
-unpatched upstream release while relying on these additional contracts.

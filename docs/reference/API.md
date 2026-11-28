@@ -448,7 +448,8 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 
 | Chemin | Signature | Fichier | Description |
 |---|---|---|---|
-| `api.reactions.registerRecommendationProvider` | `({ id, recommend }={})` | `adapter/reaction-recommendations.mjs` | Register an awaited recommendation for offered reaction options; normal user confirmation is never automated. Returns unsubscribe. |
+| `api.reactions.registerRecommendationProvider` | `({ id, recommend }={})` | `adapter/reaction-recommendations.mjs` | Register an awaited choice for offered reaction options. Automatic NPC choices require explicit opt-in. Returns unsubscribe. |
+| `api.reactions.supportsAutomaticRecommendations` | _boolean_ |  |  |
 
 ## `api.releaseNotes`
 

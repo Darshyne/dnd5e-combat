@@ -349,6 +349,7 @@ export async function handleReactionQuery(payload, { user=null }={}) {
   if ( !auto && !offersReaction(reactionMode(), { playerOwned: actor.hasPlayerOwner === true }) ) return null;
   const buttons = options.map((o, i) => ({ action: `use${i}`, label: o.name, icon: "fa-solid fa-bolt", default: i === 0 }));
   buttons.push({ action: "none", label: game.i18n.localize("DND5ECOMBAT.NePasReagir") });
+  let automaticChoice = null;
   if ( !auto ) {
     const sourceToken = actor.token ?? actor.getActiveTokens?.(false, true)?.[0] ?? null;
     const triggerToken = target ? await fromUuid(target) : null;
@@ -358,13 +359,15 @@ export async function handleReactionQuery(payload, { user=null }={}) {
       trigger: prompt.key, prompt: Object.freeze({ ...prompt, data: Object.freeze({ ...(prompt.data ?? {}) }) }),
       castLevel, options: recommendationOptions(options)
     }));
-    // A provider supplies a preference, never consent; the same normal player/MJ dialog follows.
-    if ( recommendation ) for ( const button of buttons ) button.default = button.action === recommendation;
+    // A provider supplies a preference; only an explicit automatic choice, for a GM-run NPC on a trusted query, skips the dialog.
+    if ( recommendation ) for ( const button of buttons ) button.default = button.action === recommendation.optionId;
     if ( actor.isOwner === false || !offersReaction(reactionMode(), { playerOwned: actor.hasPlayerOwner === true }) ) return null;
+    if ( recommendation?.automatic === true && !untrusted && game.user?.isGM === true
+      && actor.type === "npc" && actor.hasPlayerOwner !== true ) automaticChoice = recommendation.optionId;
   }
   // Sans réponse dans le délai : pas de réaction (elle n'est pas dépensée sans consentement).
   // `auto` (outil de scénario, `usageConfig["dnd5e-combat"].autoReact`) : la première option, sans fenêtre.
-  const choice = auto ? "use0" : await timedWait({
+  const choice = auto ? "use0" : automaticChoice ?? await timedWait({
     window: { title: game.i18n.format("DND5ECOMBAT.ReactionTitre", { name: actor?.name ?? "" }) },
     classes: ["dnd5e-combat-reaction"],
     position: { width: 520 },

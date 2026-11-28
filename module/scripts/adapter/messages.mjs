@@ -392,6 +392,20 @@ async function chosenDamageType(carrier, activity) {
   return type;
 }
 
+/**
+ * Public hook `dnd5e-combat.d20Verdict(context)`: a neighbour may settle a d20 test against a DC by its own rule — a house critical
+ * (natural 20 or 1 on a save), a homebrew condition that fails a save outright. It sets `context.verdict` to `true` (success) or
+ * `false` (failure); the die and the total do not change. `kind`: "save", "check", "skill" or "tool"; `ability` for a save when known.
+ * @returns {boolean|null}  The verdict, or null when no neighbour decides (the total against the DC does).
+ */
+export function d20Verdict({ kind, actor, natural, dc, roll, ability=null }) {
+  if ( !Number.isFinite(dc) ) return null;
+  const context = { kind, actor, natural, dc, roll, ability, verdict: null };
+  // Public hook `dnd5e-combat.d20Verdict(context)`, on the client judging the roll: set `context.verdict` to true or false.
+  Hooks.callAll(`${MODULE_ID}.d20Verdict`, context);
+  return (typeof context.verdict === "boolean") ? context.verdict : null;
+}
+
 function readHp(actor) {
   const hp = actor.system.attributes.hp;
   return { value: hp.value, temp: hp.temp ?? 0 };

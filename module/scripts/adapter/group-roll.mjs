@@ -326,6 +326,8 @@ export function viewOf(message) {
       aids: [...(result?.getFlag?.(MODULE_ID, "groupRollAids") ?? []), ...(bonus?.parts ?? []).filter(p => p.helper)],
       forced: result?.getFlag?.(MODULE_ID, "groupRollForced") ?? null, bonus: Number(bonus?.total) || 0, deciding,
       rolled: Number.isFinite(roll?.total) ? roll.total : null,
+      // Hook `dnd5e-combat.d20Verdict`: the outcome a neighbour's rule settled (true or false), or null.
+      verdict: (typeof bonus?.verdict === "boolean") ? bonus.verdict : null,
       // Issue #32 : accepté en succès à un prix (le MJ l'a offert, le joueur a dit oui) — `{ cost }`.
       atCost: result?.getFlag?.(MODULE_ID, "atCost") ?? null,
       by: result?.author?.id ?? null };

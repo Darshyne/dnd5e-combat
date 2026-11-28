@@ -249,6 +249,11 @@ export async function enrich(targets, plan, originUuid, activityUuid=null, attac
     const shield = (origin && activity && token && isRangedAttack(activity, attackMode)) ? rangedAcBonus(token.actor) : 0;
     let ac = cover ? ((cover.bonus === null) ? null : target.ac + cover.bonus) : target.ac;
     if ( shield && (ac !== null) && (ac !== undefined) ) ac += shield;
+    const attackTarget = { token, actor: token?.actor ?? null, origin, activity, statuses: [...statuses], acBonus: 0, criticalOnHit: false };
+    // Public hook `dnd5e-combat.attackTargetRules(context)`, on the active GM: neighbours adjust this target for this attack — an AC
+    // bonus or penalty (`acBonus`), or every hit becoming a Critical Hit (`criticalOnHit`), whatever the distance.
+    if ( plan.attack && token ) Hooks.callAll(`${MODULE_ID}.attackTargetRules`, attackTarget);
+    if ( Number.isFinite(attackTarget.acBonus) && attackTarget.acBonus && Number.isFinite(ac) ) ac += attackTarget.acBonus;
     // §16.8 : type de créature, règle du contenu, immunité à tous les effets — la cible reste lisible, hors d'atteinte.
     const unaffected = await unaffectedBy(activity, plan, token, { castLevel });
     if ( unaffected ) log(`${target.name}: unaffected by ${activity?.item?.name ?? "the action"} (${unaffected.reason}${unaffected.detail ? `: ${unaffected.detail}` : ""})`);
@@ -257,7 +262,7 @@ export async function enrich(targets, plan, originUuid, activityUuid=null, attac
       ac,
       cover,
       autoFail: plan.save ? autoFailSave(statuses, plan.save.ability) : null,
-      defenceless: !!origin && !!token && isAutoCritical(statuses, areAdjacent(origin, token, factors)),
+      defenceless: (attackTarget.criticalOnHit === true) || (!!origin && !!token && isAutoCritical(statuses, areAdjacent(origin, token, factors))),
       // §74 : l'attaque et son auteur sont connus ici — une réaction qui en dépend (Parade : « au corps à corps ») est comptée.
       canReact: plan.attack ? await canReactToHit(target.token, { activity, source: origin?.actor ?? null }) : false,
       duplicates: plan.attack ? duplicatesAgainst(token?.actor, origin?.actor) : 0,

@@ -4,13 +4,15 @@
 
 ## Hooks émis par le moteur
 
-45 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
+49 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
 `Hooks.call` — un écouteur qui rend `false` arrête la suite. La description est le commentaire placé juste avant la constante
 qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a un) ; les § renvoient au journal.
 
 | Hook | Annulable | Arguments | Émis dans | § | Description |
 |---|---|---|---|---|---|
 | `dnd5e-combat.ammunition` |  | `item, ammoState(item)?.current ?? null` | `adapter/ammo.mjs` | §274 | §274 : sur chaque client, quand la munition retenue d'une arme change (DAS, ou la fenêtre de dnd5e après le jet) : `(item, ammoId)`, l'id de la munition que tirera le prochain jet, ou null. Lecture seule. |
+| `dnd5e-combat.attackModifiers` |  | `context` | `adapter/triggers.mjs` |  | Public hook `dnd5e-combat.attackModifiers(context)`: neighbours push the name of a reason into `advantage` or `disadvantage` (a homebrew condition such as Exposed: attack rolls against the creature have Advantage). |
+| `dnd5e-combat.attackTargetRules` |  | `attackTarget` | `runtime/engine.mjs` |  | Public hook `dnd5e-combat.attackTargetRules(context)`, on the active GM: neighbours adjust this target for this attack — an AC bonus or penalty (`acBonus`), or every hit becoming a Critical Hit (`criticalOnHit`), whatev… |
 | `dnd5e-combat.awaiting` |  | `awaitingList()` | `adapter/awaiting.mjs` | §381 | §381 : sur chaque client, à chaque changement du tableau des attentes qu'il connaît (une fenêtre de réaction, de choix ou de jet ouverte ou fermée quelque part, une attente oubliée) : `(entries)`, les attentes en cours,… |
 | `dnd5e-combat.awaitingSettings` |  |  | `runtime/awaiting.mjs` |  | Un réglage d'affichage a changé, sur ce client (le dessin se refait). |
 | `dnd5e-combat.claimClick` | oui | `event` | `ui/pointer-mouse.mjs` | §39.3 | §39.3 : sur ce client, à l'appui d'un clic gauche sur le plateau, avant que le moteur ne le traite : `(event)`. Annulable : un module voisin qui réclame le clic (fouiller un coffre, un cadavre, un tas au sol — Darsh Loo… |
@@ -21,6 +23,7 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 | `dnd5e-combat.criticalHit` |  | `decision` | `adapter/criticals.mjs` | §207 | §207 : sur le client de l'attaquant, sur un coup critique, avant les dégâts : `(decision)`, `{ actor, activity, target, mode }`. Un écouteur peut changer `decision.mode` : « standard » (dés doublés), « choice », « table… |
 | `dnd5e-combat.criticalRoll` |  | `{ actor, item: activity?.item ?? null, activity, message, roll, outcome, natural: roll.d2…` | `runtime/criticals.mjs` |  | A critical success or critical failure d20 posted by this client: `outcome` is “success” or “failure”. |
 | `dnd5e-combat.criticalThresholds` |  | `request` | `runtime/criticals.mjs` |  | Before a d20 roll: an extension can change `request.high` / `request.low`, and the critical success and failure thresholds. |
+| `dnd5e-combat.d20Verdict` |  | `context` | `adapter/messages.mjs` |  | Public hook `dnd5e-combat.d20Verdict(context)`, on the client judging the roll: set `context.verdict` to true or false. |
 | `dnd5e-combat.debug` |  | `debugApi` | `runtime/debug.mjs` | §380 | §380 : sur chaque client, au `setup` de Foundry (même moteur en veille) : `(debugApi)`, le débogueur — un voisin s'y déclare (`register`) et ajoute ses gestes à la piste (`trail`). |
 | `dnd5e-combat.debugProbe` |  | `{ message }` | `runtime/testing-debug.mjs` |  | Une sonde pour les scénarios : un inscrit du routeur qui échoue exprès (message « DAS debug probe … »). |
 | `dnd5e-combat.doorMenu` |  | `entries, context` | `ui/pointer-menu.mjs` | §247 | §247 : sur le client qui construit le menu d'une porte (clic droit, `api.ui.doorMenu`), hook `dnd5e-combat.doorMenu` : `(entries, { token, wall })` — `wall` le WallDocument ; pousser `{ icon, label, run(event) }` (une p… |
@@ -43,6 +46,7 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 | `dnd5e-combat.noise` |  | `{ token, point: doorPoint(wall), scene: wall.parent, cause: "forceDoor", wall }` | `runtime/doors.mjs` | §244 | §244 : chez le MJ actif, un bruit à signaler aux modules qui font entendre les créatures : `({ token, point, scene, cause, wall })` — aujourd'hui seulement `cause: "forceDoor"`, émis à chaque essai pour forcer une porte… |
 | `dnd5e-combat.notice` |  | `{ token: uuid, text: noticeText(text, loc), kind }`<br>`{ token, text: noticeText(text, loc), kind }` | `runtime/shared.mjs` | §252 | §252 : sur chaque client qui doit montrer un avis du moteur au-dessus d'un token (refus, invite, retour d'une action) : `({ token, text, kind })` — `token` un uuid, `text` déjà traduit. L'interface du moteur l'écrit en… |
 | `dnd5e-combat.playerWaits` |  | `playerWaits()` | `adapter/player-wait.mjs` | §290 | §290 : sur le client qui pose une question à un joueur (en général le MJ actif), quand une attente commence ou finit : `(waits)`, `[{ id, userId, userName, actor, actorName, img, label, since }]`. Lecture seule ; la mêm… |
+| `dnd5e-combat.preReactionAvailability` | oui | `actor` | `adapter/reactions.mjs` |  | Public hook `dnd5e-combat.preReactionAvailability(actor)`: a neighbour returning `false` takes the creature's Reactions away (a homebrew condition such as Distracted). |
 | `dnd5e-combat.refreshAuras` |  |  | `runtime/auras.mjs` |  | Sur chaque client, quand le réglage `aurasOnlyInCombat` change (sans argument) : les auras se recalculent. Un voisin peut l'émettre pour le même effet. |
 | `dnd5e-combat.registerContent` |  | `(source, table, options) => registerExternal(source, table, options)` | `runtime/content.mjs` |  | Le hook par lequel le moteur demande leur contenu aux autres modules (à `setup`). |
 | `dnd5e-combat.resolution` |  | `{ ...resolution, sourceTokenUuid: speakerTokenUuid(carrier), ...(carrier?.getFlag(MODULE_…` | `runtime/engine.mjs` | §5.6 | SPEC §5.6: at each step, on the active GM: `(resolution, event)`. sourceTokenUuid comes from the native speaker and integration keeps the public correlation. Read-only output for animations, the log and integrations. |

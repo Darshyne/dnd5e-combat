@@ -203,6 +203,13 @@ export function declaredAttackModifiers(sourceToken, targetToken, activity) {
   // §21 : les marques des bottes d'arme — Sape (Désavantage de l'attaquant), Coup vexant (Avantage contre cette cible).
   const marks = markModifiers(sourceToken, targetToken, activity);
   for ( const type of ["advantage", "disadvantage"] ) for ( const name of marks[type] ) if ( !out[type].includes(name) ) out[type].push(name);
+  const context = { source, target, sourceToken, targetToken, activity, advantage: [], disadvantage: [] };
+  // Public hook `dnd5e-combat.attackModifiers(context)`: neighbours push the name of a reason into `advantage` or `disadvantage`
+  // (a homebrew condition such as Exposed: attack rolls against the creature have Advantage).
+  Hooks.callAll(`${MODULE_ID}.attackModifiers`, context);
+  for ( const type of ["advantage", "disadvantage"] ) {
+    for ( const name of context[type] ) if ( (typeof name === "string") && name && !out[type].includes(name) ) out[type].push(name);
+  }
   return out;
 }
 

@@ -42,7 +42,10 @@ const REACTION_TIMEOUT = 20000;   // au-delà du délai de la fenêtre (adapter/
 
 /** §16.47 : l'acteur porte-t-il un effet d'un sort qui interdit les Réactions (`noReactions` : Tentacules de Hadar) ? */
 export function reactionsBlocked(actor) {
-  return (actor?.effects ?? []).some(blocksReactions);
+  if ( (actor?.effects ?? []).some(blocksReactions) ) return true;
+  // Public hook `dnd5e-combat.preReactionAvailability(actor)`: a neighbour returning `false` takes the creature's Reactions away
+  // (a homebrew condition such as Distracted).
+  return !!actor && (Hooks.call(`${MODULE_ID}.preReactionAvailability`, actor) === false);
 }
 
 /** §501 : cet effet actif interdit-il les Réactions (`noReactions` de son item d'origine) ? */

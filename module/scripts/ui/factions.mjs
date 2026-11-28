@@ -41,7 +41,7 @@ export const FactionsApp = () => FactionsClass ??= class FactionsApp extends fou
 
   static DEFAULT_OPTIONS = {
     id: WINDOW_ID,
-    classes: ["das-screen", "das-factions"],
+    classes: ["das-screen", "das-themed", "das-factions"],
     window: { title: "DND5ECOMBAT.Factions.Titre", icon: "fa-solid fa-flag", resizable: true },
     position: { width: 780, height: "auto" }
   };
@@ -140,7 +140,7 @@ export const FactionsApp = () => FactionsClass ??= class FactionsApp extends fou
     });
     root.querySelector("[data-action=suggest]")?.addEventListener("click", async () => { await applySuggested(); rerender(); });
     root.querySelectorAll("[data-remove]").forEach(b => b.addEventListener("click", async () => {
-      const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: loc("Factions.Supprimer") },
+      const ok = await foundry.applications.api.DialogV2.confirm({ classes: ["das-themed"], window: { title: loc("Factions.Supprimer") },
         content: `<p>${esc(loc("Factions.SupprimerConfirmer", { name: b.closest("tr").querySelector("[name=name]").value || b.dataset.remove }))}</p>` });
       if ( ok ) { await removeFaction(b.dataset.remove); rerender(); }
     }));
@@ -229,6 +229,7 @@ function onTokenHUD(hud, html) {
       ...factions.map(f => `<option value="${esc(f.id)}" ${own === f.id ? "selected" : ""}>${esc(factionName(f))}</option>`)].join("");
     const inherited = explicitFaction(token) && !own ? `<p class="das-muted">${esc(loc("Factions.DeLActeur"))}</p>` : "";
     const value = await foundry.applications.api.DialogV2.prompt({
+      classes: ["das-themed"],
       window: { title: loc("Factions.HUDTitre", { name: token.name }) },
       content: `<div class="form-group"><label>${esc(loc("Factions.Choix"))}</label><select name="faction">${options}</select></div>${inherited}
         <label class="checkbox"><input type="checkbox" name="actor"> ${esc(loc("Factions.PourActeur"))}</label>`,

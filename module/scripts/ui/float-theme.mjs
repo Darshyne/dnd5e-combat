@@ -86,7 +86,7 @@ const ThemeApp = () => ThemeClass ??= class FloatThemeApp extends foundry.applic
   }
 
   static DEFAULT_OPTIONS = {
-    classes: ["das-screen", "das-float-theme"],
+    classes: ["das-screen", "das-themed", "das-float-theme"],
     window: { icon: "fa-solid fa-palette", resizable: true },
     position: { width: 640, height: "auto" },
     actions: {
@@ -172,7 +172,7 @@ const ThemeApp = () => ThemeClass ??= class FloatThemeApp extends foundry.applic
   }
 
   static async #reset() {
-    const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: loc("ThemeFlottant.Titre") },
+    const ok = await foundry.applications.api.DialogV2.confirm({ classes: ["das-themed"], window: { title: loc("ThemeFlottant.Titre") },
       content: `<p>${esc(loc("ThemeFlottant.Origine.Confirmer"))}</p>`, rejectClose: false });
     if ( !ok ) return;
     await resetTheme();

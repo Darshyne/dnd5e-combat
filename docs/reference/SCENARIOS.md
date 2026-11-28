@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-436 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
+441 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
 tools/scenario.mjs <noms>`. **Scène** : vide = l'« Arène de test » ; sinon la scène que le scénario demande (sauté si elle manque).
 Les scénarios d'un sous-dossier ne font pas partie de la passe complète : `node tools/scenario.mjs tools/scenarios/<dossier>`. Les
 `balayage-*` ne se jouent que nommés. Choisir sans connaître les noms : `--grep <mot>`, `--section <§>`, `--scene <nom>` ; `--list` montre
@@ -192,6 +192,7 @@ la sélection sans rien jouer.
 | `jets-demandes` |  | §242 | test de groupe, DD caché, un jet par ligne, mode du système |
 | `lame-assoiffee` |  | §16.25 | Lame assoiffée |
 | `lame-de-feu-joueur` |  | §554 §106 | Flame Blade cast by a player: the slot level window opens (§554) |
+| `lame-de-feu-mains` |  | §72 §554 §560 | Flame Blade in Combat UI's hands: which hand, no eviction, spell icon, nothing left behind (Combat UI §72, Core §560) |
 | `lame-de-feu` |  | §554 §106 §405 | Flame Blade ready to use: slot level window, favorite, damage at the cast level, removal (§554) |
 | `lancer-main-secondaire` |  | §240 §241 | au menu, action Bonus |
 | `lecture-48h` |  | §458 | le +2 à la fin de la lecture, une fois (onUsesSpent) |
@@ -419,6 +420,10 @@ la sélection sans rien jouer.
 | `terrain-grele` |  | §261 | le terrain difficile reste jusqu'à la fin du prochain tour du lanceur |
 | `texte-monstres-soleil-durees` |  | §322 §521 | Sensibilité au soleil aux tests, durée d'un effet sans état (#250, #251) |
 | `theatre` |  | §220 | automatisations en pause, puis rétablies |
+| `theme-carte` |  |  | hit chance pill and GM alert stay dark in the light theme, BG3 ink |
+| `theme-fenetres` |  |  | big DAS windows (settings, masteries) follow the theme instead of the site's dark palette |
+| `theme-interface` |  |  | table and player choices, themed dialog, repaint, on the map, Combat UI follows |
+| `theme-tour` |  |  | right-click menu (on the map), timed and untimed engine windows, countdown bar |
 | `tours-de-magie` |  | §23 | Rayon de givre, Contact glacial, Éclat mental, Poigne électrique, Glas, Amitié, Frappe assurée |
 | `traction` |  |  | Fouet d'épines attire le Zombi de 10 ft au toucher |
 | `traduction-creation` |  | §204 | objets et créatures restés en anglais |

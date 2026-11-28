@@ -13,7 +13,7 @@ let DiagnosticClass = null;
 export const DiagnosticApp = () => DiagnosticClass ??= class DiagnosticApp extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
     id: "das-diagnostic",
-    classes: ["das-screen", "das-diagnostic"],
+    classes: ["das-screen", "das-themed", "das-diagnostic"],
     window: { title: "DND5ECOMBAT.Diagnostic.Titre", icon: "fa-solid fa-stethoscope", resizable: true },
     position: { width: 820, height: 680 }
   };
@@ -189,6 +189,7 @@ export const DiagnosticApp = () => DiagnosticClass ??= class DiagnosticApp exten
     if ( !tasks.length ) return;
     const roots = uniqueRoots(tasks);
     const yes = await foundry.applications.api.DialogV2.confirm({
+      classes: ["das-themed"],
       window: { title: loc("Diagnostic.Titre"), icon: "fa-solid fa-screwdriver-wrench" },
       content: `<p>${esc(loc("Diagnostic.Confirmer", { count: tasks.length, docs: roots.length }))}</p>
         <p>${esc(loc("Diagnostic.ConfirmerSauvegarde"))}</p>`,
@@ -212,6 +213,7 @@ export const DiagnosticApp = () => DiagnosticClass ??= class DiagnosticApp exten
   async #runRestore(uuid) {
     const backup = this.#backups?.find(b => b.uuid === uuid);
     const yes = await foundry.applications.api.DialogV2.confirm({
+      classes: ["das-themed"],
       window: { title: loc("Diagnostic.Restaurer"), icon: "fa-solid fa-clock-rotate-left" },
       content: `<p>${esc(loc("Diagnostic.ConfirmerRestauration", { name: backup?.name ?? uuid, count: backup?.roots.length ?? 0 }))}</p>`,
       rejectClose: false

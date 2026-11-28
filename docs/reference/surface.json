@@ -344,6 +344,7 @@
     "stopWalks",
     "theater.active",
     "theater.set",
+    "ui.applyTheme",
     "ui.awaiting",
     "ui.budget",
     "ui.carriedLight",
@@ -370,6 +371,8 @@
     "ui.showRange",
     "ui.spellWeapons",
     "ui.targeting",
+    "ui.theme",
+    "ui.themeClasses",
     "ui.timer",
     "ui.toggleLight",
     "ui.tokenMenu",
@@ -438,6 +441,7 @@
     "dnd5e-combat.summonOnTargets",
     "dnd5e-combat.targeting",
     "dnd5e-combat.theater",
+    "dnd5e-combat.themeChanged",
     "dnd5e-combat.tokenMenu"
   ],
   "moments": [
@@ -619,6 +623,8 @@
     "theaterOfMind",
     "timerHideSeconds",
     "twilightDarkness",
+    "uiTheme",
+    "uiThemeUser",
     "unconsciousSenses",
     "vision",
     "visionCones",

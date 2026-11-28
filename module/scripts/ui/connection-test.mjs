@@ -20,7 +20,7 @@ const t = (key, data) => loc(`Connexion.${key}`, data);
 let TestClass = null;
 const TestApp = () => TestClass ??= class ConnectionTest extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
-    classes: ["das-screen", "das-connection-test"],
+    classes: ["das-screen", "das-themed", "das-connection-test"],
     window: { icon: "fa-solid fa-tower-broadcast", resizable: true },
     position: { width: 520, height: "auto" },
     actions: { copy: ConnectionTest.#copy, retry: ConnectionTest.#retry }
@@ -166,7 +166,7 @@ async function consentPrompt({ gm=null }={}) {
   const answer = await Promise.race([
     foundry.applications.api.DialogV2.wait({
       window: { title: t("Consentement.Titre"), icon: "fa-solid fa-tower-broadcast" },
-      classes: ["das-connection-consent"],
+      classes: ["das-connection-consent", "das-themed"],
       content,
       buttons: [
         { action: "allowed", label: t("Consentement.Autoriser"), icon: "fa-solid fa-check", default: true },

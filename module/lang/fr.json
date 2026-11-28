@@ -2905,6 +2905,10 @@
   "DND5ECOMBAT.Nouveautes.Risque.fenetreDegats.Texte": "Quand « Dégâts et soins » est réglé sur un mode « au clic », joueurs et MJ voient désormais la fenêtre de dégâts de dnd5e au lieu de la fenêtre à un bouton de DAS. La fermer sans choisir lance avec le bouton par défaut.",
   "DND5ECOMBAT.Nouveautes.Risque.sautVaincus.Titre": "Les PNJ vaincus perdent leur tour",
   "DND5ECOMBAT.Nouveautes.Risque.sautVaincus.Texte": "Avec « Passer le tour des PNJ vaincus » (activé par défaut), un PNJ à 0 PV n'a plus de tour — même celui qui agirait à 0 PV, comme une créature qui se régénère. Rendez-lui son tour en revenant en arrière dans le suivi de combat, ou désactivez le réglage.",
+  "DND5ECOMBAT.Nouveautes.Point.marteauTonnerre": "Foundry 14.371 : le Marteau de tonnerre (Guide du maître) posé sur une arme donne de nouveau son lancer et son coup de tonnerre. Un marteau déjà sur une fiche se corrige par le Diagnostic du monde (« Donnée premium à corriger »).",
+  "DND5ECOMBAT.Nouveautes.Point.reglesSrdAiacos": "Règles du SRD 5.2 : la Fureur du péril du berserker donne aussi l'Avantage aux sauvegardes, le Doppelgänger a l'Avantage au premier round de chaque combat, le Trident de domination aquatique agit sur une Bête qui a une Vitesse de nage, une sauvegarde réussie contre la malédiction d'un lycanthrope protège 24 heures, et Zone de vérité et le tourbillon de Contrôle de l'eau demandent la sauvegarde à l'entrée et au début du tour, plus à la pose (merci à Aiacos).",
+  "DND5ECOMBAT.Nouveautes.Point.faitsLumiere": "Les règles d'automatisation savent maintenant si une créature se tient en lumière faible ou dans les ténèbres, en plus de la lumière vive (merci à Aiacos).",
+  "DND5ECOMBAT.Nouveautes.Point.diagnosticEffetsInvalides": "Diagnostic du monde : une fiche qui porte un effet impossible à charger (son module a disparu) est maintenant listée et réparée, même sans traces de Midi-QOL (merci à Aiacos).",
   "DND5ECOMBAT.Accueil.Nouveautes": "Nouveautés",
   "DND5ECOMBAT.Reglages.Outil.releaseNotes.Nom": "Nouveautés",
   "DND5ECOMBAT.Reglages.Outil.releaseNotes.Aide": "Le message de mise à jour : ce qu'apportent les dernières versions, les modules DAS à mettre à jour, la compatibilité avec Foundry, dnd5e et vos livres, les vérifications conseillées.",
@@ -2982,5 +2986,14 @@
   "DND5ECOMBAT.Recette.Valeur.monstrosity": "Créature monstrueuse",
   "DND5ECOMBAT.Recette.Valeur.ooze": "Vase",
   "DND5ECOMBAT.Recette.Valeur.plant": "Plante",
-  "DND5ECOMBAT.Recette.Valeur.undead": "Mort-vivant"
+  "DND5ECOMBAT.Recette.Valeur.undead": "Mort-vivant",
+  "DND5ECOMBAT.Theme.dnd5e-auto": "dnd5e, automatique (suit le clair / sombre de Foundry)",
+  "DND5ECOMBAT.Theme.dnd5e-light": "dnd5e, clair",
+  "DND5ECOMBAT.Theme.dnd5e-dark": "dnd5e, sombre",
+  "DND5ECOMBAT.Theme.bg3": "BG3 (cuir sombre et or)",
+  "DND5ECOMBAT.Theme.table": "Comme la table",
+  "DND5ECOMBAT.Reglage.uiTheme.Nom": "Thème de l'interface (table)",
+  "DND5ECOMBAT.Reglage.uiTheme.Aide": "L'habillage de toutes les fenêtres, dialogues et menus DAS, pour toute la table : celui du système dnd5e, clair, sombre ou automatique (il suit le réglage clair / sombre de l'interface de Foundry), ou BG3, cuir sombre et or. Chaque joueur peut en choisir un autre pour lui juste en dessous. Ce qui est posé sur la carte (menu du clic droit, bandeaux) reste sombre en thème clair.",
+  "DND5ECOMBAT.Reglage.uiThemeUser.Nom": "Thème de l'interface (pour moi)",
+  "DND5ECOMBAT.Reglage.uiThemeUser.Aide": "Votre propre choix d'habillage pour les fenêtres, dialogues et menus DAS. « Comme la table » suit le choix du MJ. Il vous suit d'un ordinateur à l'autre."
 }

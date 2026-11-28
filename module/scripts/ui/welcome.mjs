@@ -37,7 +37,7 @@ export const WelcomeApp = () => WelcomeClass ??= class WelcomeApp extends foundr
 
   static DEFAULT_OPTIONS = {
     id: "das-welcome",
-    classes: ["das-screen", "das-welcome"],
+    classes: ["das-screen", "das-themed", "das-welcome"],
     window: { title: "DND5ECOMBAT.Accueil.Titre", icon: "fa-solid fa-dragon", resizable: true },
     position: { width: 860, height: "auto" }
   };
@@ -113,6 +113,7 @@ export const WelcomeApp = () => WelcomeClass ??= class WelcomeApp extends foundr
   async #choose(level) {
     if ( !LEVELS.includes(level) ) return;
     const yes = await foundry.applications.api.DialogV2.confirm({
+      classes: ["das-themed"],
       window: { title: loc(`Accueil.Niveau.${level}.Nom`) },
       content: `<p>${esc(loc("Accueil.ConfirmerNiveau", { level: loc(`Accueil.Niveau.${level}.Nom`) }))}</p>`,
       rejectClose: false
@@ -181,6 +182,7 @@ async function noticeRotation() {
   const stored = game.settings.storage.get("world")?.getSetting(`${MODULE_ID}.faceMovement`)?._source?.value;
   if ( (stored === "false") || (game.settings.get("core", "tokenAutoRotate") === true) ) return;
   const yes = await foundry.applications.api.DialogV2.confirm({
+    classes: ["das-themed"],
     window: { title: loc("Accueil.Rotation.Titre") },
     content: `<p>${esc(loc("Accueil.Rotation.Texte"))}</p>`,
     rejectClose: false

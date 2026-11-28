@@ -33,6 +33,7 @@ import { setLevelPicker } from "../runtime/usage.mjs";
 import { setDamageTypePicker } from "../adapter/damage-type-picker.mjs";
 import { setChoicePicker } from "../adapter/choices.mjs";
 import { damageTypeChoices } from "../adapter/messages.mjs";
+import { currentTheme, currentThemeClasses, applyTheme } from "./theme.mjs";
 
 /**
  * Le budget du tour d'un combattant, tel que le moteur le juge : une action reste disponible tant que l'action Attaquer a
@@ -214,6 +215,20 @@ function cover(attacker, target, activity, options={}) {
 }
 
 export const uiApi = {
+  /**
+   * The suite's interface theme (2026-11-28): `theme()` → `{ id, scheme, interfaceScheme }` — `id` among `dnd5e-auto`,
+   * `dnd5e-light`, `dnd5e-dark`, `bg3` (this user's choice, else the table's); `scheme`: `light` | `dark`, what windows wear;
+   * `interfaceScheme`: the same for a HUD on Foundry's interface layer. Changes are published by `dnd5e-combat.themeChanged`.
+   */
+  theme: currentTheme,
+  /**
+   * `themeClasses({ onMap?, application? })` → the classes a themed element wears now (`dnd5e2`, `themed`, `theme-<scheme>`,
+   * `das-theme-<id>`, `titlebar` with `application`). A window rather puts `das-themed` in its `classes`: the Core completes and
+   * repaints it. `onMap`: laid over the map, dark whatever the scheme.
+   */
+  themeClasses: currentThemeClasses,
+  /** `applyTheme(element, { onMap? })` — themes an element built by hand (menu, banner); it is repainted when the theme changes. */
+  applyTheme,
   /**
    * §272 : `timer({ token, seconds, label?, icon?, id? })` — une minuterie au-dessus du token, chez tous les clients qui le voient
    * (engrenage qui tourne, jauge au dégradé DAS) ; rend `{ id, done, stop() }` (`stop` : geste interrompu, partout).

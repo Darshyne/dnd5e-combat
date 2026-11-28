@@ -20,6 +20,7 @@
     "basics.take",
     "budget.issues",
     "budget.spend",
+    "choose",
     "climb.ceiling",
     "climb.down",
     "climb.drop",
@@ -363,6 +364,7 @@
     "ui.multiattackLeft",
     "ui.potion",
     "ui.ritual",
+    "ui.setChoicePicker",
     "ui.setDamageTypePicker",
     "ui.setLevelPicker",
     "ui.showRange",
@@ -388,6 +390,7 @@
   "hooks": [
     "dnd5e-combat.ammunition",
     "dnd5e-combat.ammunitionHit",
+    "dnd5e-combat.ammunitionShot",
     "dnd5e-combat.attackModifiers",
     "dnd5e-combat.attackTargetRules",
     "dnd5e-combat.awaiting",

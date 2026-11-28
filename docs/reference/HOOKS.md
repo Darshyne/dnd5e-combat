@@ -4,7 +4,7 @@
 
 ## Hooks émis par le moteur
 
-50 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
+51 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
 `Hooks.call` — un écouteur qui rend `false` arrête la suite. La description est le commentaire placé juste avant la constante
 qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a un) ; les § renvoient au journal.
 
@@ -12,6 +12,7 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 |---|---|---|---|---|---|
 | `dnd5e-combat.ammunition` |  | `item, ammoState(item)?.current ?? null` | `adapter/ammo.mjs` | §274 | §274 : sur chaque client, quand la munition retenue d'une arme change (DAS, ou la fenêtre de dnd5e après le jet) : `(item, ammoId)`, l'id de la munition que tirera le prochain jet, ou null. Lecture seule. |
 | `dnd5e-combat.ammunitionHit` |  | `{ ammunition: ammo, identifier: identifierOf(ammo).id ?? null, activity, actor, sourceTok…` | `runtime/ammunition.mjs` |  | Public hook `dnd5e-combat.ammunitionHit(context)`, active GM, once per creature hit by an attack that fired an ammunition item: `{ ammunition, identifier, activity, actor, sourceToken, targetToken, critical, damaged, re… |
+| `dnd5e-combat.ammunitionShot` |  | `{ ammunition: ammo, identifier: identifierOf(ammo).id ?? null, activity, actor, sourceTok…` | `runtime/ammunition.mjs` |  | Public hook `dnd5e-combat.ammunitionShot(context)`, active GM, once per attack that fired an ammunition item, hit or miss, after the `ammunitionHit` calls: `{ ammunition, identifier, activity, actor, sourceToken, target… |
 | `dnd5e-combat.attackModifiers` |  | `context` | `adapter/triggers.mjs` |  | Public hook `dnd5e-combat.attackModifiers(context)`: neighbours push the name of a reason into `advantage` or `disadvantage` (a homebrew condition such as Exposed: attack rolls against the creature have Advantage). |
 | `dnd5e-combat.attackTargetRules` |  | `attackTarget` | `runtime/engine.mjs` |  | Public hook `dnd5e-combat.attackTargetRules(context)`, on the active GM: neighbours adjust this target for this attack — an AC bonus or penalty (`acBonus`), or every hit becoming a Critical Hit (`criticalOnHit`), whatev… |
 | `dnd5e-combat.awaiting` |  | `awaitingList()` | `adapter/awaiting.mjs` | §381 | §381 : sur chaque client, à chaque changement du tableau des attentes qu'il connaît (une fenêtre de réaction, de choix ou de jet ouverte ou fermée quelque part, une attente oubliée) : `(entries)`, les attentes en cours,… |
@@ -809,6 +810,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 5. advantage and disadvantage given per target _(stop)_
 6. standing mastery not applied _(stop)_
 7. Martial Arts: Dexterity with a Monk weapon (attack) _(stop)_
+8. special ammunition: activity before the shot _(stop)_
 
 ### `dnd5e.preRollConcentrationV2`
 

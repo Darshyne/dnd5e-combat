@@ -426,7 +426,10 @@ export const RECIPES = Object.freeze({
       { key: "advantage", kind: "choice", options: ["", "friendly", "wounded"], default: "" },
       { key: "extraFormula", kind: "formula" },
       { key: "extraType", kind: "damageType" },
-      { key: "extraVersus", kind: "multi", options: CREATURE_TYPES }
+      { key: "extraVersus", kind: "multi", options: CREATURE_TYPES },
+      { key: "beforeShot", kind: "activity" },
+      { key: "ignoresCover", kind: "choice", options: ["", "halfCover", "anyCover"], default: "" },
+      { key: "longRange", kind: "boolean", default: false }
     ],
     build(v, ctx, errors) {
       const ammunition = {};
@@ -442,6 +445,10 @@ export const RECIPES = Object.freeze({
         if ( [v.extraVersus ?? []].flat().length ) extra.versus = [v.extraVersus].flat();
         ammunition.extraDamage = [extra];
       }
+      if ( filled(v.beforeShot) ) ammunition.beforeShot = v.beforeShot;
+      if ( v.ignoresCover === "anyCover" ) ammunition.ignoresCover = true;
+      else if ( v.ignoresCover === "halfCover" ) ammunition.ignoresCover = "half";
+      if ( v.longRange ) ammunition.longRange = true;
       if ( !Object.keys(ammunition).length ) errors.push(issue("specialAmmunition", "atLeastOneRule", {}, "at least one rule"));
       return { ammunition };
     },

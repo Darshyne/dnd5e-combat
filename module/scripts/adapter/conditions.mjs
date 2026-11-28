@@ -29,6 +29,7 @@ import { pendingMetamagic } from "./metamagic.mjs";
 import { rangedFeatsFor, coverLeft, coverIgnoreOf, CROSSBOWS } from "../core/feats.mjs";
 import { forcedCover } from "../core/cover.mjs";
 import { coverFor } from "./cover.mjs";
+import { firedAmmunition } from "./ammo.mjs";
 import { areEnemies } from "./factions.mjs";
 
 /**
@@ -238,15 +239,25 @@ export function coverIgnoredBy(origin, target, activity, attackMode=null, degree
   if ( feat ) return feat.name;
   // L'item lui-même (`attackIgnoresCover`), avec la même réserve : `"half"` n'est pas nommé devant un abri aux trois quarts.
   const own = itemIgnoresCover(activity);
-  if ( own && ((own !== "half") || (degree !== "threeQuarters")) ) return activity.item.name;
+  if ( own && ((own !== "half") || (degree !== "threeQuarters")) ) {
+    const itemOwn = contentOf(activity.item).entry?.attackIgnoresCover;
+    return ((itemOwn === true) || (itemOwn === own)) ? activity.item.name : (firedAmmunition(activity)?.ammo?.name ?? activity.item.name);
+  }
   return swornEnemyOf(activity, target, attackMode) ?? null;
 }
 
-/** `attackIgnoresCover` de l'item de cette attaque : `true`, `"half"` ou `false`. */
+/**
+ * `attackIgnoresCover` de l'item de cette attaque : `true`, `"half"` ou `false`. Also the special ammunition it fires
+ * (`ammunition.ignoresCover`: Winged Arrow) — the stronger one wins.
+ */
 function itemIgnoresCover(activity) {
-  const own = (activity?.type === "attack") ? contentOf(activity.item).entry?.attackIgnoresCover : null;
-  return ((own === true) || (own === "half")) ? own : false;
+  if ( activity?.type !== "attack" ) return false;
+  const values = [contentOf(activity.item).entry?.attackIgnoresCover, firedAmmunition(activity)?.rule?.ignoresCover];
+  return values.includes(true) ? true : (values.includes("half") ? "half" : false);
 }
+
+/** The special ammunition fired by this attack removes the Disadvantage of long range (`ammunition.longRange`: Winged Arrow). */
+const ammoIgnoresLongRange = activity => (activity?.type === "attack") && (firedAmmunition(activity)?.rule?.longRange === true);
 
 /**
  * §131 : l'abri de la cible contre cette attaque — un don de tir peut ignorer l'abri partiel ou aux trois quarts.
@@ -290,7 +301,7 @@ export function attackContext(origin, target, activity, attackMode, factors, { p
     target: statusesOf(target, origin),
     adjacent: areAdjacent(origin, target, factors, { posA }),
     ranged,
-    longRange: ranged && !feats.longRange && !swornEnemyOf(activity, target, attackMode) && (rangeIssue(distanceBetween(origin, target, { posA }), rangeOf(activity, attackMode), factors) === "longRange"),
+    longRange: ranged && !feats.longRange && !ammoIgnoresLongRange(activity) && !swornEnemyOf(activity, target, attackMode) && (rangeIssue(distanceBetween(origin, target, { posA }), rangeOf(activity, attackMode), factors) === "longRange"),
     // §19 : pas de Désavantage aux attaques à distance malgré un ennemi au contact
     // (contenu `ignoresCloseCombat` : déclaré par un module de créatures tiers).
     closeCombat: ranged && !feats.closeCombat && hasHostileAdjacent(origin, factors, posA) && !ignoresCloseCombat(origin),

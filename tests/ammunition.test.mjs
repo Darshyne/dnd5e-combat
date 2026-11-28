@@ -52,4 +52,22 @@ describe("special ammunition", () => {
     expect(buildEntry([{ type: "specialAmmunition", values: {} }]).errors).toHaveLength(1);
     expect(buildEntry([{ type: "specialAmmunition", values: { extraFormula: "1d6" } }]).errors).toHaveLength(1);
   });
+
+  it("offers an activity before the shot (beforeShot)", () => {
+    expect(validateAmmunition({ beforeShot: "phoenixCommand00", damageType: "fire" })).toEqual([]);
+    expect(validateAmmunition({ beforeShot: "short" })).toHaveLength(1);
+    const { entry, errors } = buildEntry([{ type: "specialAmmunition", values: { damageType: "fire", beforeShot: "phoenixCommand00" } }]);
+    expect(errors).toEqual([]);
+    expect(entry.ammunition).toEqual({ damageType: "fire", beforeShot: "phoenixCommand00" });
+  });
+
+  it("ignores cover and long range (Winged Arrow)", () => {
+    expect(validateAmmunition({ ignoresCover: true, longRange: true })).toEqual([]);
+    expect(validateAmmunition({ ignoresCover: "half" })).toEqual([]);
+    expect(validateAmmunition({ ignoresCover: "all" })).toHaveLength(1);
+    expect(validateAmmunition({ longRange: false })).toHaveLength(1);
+    const { entry, errors } = buildEntry([{ type: "specialAmmunition", values: { ignoresCover: "anyCover", longRange: true } }]);
+    expect(errors).toEqual([]);
+    expect(entry.ammunition).toEqual({ ignoresCover: true, longRange: true });
+  });
 });

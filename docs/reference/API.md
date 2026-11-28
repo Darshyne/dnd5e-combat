@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-367 fonctions dans 37 groupes, relevées sur l'objet réel du module chargé. La description est le
+369 fonctions dans 37 groupes, relevées sur l'objet réel du module chargé. La description est le
 commentaire de la fonction dans le code (début seulement) ; le fichier est relatif à `module/scripts/`. Les valeurs non
 fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de test du connecteur, MJ seulement.
 
@@ -12,6 +12,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 |---|---|---|---|
 | `api.active` | _boolean_ |  |  |
 | `api.approach` | `(token, { cells, level=null, target=null, reachCells=1, seeing=false }={})` | `runtime/actions.mjs` | §39.1 : marche publique (`api.approach`), pour les modules qui veulent faire aller un token quelque part par le chemin du moteur — A*, portes ouvertes en chemin, attaques d'opportunité, budget du tour — sans qu'il conna… |
+| `api.choose` | `(actor, { item=null, prompt=null, options=[], untimed=false, seconds=null }={})` | `adapter/choices.mjs` | Public `api.choose(actor, { item?, prompt?, options, untimed?, seconds? })`: asks the player of `actor` (on their client, the GM if nobody answers) to pick one option, in the drawer of a neighbouring interface when ther… |
 | `api.drop` | `(token)` | `runtime/neighbours.mjs` | §180 : lâcher ce que la créature tient (comme l'ordre « Lâche » d'Injonction : au sol si un voisin en fait une pile, sinon déséquipé). Rend `{ items, pile, kept }` (adapter/orders.mjs `dropHeld`). |
 | `api.flee` | `(token, anchor, { extra=0, dryRun=false }={})` | `runtime/actions.mjs` | §180 : s'éloigner d'une menace (un voisin : la fuite d'un PNJ). « Aussi loin que le déplacement du tour le permet » — plus `extra` (la Vitesse : un Sprint pris d'abord) —, par l'A* du moteur et sa marche (attaques d'opp… |
 | `api.gap` | `(a, b)` | `dnd5e-combat.mjs` | §196 : l'écart de deux tokens en cases (3D, et son vide vertical), pour un voisin qui juge une allonge — null s'il ne se mesure pas. |
@@ -534,6 +535,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.ui.multiattackLeft` | `(actor)` | `ui/api.mjs` | §18.19 : ce qui reste des Attaques multiples ouvertes ce tour par cet acteur — uuids des items encore jouables (`left`), de ceux du plan qui n'ont plus rien (`spent`), noms des premiers. null sans plan ouvert. @param {A… |
 | `api.ui.potion` | `(activity)` | `ui/api.mjs` | Issue #31 : `potion(activity)` — la règle maison des potions de soins (réglage `potionHealing`) : null si elle ne s'applique pas (réglage coupé, autre chose qu'une potion de soins en action Bonus) ; sinon `{ ask, mode,… |
 | `api.ui.ritual` | `(activity)` | `ui/api.mjs` | §139 : comment ce sort se lancerait maintenant — « ritual » : en rituel d'office (sans emplacement, même non préparé avec Savoir rituel) ; « ask » : le joueur choisira rituel ou emplacement ; « none » : comme d'habitude… |
+| `api.ui.setChoicePicker` | `(fn)` | `adapter/choices.mjs` | Registers (or removes with null) on this client the picker `fn(actor, { title, prompt, options, signal })` that replaces the window for questions asked with `drawer: true` (the DAS UI drawer). `options`: `[{ id, label,… |
 | `api.ui.setDamageTypePicker` | `(fn)` | `adapter/damage-type-picker.mjs` | Register (or remove with null) the picker `fn(activity, { types, fallback, signal })`: it returns the chosen type, or null to cancel (the first type, as when a dialog is left unanswered). Returns true if registered. |
 | `api.ui.setLevelPicker` | `(fn)` | `runtime/usage.mjs` | Registers (or removes with null) the level picker that replaces the dnd5e dialog when it only chooses the spell level (§106). It returns the chosen slot key (`spell3`, `pact`…), or null if the player cancels. |
 | `api.ui.showRange` | `(token, activity, options={})` | `ui/api.mjs` | Range of an activity around the acting token — called by an interface when hovering an action. `token` and `activity` accept a UUID or document (or rendered Token). Display respects `rangeDisplay` and `rangeDisplayOutOf… |

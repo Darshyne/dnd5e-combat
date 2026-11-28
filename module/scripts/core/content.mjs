@@ -849,9 +849,10 @@
  *                                               activités listées (item par identifiant) — Cogneur : Agripper ou Pousser de
  *                                               l'Attaque à mains nues. Plusieurs items : une seule question, la réunion des
  *                                               activités, le plus grand `choose`
- *     ammunition?: { onHit?, ifDamaged?, versus?, exclude?, damageType?, noDamage?, advantage?, extraDamage? }
+ *     ammunition?: { onHit?, ifDamaged?, versus?, exclude?, damageType?, noDamage?, advantage?, extraDamage?, beforeShot? }
  *                                               Special ammunition, on the ammunition item: activities used against each creature
- *                                               the attack hits, damage conversion or suppression, Advantage, extra dice; every hit
+ *                                               the attack hits, damage conversion or suppression, Advantage, extra dice, an
+ *                                               activity offered before the shot; every hit
  *                                               also calls the public hook `dnd5e-combat.ammunitionHit` (core/ammunition.mjs,
  *                                               runtime/ammunition.mjs)
  *     maxNextHit?: true | <id d'effet>          §279 : le porteur d'un effet de l'item subit le maximum des dés de la prochaine attaque qui

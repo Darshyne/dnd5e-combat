@@ -12,6 +12,11 @@
  *     advantage?: "friendly"|"wounded"  Advantage against a friendly creature (Healing Arrow) or a wounded one (Bloodseeker Arrow)
  *     extraDamage?: [{ formula, damageType, versus? }]  dice added to the damage roll, optionally only against these creature
  *                                   types (Sonar Arrow: +2d10 thunder; Blooming Arrow: +1d6 poison against plants)
+ *     beforeShot?: <activity id>    an activity of the ammunition the shooter may use before the attack roll (asked in a drawer;
+ *                                   Phoenix Arrow: command word, Bonus Action) — offered only while its cost is available
+ *     ignoresCover?: true | "half"  the attack ignores half and three-quarters cover ("half": half cover only) — Winged Arrow,
+ *                                   Owlbear-Fletched Arrow (like the item key `attackIgnoresCover`)
+ *     longRange?: true              no Disadvantage at long range (Winged Arrow)
  *   }
  *
  * Whatever the content declares, every hit with an ammunition item calls the public hook `dnd5e-combat.ammunitionHit` on the
@@ -19,7 +24,7 @@
  */
 export const AMMO_ADVANTAGE = Object.freeze(["friendly", "wounded"]);
 export const PHYSICAL_TYPES = Object.freeze(["bludgeoning", "piercing", "slashing"]);
-export const AMMO_KEYS = Object.freeze(["onHit", "ifDamaged", "versus", "exclude", "damageType", "noDamage", "advantage", "extraDamage"]);
+export const AMMO_KEYS = Object.freeze(["onHit", "ifDamaged", "versus", "exclude", "damageType", "noDamage", "advantage", "extraDamage", "beforeShot", "ignoresCover", "longRange"]);
 
 const isId = v => (typeof v === "string") && /^[A-Za-z0-9]{16}$/.test(v);
 const isText = v => (typeof v === "string") && !!v.trim();
@@ -31,7 +36,7 @@ const textList = v => Array.isArray(v) && v.length && v.every(isText);
  */
 export function validateAmmunition(rule, at="", { creatureTypes=null }={}) {
   const shape = `${at}ammunition: { onHit?: [activity ids], ifDamaged?: true, versus?: [creature types], exclude?: [creature types], `
-    + "damageType?, noDamage?: true, advantage?: friendly|wounded, extraDamage?: [{ formula, damageType, versus? }] }";
+    + "damageType?, noDamage?: true, advantage?: friendly|wounded, extraDamage?: [{ formula, damageType, versus? }], beforeShot?: activity id, ignoresCover?: true|half, longRange?: true }";
   const types = v => textList(v) && (!creatureTypes || v.every(t => creatureTypes.includes(t)));
   const extra = e => (e !== null) && (typeof e === "object") && isText(e.formula) && isText(e.damageType)
     && (!("versus" in e) || types(e.versus)) && Object.keys(e).every(k => ["formula", "damageType", "versus"].includes(k));
@@ -44,7 +49,10 @@ export function validateAmmunition(rule, at="", { creatureTypes=null }={}) {
     && (!("exclude" in rule) || types(rule.exclude))
     && (!("damageType" in rule) || isText(rule.damageType))
     && (!("advantage" in rule) || AMMO_ADVANTAGE.includes(rule.advantage))
-    && (!("extraDamage" in rule) || (Array.isArray(rule.extraDamage) && rule.extraDamage.length && rule.extraDamage.every(extra)));
+    && (!("extraDamage" in rule) || (Array.isArray(rule.extraDamage) && rule.extraDamage.length && rule.extraDamage.every(extra)))
+    && (!("beforeShot" in rule) || isId(rule.beforeShot))
+    && (!("ignoresCover" in rule) || [true, "half"].includes(rule.ignoresCover))
+    && (!("longRange" in rule) || (rule.longRange === true));
   return ok ? [] : [shape];
 }
 

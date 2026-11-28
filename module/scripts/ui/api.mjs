@@ -31,6 +31,7 @@ import { showRange as showRangeOf } from "./range-ring.mjs";
 import { castPreview as castPreviewOf } from "../adapter/cast-preview.mjs";
 import { setLevelPicker } from "../runtime/usage.mjs";
 import { setDamageTypePicker } from "../adapter/damage-type-picker.mjs";
+import { setChoicePicker } from "../adapter/choices.mjs";
 import { damageTypeChoices } from "../adapter/messages.mjs";
 
 /**
@@ -274,6 +275,12 @@ export const uiApi = {
    * warns when the window timeout passes. On failure, the engine dialog. Null removes it.
    */
   setDamageTypePicker,
+  /**
+   * `setChoicePicker(fn|null)`: on this client, replaces the window of the questions asked with a drawer (`api.choose`, special
+   * ammunition before the shot) with `fn(actor, { title, prompt, options, signal })`; `options`: `[{ id, label, img?, cost?, hint? }]`.
+   * `fn` returns the chosen id, or null to give up; `signal` (AbortSignal) warns when the window timeout passes. Null removes it.
+   */
+  setChoicePicker,
   /**
    * `damageTypeChoices(activity)`: damage types available to the activity (empty with no choice). An interface that asks itself
    * before the use passes it as `{ "dnd5e-combat": { damageTypePick: type } }`: the engine does not ask again.

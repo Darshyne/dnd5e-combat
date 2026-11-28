@@ -172,6 +172,14 @@ export function placeAreaAt(activity, token, point) {
   return createAreaRegions(activity, token, [regionData(activity, token, { type: "circle", radius, x: point.x, y: point.y }, false)]);
 }
 
+/** A public fixed-point intent uses the normal placement/legality hooks, not the enginePlaced exemption. */
+export function placeIntentArea(activity, shape) {
+  const token = usageTokenOf(activity);
+  const data = regionData(activity, token, shape, false);
+  delete data.flags[MODULE_ID].enginePlaced;
+  return createAreaRegions(activity, token, [data]);
+}
+
 /**
  * Pose la zone sur le lanceur, en émettant les hooks de dnd5e autour de la création.
  * @param {Activity} activity

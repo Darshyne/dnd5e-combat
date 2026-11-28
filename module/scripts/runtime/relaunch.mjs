@@ -7,10 +7,13 @@
  */
 
 import { MODULE_ID } from "../constants.mjs";
+import { trackedNativeUse } from "./action-tracking.mjs";
 import { withAntimagicLifted } from "./antimagic.mjs";
 
 /** `activity.use(usage, dialog, message)`, le champ antimagie levé le temps de l'appel si l'utilisation a été forcée. */
 export function relaunchUse(activity, usage, dialog, message) {
-  if ( !usage?.[MODULE_ID]?.antimagicForced ) return activity.use(usage, dialog, message);
-  return withAntimagicLifted(activity.actor, activity.item, () => activity.use(usage, dialog, message));
+  return trackedNativeUse(activity, usage, () => {
+    if ( !usage?.[MODULE_ID]?.antimagicForced ) return activity.use(usage, dialog, message);
+    return withAntimagicLifted(activity.actor, activity.item, () => activity.use(usage, dialog, message));
+  });
 }

@@ -6,6 +6,7 @@
 import { forwardsIssue } from "../core/forced.mjs";
 import { typingIn } from "../core/typing.mjs";
 import { MODULE_ID } from "../constants.mjs";
+import { exclusiveUse } from "./pointer.mjs";
 import { footprintGap } from "../core/movement.mjs";
 import { positionOf, distanceBetween } from "../adapter/turn.mjs";
 import { planPath, previewPath, cellUnder, footprintOf, stairsEntry, stairsDestinations } from "../adapter/movement.mjs";
@@ -185,15 +186,15 @@ export function onPointerUp(event) {
       if ( !aim ) return;
       if ( aim.refused ) return floatNotice(targeting.token, loc("Retour.HorsDePortee"), "refused");
       const { token, activity, usage } = targeting;
-      stopTargeting();
-      return exclusive(() => igniteWithActivity(token, activity, usage, aim.zone));
+      stopTargeting({ continuing: true });
+      return exclusiveUse(usage[0], () => igniteWithActivity(token, activity, usage, aim.zone));
     }
     // §411 (issue #44, lot 4) : une cible refusée (hors de portée, mauvais type, rebond impossible) n'est plus un clic perdu — le geste part,
     // et la fenêtre de légalité dit ce qui cloche (Renoncer, ou faire quand même : le MJ prévenu). Le réticule rouge reste l'aperçu.
     const issues = refusalIssues(targeting.token, hover, targeting.activity, targeting.usage?.[0]);
     const { token, activity, usage } = targeting;
-    stopTargeting();
-    return exclusive(() => engageWith(token, hover, activity, { usage, event, issues }));
+    stopTargeting({ continuing: true });
+    return exclusiveUse(usage[0], () => engageWith(token, hover, activity, { usage, event, issues }));
   }
 
   const me = actingToken();
@@ -458,14 +459,14 @@ function dashTo(point) {
   // la visée reste ouverte comme avant.
   if ( refusal ) {
     floatNotice(dashing.token, refusal.short, "refused");
-    return exclusive(async () => {
+    return exclusiveUse(usage[0], async () => {
       if ( !(await askAnyway(`${activity.item.name} — ${dashing.token.name}`, [refusal.text], { actor: activity.actor, item: activity.item, token: dashing.token })) ) return;
-      stopTargeting();
+      stopTargeting({ continuing: true });
       await dashStrike(activity, usage, at, { forced: true });
     }).catch(err => console.error(`${MODULE_ID} | dash strike`, err));
   }
-  stopTargeting();
-  return exclusive(() => dashStrike(activity, usage, at)).catch(err => console.error(`${MODULE_ID} | dash strike`, err));
+  stopTargeting({ continuing: true });
+  return exclusiveUse(usage[0], () => dashStrike(activity, usage, at)).catch(err => console.error(`${MODULE_ID} | dash strike`, err));
 }
 
 /** §107 : au survol, ce qui refuse la case de réapparition du familier, ou son nom. */

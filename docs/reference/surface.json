@@ -1,5 +1,8 @@
 {
   "api": [
+    "actions.execute",
+    "actions.get",
+    "actions.move",
     "active",
     "ammo.options",
     "ammo.set",
@@ -309,6 +312,7 @@
     "queue.list",
     "queue.open",
     "queue.roll",
+    "reactions.registerRecommendationProvider",
     "reason",
     "releaseNotes.open",
     "reports.clear",

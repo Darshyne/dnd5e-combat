@@ -28,8 +28,9 @@ import { log } from "./shared.mjs";
 import { relaunchUse } from "./relaunch.mjs";
 
 function place(activity, area) {
-  placeSelfArea(activity, area).then(created => {
+  return placeSelfArea(activity, area).then(created => {
     if ( created?.length ) log(`${activity.item?.name ?? activity.name}: area placed on ${area.token.name} (${area.shape})`);
+    return created;
   }, err => {
     console.error(`${MODULE_ID} | self area not placed`, err);
     ui.notifications.warn("DND5ECOMBAT.ZoneSurSoiNonPosee", { localize: true });
@@ -95,8 +96,9 @@ export function placeAimed(activity, shapeData) {
 }
 
 function placeAimedShape(activity, area, shapeData) {
-  placeAimedArea(activity, area, shapeData).then(created => {
+  return placeAimedArea(activity, area, shapeData).then(created => {
     if ( created?.length ) log(`${activity.item?.name ?? activity.name}: ${area.shape} aimed from ${area.token.name} (${Math.round(shapeData.rotation)}°)`);
+    return created;
   }, err => {
     console.error(`${MODULE_ID} | aimed area not placed`, err);
     ui.notifications.warn("DND5ECOMBAT.ZoneSurSoiNonPosee", { localize: true });
@@ -120,21 +122,21 @@ function onPostUse(activity, usageConfig, results) {
   const aimed = usageConfig?.[MODULE_ID]?.aimed;
   // §162 : un mur visé par points.
   if ( aimed?.type === "wall" ) {
-    if ( results ) placeWall(activity, aimed.points ?? []);
-    return;
+    return results ? placeWall(activity, aimed.points ?? []) : null;
   }
   if ( aimed ) {
     const area = results ? aimedAreaOf(activity) : null;
-    if ( area ) placeAimedShape(activity, area, aimed);
-    return;
+    return area ? placeAimedShape(activity, area, aimed) : null;
   }
   if ( usageConfig?.[MODULE_ID]?.pointZone && results ) {
-    dnd5e.canvas.TemplatePlacement.fromActivity(withTemplate(activity)).catch(err => console.error(`${MODULE_ID} | provided area not placed`, err));
-    return;
+    return dnd5e.canvas.TemplatePlacement.fromActivity(withTemplate(activity)).catch(err => {
+      console.error(`${MODULE_ID} | provided area not placed`, err);
+      throw err;
+    });
   }
   if ( !usageConfig?.[MODULE_ID]?.selfArea ) return;
   const area = selfAreaOf(activity);
-  if ( area ) place(activity, area);
+  return area ? place(activity, area) : null;
 }
 
 function onPreTemplate(activity) {

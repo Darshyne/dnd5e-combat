@@ -19,6 +19,7 @@ import { isExecutor } from "./shared.mjs";
 import { theaterActive } from "./theater-state.mjs";
 import { concernsVanilla } from "../adapter/vanilla-state.mjs";
 import { noteRouterError, noteRefused } from "./debug.mjs";
+import { trackedHook } from "./action-tracking.mjs";
 
 /** §220 : les hooks de démarrage passent toujours — leurs écoutes doivent être posées pour qu'on puisse rallumer sans recharger. */
 export const STARTUP_HOOKS = Object.freeze(["init", "i18nInit", "setup", "ready"]);
@@ -41,6 +42,7 @@ export function createRouter({ subscribe, isExecutor, report, refused=() => {}, 
   const skipped = [];
 
   function dispatch(hook, args) {
+    const tracking = trackedHook(hook, args);
     const startup = STARTUP_HOOKS.includes(hook);
     let off = !startup && paused(hook, args);
     for ( const entry of routes.get(hook) ) {
@@ -49,15 +51,18 @@ export function createRouter({ subscribe, isExecutor, report, refused=() => {}, 
       let result;
       const t0 = timing ? timing.now() : 0;
       try { result = entry.handler(...args); }
-      catch(err) { report(entry, err); continue; }
+      catch(err) { tracking?.error(err); report(entry, err); continue; }
       finally { if ( timing ) timing.record(hook, entry.label, "sync", timing.now() - t0); }
+      tracking?.refresh();
       // §395 : un inscrit qui marque ce qui se crée (« sans DAS ») — les suivants relisent l'état.
       if ( entry.marks && !off ) off = !startup && paused(hook, args);
       if ( typeof result?.then === "function" ) {
+        tracking?.task(result);
         result.then(timing ? () => timing.record(hook, entry.label, "async", timing.now() - t0) : null, err => report(entry, err));
       }
       else if ( entry.cancellable && (result === false) ) {
         refused(entry);
+        tracking?.refused(entry.label);
         return false;
       }
     }

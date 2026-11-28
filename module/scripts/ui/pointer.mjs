@@ -16,6 +16,7 @@
 import { mergeIssues } from "../core/forced.mjs";
 import { theaterActive } from "../runtime/theater-state.mjs";
 import { MODULE_ID } from "../constants.mjs";
+import { trackUseTask, holdTrackedUse, cancelTrackedUse, trackedHook } from "../runtime/action-tracking.mjs";
 import { stopWalking, forgetAllWalks, stopDeadMovements } from "../adapter/movement.mjs";
 import { stormOf, cloudOf, cloudCircle, boltRadiusPx } from "../adapter/storm.mjs";
 import { dressStorm, strike, setBoltAim, freshCloudOf, castStorm, strikeActivityOf, launchStrike } from "../runtime/storm.mjs";
@@ -86,17 +87,21 @@ export function actingToken() {
 export let busy = false;
 let running = null;
 let generation = 0;
-export function exclusive(fn) {
+export function exclusive(fn, integrationConfig=null) {
   if ( busy ) return Promise.resolve();
   busy = true;
   const mine = ++generation;
   const current = (async () => {
     try { await fn(); }
-    catch(err) { console.error(`${MODULE_ID} | mouse`, err); }
+    catch(err) { trackedHook("integration.mouse", [integrationConfig])?.error(err); console.error(`${MODULE_ID} | mouse`, err); }
     finally { if ( generation === mine ) { busy = false; running = null; } }
   })();
   running = current;
   return current;
+}
+
+export function exclusiveUse(config, fn) {
+  return trackUseTask(config, exclusive(fn, config));
 }
 
 /** Le canevas a été démonté pour une autre scène (pas pour un autre niveau de la même). */
@@ -287,7 +292,7 @@ export function markTargeting() {
  */
 export function openTargeting(token, activity, usage, { prompt, notice=null, noticeOn=token, reticle=null, fresh=true }) {
   if ( fresh ) stopTargeting();
-  targeting = { token, activity, usage };
+  targeting = { token, activity, usage, trackedRelease: holdTrackedUse(usage?.[0]) };
   markTargeting();
   promptTargeting(prompt);
   if ( notice ) floatNotice(noticeOn, notice);
@@ -342,7 +347,7 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
     if ( token?.object && token.isOwner ) {
       closeSheetFor(activity);
       stopTargeting();
-      startPicking(token, activity, usageConfig, dialogConfig, messageConfig).catch(err => console.error(`${MODULE_ID} | multiple targeting`, err));
+      trackUseTask(usageConfig, startPicking(token, activity, usageConfig, dialogConfig, messageConfig)).catch(err => console.error(`${MODULE_ID} | multiple targeting`, err));
       return false;
     }
   }
@@ -351,8 +356,8 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
   if ( storm && !ours.recast && !("stormy" in ours) && !ours.confirmed && canvas.ready && activity.actor?.isOwner && !cloudOf(activity.item) ) {
     closeSheetFor(activity);
     stopTargeting();
-    askStorm(activity, storm.bonus ?? "").then(stormy => (stormy === null) ? null
-      : exclusive(() => castStorm(activity, [usageConfig, dialogConfig, messageConfig], stormy)))
+    trackUseTask(usageConfig, askStorm(activity, storm.bonus ?? "").then(stormy => (stormy === null) ? cancelTrackedUse(usageConfig)
+      : exclusiveUse(usageConfig, () => castStorm(activity, [usageConfig, dialogConfig, messageConfig], stormy))))
       .catch(err => console.error(`${MODULE_ID} | storm`, err));
     return false;
   }
@@ -361,8 +366,8 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
     closeSheetFor(activity);
     stopTargeting();
     const usage = [usageConfig, dialogConfig, messageConfig];
-    askLightChoice(activity).then(choice => !choice ? null
-      : exclusive(() => (choice.where === "off") ? putOutLight(activity) : castLight(activity, usage, choice)))
+    trackUseTask(usageConfig, askLightChoice(activity).then(choice => !choice ? cancelTrackedUse(usageConfig)
+      : exclusiveUse(usageConfig, () => (choice.where === "off") ? putOutLight(activity) : castLight(activity, usage, choice))))
       .catch(err => console.error(`${MODULE_ID} | light choice`, err));
     return false;
   }
@@ -372,7 +377,7 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
     closeSheetFor(activity);
     stopTargeting();
     const usage = [usageConfig, dialogConfig, messageConfig];
-    askPickTargets(activity).then(choice => !choice ? null : exclusive(() => castOnPicked(activity, usage, choice)))
+    trackUseTask(usageConfig, askPickTargets(activity).then(choice => !choice ? cancelTrackedUse(usageConfig) : exclusiveUse(usageConfig, () => castOnPicked(activity, usage, choice))))
       .catch(err => console.error(`${MODULE_ID} | creatures of your choice`, err));
     return false;
   }
@@ -391,7 +396,7 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
     closeSheetFor(activity);
     stopTargeting();
     const usage = [usageConfig, dialogConfig, messageConfig];
-    askProfile(activity, usageConfig).then(choice => choice ? exclusive(() => castWithProfile(activity, usage, choice)) : null)
+    trackUseTask(usageConfig, askProfile(activity, usageConfig).then(choice => choice ? exclusiveUse(usageConfig, () => castWithProfile(activity, usage, choice)) : cancelTrackedUse(usageConfig)))
       .catch(err => console.error(`${MODULE_ID} | profile choice`, err));
     return false;
   }
@@ -401,7 +406,7 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
     closeSheetFor(activity);
     stopTargeting();
     const usage = [usageConfig, dialogConfig, messageConfig];
-    askPact(activity).then(choice => choice ? exclusive(() => pactWith(activity, usage, choice)) : null)
+    trackUseTask(usageConfig, askPact(activity).then(choice => choice ? exclusiveUse(usageConfig, () => pactWith(activity, usage, choice)) : cancelTrackedUse(usageConfig)))
       .catch(err => console.error(`${MODULE_ID} | pact weapon`, err));
     return false;
   }
@@ -411,17 +416,17 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
     const target = [...game.user.targets][0]?.document ?? null;
     if ( ours.engaged || target ) {
       const usage = [usageConfig, dialogConfig, messageConfig];
-      askEnchantWeapon(activity, target?.actor).then(uuid => uuid ? exclusive(() => enchantWith(activity, usage, uuid)) : null)
+      trackUseTask(usageConfig, askEnchantWeapon(activity, target?.actor).then(uuid => uuid ? exclusiveUse(usageConfig, () => enchantWith(activity, usage, uuid)) : cancelTrackedUse(usageConfig)))
         .catch(err => console.error(`${MODULE_ID} | enchantment`, err));
       return false;
     }
     const token = activity.getUsageToken?.() ?? activity.actor?.getActiveTokens()[0]?.document;
     if ( !token?.object ) return true;
-    configureFirst(activity, usageConfig, dialogConfig).then(chosen => {
+    trackUseTask(usageConfig, configureFirst(activity, usageConfig, dialogConfig).then(chosen => {
       if ( !chosen ) return;
       openTargeting(token, activity, [chosen.config, noDialog(dialogConfig), messageConfig],
         { prompt: loc("Enchant.ChoisirCreature", { name: activity.item.name }), fresh: false });
-    }).catch(err => console.error(`${MODULE_ID} | enchantment`, err));
+    })).catch(err => console.error(`${MODULE_ID} | enchantment`, err));
     return false;
   }
   // §16.39 : Forme sauvage, Formes du cercle — la forme se choisit parmi les formes connues, avant de lancer.
@@ -429,7 +434,7 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
     closeSheetFor(activity);
     stopTargeting();
     const usage = [usageConfig, dialogConfig, messageConfig];
-    askWildForm(activity).then(uuid => uuid ? exclusive(() => takeForm(activity, usage, uuid)) : null)
+    trackUseTask(usageConfig, askWildForm(activity).then(uuid => uuid ? exclusiveUse(usageConfig, () => takeForm(activity, usage, uuid)) : cancelTrackedUse(usageConfig)))
       .catch(err => console.error(`${MODULE_ID} | Wild Shape`, err));
     return false;
   }
@@ -449,7 +454,7 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
     const usage = [usageConfig, dialogConfig, messageConfig];
     const options = { chooseCount, countFormula: (typeof chooseRule === "string") ? chooseRule : null, chooseLevel: chooseCount && (dialogConfig?.configure !== false) && activity.requiresSpellSlot,
       slot: usageConfig.spell?.slot ?? null };
-    askSummonForm(activity, usageConfig.summons ?? {}, options).then(choice => choice ? exclusive(() => castWithForm(activity, usage, choice)) : null)
+    trackUseTask(usageConfig, askSummonForm(activity, usageConfig.summons ?? {}, options).then(choice => choice ? exclusiveUse(usageConfig, () => castWithForm(activity, usage, choice)) : cancelTrackedUse(usageConfig)))
       .catch(err => console.error(`${MODULE_ID} | summon form`, err));
     return false;
   }
@@ -460,7 +465,7 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
       closeSheetFor(activity);
       stopTargeting();
       promptTargeting(loc("Ruee.Choisir", { item: activity.item.name }));
-      dashing = { token, activity, usage: [usageConfig, dialogConfig, messageConfig] };
+      dashing = { token, activity, usage: [usageConfig, dialogConfig, messageConfig], trackedRelease: holdTrackedUse(usageConfig) };
       markTargeting();
       return false;
     }
@@ -475,11 +480,11 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
       dialogConfig.options ??= {};
       dialogConfig.options.display = foundry.utils.mergeObject(dialogConfig.options.display ?? {}, { create: false }, { inplace: false });
     }
-    configureFirst(activity, usageConfig, dialogConfig).then(chosen => {
+    trackUseTask(usageConfig, configureFirst(activity, usageConfig, dialogConfig).then(chosen => {
       if ( !chosen ) return;
-      return aimWall(activity, wall, points => exclusive(() => castAimed(activity,
+      return aimWall(activity, wall, points => exclusiveUse(usageConfig, () => castAimed(activity,
         [chosen.config, noDialog(dialogConfig), messageConfig], { type: "wall", points })));
-    }).catch(err => console.error(`${MODULE_ID} | wall placement`, err));
+    })).catch(err => console.error(`${MODULE_ID} | wall placement`, err));
     return false;
   }
   // §59 : un cône, une ligne ou un cube de portée personnelle (souffle, Mains brûlantes, Éclair, Vague tonnante) — le niveau
@@ -494,11 +499,11 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
       dialogConfig.options ??= {};
       dialogConfig.options.display = foundry.utils.mergeObject(dialogConfig.options.display ?? {}, { create: false }, { inplace: false });
     }
-    configureFirst(activity, usageConfig, dialogConfig).then(chosen => {
+    trackUseTask(usageConfig, configureFirst(activity, usageConfig, dialogConfig).then(chosen => {
       if ( !chosen ) return;
-      return aimArea(activity, aim, shape => exclusive(() => castAimed(activity,
+      return aimArea(activity, aim, shape => exclusiveUse(usageConfig, () => castAimed(activity,
         [chosen.config, noDialog(dialogConfig), messageConfig], shape)));
-    }).catch(err => console.error(`${MODULE_ID} | area targeting`, err));
+    })).catch(err => console.error(`${MODULE_ID} | area targeting`, err));
     return false;
   }
   // §16.14 : relancer un sort dont la zone déplaçable est déjà là (Rayon de lune) la déplace : on vise la case, rien n'est
@@ -506,7 +511,7 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
   const zone = usageConfig[MODULE_ID]?.confirmed ? null : movableZoneOf(activity);
   if ( zone ) {
     stopTargeting();
-    placeZone(activity, zone);
+    trackUseTask(usageConfig, placeZone(activity, zone));
     return false;
   }
   if ( !usageConfig[MODULE_ID]?.engaged && !usageConfig[MODULE_ID]?.confirmed ) closeSheetFor(activity);
@@ -523,7 +528,7 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
   stopTargeting();
   // §16.33 : un sort à plusieurs cibles (Bénédiction, Prière de guérison…) — le niveau d'abord, puis un clic par créature.
   if ( maySeveral(activity) ) {
-    startGroup(token, activity, usageConfig, dialogConfig, messageConfig).catch(err => console.error(`${MODULE_ID} | group targeting`, err));
+    trackUseTask(usageConfig, startGroup(token, activity, usageConfig, dialogConfig, messageConfig)).catch(err => console.error(`${MODULE_ID} | group targeting`, err));
     return false;
   }
   openTargeting(token, activity, [usageConfig, dialogConfig, messageConfig], { prompt: loc("Visee.Choisir", { name: activity.item.name }), fresh: false });
@@ -820,16 +825,16 @@ function onCreateTemplate(activity, regionData) {
   if ( (problem === "far") && rangedApproachOn() ) {
     const candidate = rangePlacementPlan(area, shapes);
     if ( candidate?.plan.arrives ) {
-      (async () => {
+      trackUseTask(activity, (async () => {
         const moved = await approach(area.token, { cells: candidate.cells, level: candidate.level });
         const after = rangedPlacementProblem(area, shapes);
         if ( moved.arrived && !after ) return create(false);
         return forceOrReopen(after ? { far: "Zone.HorsPortee", hidden: "Zone.SansChemin", apart: "Zone.NonContigue" }[after] : key);
-      })().catch(err => console.error(`${MODULE_ID} | ranged area approach`, err));
+      })()).catch(err => console.error(`${MODULE_ID} | ranged area approach`, err));
       return false;
     }
   }
-  forceOrReopen(key).catch(err => console.error(`${MODULE_ID} | ranged area placement`, err));
+  trackUseTask(activity, forceOrReopen(key)).catch(err => console.error(`${MODULE_ID} | ranged area placement`, err));
   return false;
 }
 
@@ -853,6 +858,7 @@ async function configureFirst(activity, usageConfig, dialogConfig) {
     catch(err) {
       // Fenêtre fermée : dnd5e rejette sans erreur (activity-usage-dialog.mjs:556) — rien n'est lancé. Une vraie erreur se journalise.
       if ( err ) console.warn(`${MODULE_ID} | usage dialog of ${activity.item?.name}`, err);
+      cancelTrackedUse(usageConfig);
       return null;
     }
   }
@@ -883,10 +889,10 @@ async function startGroup(token, activity, usageConfig, dialogConfig, messageCon
   clearTargets();
   markTargeting();
   if ( count <= 1 ) {
-    targeting = { token, activity, usage };
+    targeting = { token, activity, usage, trackedRelease: holdTrackedUse(usageConfig) };
     return promptTargeting(loc("Visee.Choisir", { name: activity.item.name }));
   }
-  picking = { token, activity, count, picks: [], group: true, usage };
+  picking = { token, activity, count, picks: [], group: true, usage, trackedRelease: holdTrackedUse(usageConfig) };
   showReticle(counterText());
   promptTargeting(loc("Cibles.Choisir", { item: activity.item.name, count }));
 }
@@ -896,8 +902,8 @@ export function finishGroup() {
   if ( !(picking?.group || picking?.unique) || !picking.picks.length ) return;
   if ( !picking.group ) return launchPicks();   // §403 : projectiles « une par créature », clos avant le compte
   const { activity, usage, picks } = picking;
-  stopTargeting();
-  exclusive(() => castOnTargets(activity, usage, picks));
+  stopTargeting({ continuing: true });
+  exclusiveUse(usage[0], () => castOnTargets(activity, usage, picks));
 }
 
 /** Le niveau d'emplacement d'abord (la fenêtre de dnd5e, sans lancer), puis la visée multiple. */
@@ -909,7 +915,7 @@ async function startPicking(token, activity, usageConfig, dialogConfig, messageC
   clearTargets();
   // §403 : Frappe du vent d'acier — « jusqu'à cinq créatures », une attaque contre chacune (`onePerTarget`).
   const unique = !!projectilesOf(activity.item)?.onePerTarget;
-  picking = { token, activity, count, picks: [], unique, usage: [config, noDialog(dialogConfig), messageConfig] };
+  picking = { token, activity, count, picks: [], unique, usage: [config, noDialog(dialogConfig), messageConfig], trackedRelease: holdTrackedUse(config) };
   markTargeting();
   showReticle(counterText());
   promptTargeting(loc("Projectiles.Choisir", { item: activity.item.name, count }));
@@ -1005,17 +1011,22 @@ export function pickTarget(hover) {
 /** Les projectiles désignés partent : le premier comme une attaque cliquée, les autres enchaînés par le moteur. */
 function launchPicks() {
   const { token, activity, usage: [config, dialog, message], picks } = picking;
-  stopTargeting();
+  stopTargeting({ continuing: true });
   // Rayons : le premier part comme une attaque cliquée (jet enchaîné, attaque rapide), les autres seront enchaînés par le moteur.
   if ( projectilesOf(activity.item)?.attack ) {
     const first = fromUuidSync(picks[0], { strict: false });
     const usage = [{ ...config, [MODULE_ID]: { ...(config[MODULE_ID] ?? {}), picks } }, dialog, message];
-    if ( first ) return exclusive(() => engageWith(token, first, activity, { usage }));
+    if ( first ) return exclusiveUse(config, () => engageWith(token, first, activity, { usage }));
   }
-  exclusive(() => castWithPicks(activity, [config, dialog, message], picks));
+  exclusiveUse(config, () => castWithPicks(activity, [config, dialog, message], picks));
 }
 
-export function stopTargeting() {
+export function stopTargeting({ continuing=false }={}) {
+  for ( const state of [targeting, picking, dashing] ) {
+    if ( !state?.trackedRelease ) continue;
+    if ( !continuing ) cancelTrackedUse(state.usage?.[0], "targeting cancelled");
+    state.trackedRelease();
+  }
   stopPicking();
   dashing = null;
   recalling = null;

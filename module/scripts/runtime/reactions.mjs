@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../constants.mjs";
+import { integrationOf } from "./action-tracking.mjs";
 import { actsFor, needsCheck } from "../core/requests.mjs";
 import { opportunityAttackers, opportunityMisses, entersAt, reachStrikers } from "../core/reaction.mjs";
 import { alertGM } from "./gm-alert.mjs";
@@ -149,6 +150,7 @@ export async function askHitReactions(resolution, tokens, drained, { auto=null }
       log(`${target?.name} is hit: reaction window (${options.map(o => o.name).join(", ")})`);
       answer = await askReaction(actor, {
         actor: actor.uuid,
+        integration: integrationOf(resolution),
         prompt: { key: "ReactionTouche", data: { attacker, total: resolution.attack.roll.total } },
         options,
         // §29 : une réaction qui vise l'attaquant (Défenses envoûtantes : sa sauvegarde de Sagesse).
@@ -169,6 +171,7 @@ export async function askHitReactions(resolution, tokens, drained, { auto=null }
         log(`${target?.name} is hit: ${guardian.token.name} can react for them (${guardian.options.map(o => o.name).join(", ")})`);
         const help = await askReaction(guardian.token.actor, {
           actor: guardian.token.actor.uuid,
+          integration: integrationOf(resolution),
           prompt: { key: "ReactionAllieTouche", data: { name: target?.name ?? "", attacker, total: resolution.attack.roll.total } },
           options: guardian.options,
           // §133 : une riposte contre l'attaquant (Sentinelle) vise la source ; sinon la créature touchée (Sentinelle au seuil de la mort).
@@ -496,6 +499,7 @@ export async function askAttackReactions(activity, origin, reactors, { auto=null
   for ( const { token, target, options } of reactors ) {
     const answer = await askReaction(token.actor, {
       actor: token.actor.uuid,
+      integration: integrationOf(activity),
       prompt: { key: (token === target) ? "ReactionAvantAttaque" : "ReactionAvantAttaqueAllie", data: { attacker: origin.name, name: target.name } },
       options,
       // §133 : une réaction qui vise la créature attaquée (Protection : l'effet « Protégé » sur l'allié).
@@ -520,14 +524,15 @@ export async function askAttackReactions(activity, origin, reactors, { auto=null
 }
 
 /**
- * §133 : fenêtre « se désengage » — une créature vient de prendre l'action Se désengager : chaque créature de la scène qui lui est
- * hostile, vivante, peut réagir (Sentinelle : « juste après qu'une créature à 1,50 m de vous prend l'action Se désengager, vous pouvez
- * lui porter une attaque d'opportunité » — la distance est la condition de la déclaration). Sans attente, comme « blessé ». MJ actif.
+ * §133: "disengages" window. A creature has just taken the Disengage action: every living creature on the scene hostile to it
+ * may react (Sentinel: "immediately after a creature within 5 feet of you takes the Disengage action, you can make an
+ * opportunity attack against it"; the distance is the declaration's condition). The windows stay parallel;
+ * the promise waits for their answers and the resolved attacks. Active GM.
  */
-export function windowDisengaged(tokenDocument) {
+export async function windowDisengaged(tokenDocument, { integration=null }={}) {
   const mover = tokenDocument?.actor;
   if ( !mover || !tokenDocument.parent ) return;
-  for ( const other of tokenDocument.parent.tokens ) (async () => {
+  const windows = [...tokenDocument.parent.tokens].map(async other => {
     const actor = other.actor;
     if ( !actor || (other === tokenDocument) || other.hidden || isObjectToken(other) ) return;
     if ( !areEnemies(other, tokenDocument) || ((actor.system.attributes?.hp?.value ?? 0) <= 0) ) return;
@@ -535,9 +540,15 @@ export function windowDisengaged(tokenDocument) {
       target: mover, targetToken: tokenDocument }, { publish: true });
     if ( !options.length ) return;
     log(`${tokenDocument.name} disengages: ${other.name} can react (${options.map(o => o.name).join(", ")})`);
-    await askReaction(actor, { actor: actor.uuid, prompt: { key: "ReactionDesengage", data: { mover: tokenDocument.name } }, options,
-      target: tokenDocument.uuid });
-  })().catch(err => console.error(`${MODULE_ID} | "disengages" window interrupted`, err));
+    const answer = await askReaction(actor, { actor: actor.uuid, prompt: { key: "ReactionDesengage", data: { mover: tokenDocument.name } }, options,
+      target: tokenDocument.uuid, ...(integration ? { integration } : {}) }, { strictErrors: true });
+    if ( answer?.used && !answer.message ) throw new Error("Disengage reaction has no confirmed native message");
+    if ( answer?.message && !(await attackSettled(answer.message, { all: true })) ) throw new Error("Disengage reaction resolution did not settle");
+  });
+  const results = await Promise.allSettled(windows);
+  const failures = results.filter(result => result.status === "rejected");
+  for ( const failure of failures ) console.error(`${MODULE_ID} | "disengages" window interrupted`, failure.reason);
+  if ( failures.length ) throw failures[0].reason;
 }
 
 /**
@@ -736,13 +747,16 @@ export const OPPORTUNITY_QUERY = `${MODULE_ID}.opportunity`;
 const RESOLUTION_WAIT = 20000;
 
 /** Attend que l'attaque née d'un message d'utilisation soit jugée, dégâts appliqués compris. */
-async function attackSettled(usageId) {
-  const over = () => game.messages.contents.some(m => {
-    const r = current(m.getFlag(MODULE_ID, "resolution"));
-    return ((r?.carrier === usageId) || (r?.origin === usageId)) && ["done", "missed", "undone"].includes(r.step);
-  });
+async function attackSettled(usageId, { all=false }={}) {
+  const over = () => {
+    const related = game.messages.contents.map(m => current(m.getFlag(MODULE_ID, "resolution")))
+      .filter(r => r && ((r.carrier === usageId) || (r.origin === usageId)));
+    const terminal = r => ["done", "missed", "undone"].includes(r.step);
+    return all ? related.length > 0 && related.every(terminal) : related.some(terminal);
+  };
   const until = Date.now() + RESOLUTION_WAIT;
   while ( !over() && (Date.now() < until) ) await sleep(250);
+  return over();
 }
 
 /** Côté MJ actif : propose chaque attaque d'opportunité, l'une après l'autre, et attend son issue. */
@@ -770,6 +784,7 @@ async function handleOpportunityQuery({ token: tokenUuid, attackers }, { user=nu
       log(`${token.name} is about to enter ${attacker.name}'s reach: Reactive Strike offered before the move`);
       const answer = await askReaction(attacker.actor, {
         actor: attacker.actor.uuid,
+        integration: integrationOf(token),
         prompt: { key: "ReactionAllonge", data: { mover: token.name } },
         options: reactiveStrikesOf(attacker.actor).options,
         target: token.uuid
@@ -781,6 +796,7 @@ async function handleOpportunityQuery({ token: tokenUuid, attackers }, { user=nu
     announce("leavesReach", { actor: attacker.actor, source: token.actor, target: attacker.actor, mover: token.uuid });
     const answer = await askReaction(attacker.actor, {
       actor: attacker.actor.uuid,
+      integration: integrationOf(token),
       prompt: { key: "ReactionOpportunite", data: { mover: token.name } },
       // §16.26 : Mage de guerre — un sort visant la seule créature qui s'en va, au lieu de l'attaque.
       // §134 : Rapide — « les attaques d'opportunité contre vous ont le Désavantage » : marqué sur l'attaque choisie.
@@ -803,6 +819,7 @@ export async function releaseReady(readier, trigger, kind) {
   log(`${trigger.name} triggers ${readier.name}'s readied action (${plan.name}, ${kind})`);
   const answer = await askReaction(readier.actor, {
     actor: readier.actor.uuid,
+    integration: integrationOf(trigger),
     prompt: { key: `PretDeclenche.${kind}`, data: { mover: trigger.name, action: plan.name } },
     options: [readyOption(plan)],
     target: trigger.uuid

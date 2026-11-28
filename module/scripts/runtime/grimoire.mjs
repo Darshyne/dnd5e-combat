@@ -18,6 +18,7 @@ import { spendItemUses } from "../adapter/uses.mjs";
 import { contentOf, identifierOf } from "../adapter/content.mjs";
 import { comesFromItemEffect, originItemOf } from "../adapter/facts.mjs";
 import { relaunchUse } from "./relaunch.mjs";
+import { trackUseTask, cancelTrackedUse } from "./action-tracking.mjs";
 
 const tokenOfActor = actor => actor?.getActiveTokens?.(false, true)?.[0] ?? null;
 
@@ -43,16 +44,16 @@ function onPreUse(activity, usageConfig, dialogConfig, messageConfig) {
     return true;
   }
   // Préparé, un emplacement reste : rituel ou emplacement, au joueur ; fermée sans choisir, rien n'est lancé.
-  (async () => {
+  trackUseTask(usageConfig, (async () => {
     const answer = await askChoice(activity.actor, {
       actor: activity.actor.uuid, item: activity.item.name, untimed: true,
       prompt: loc("Rituel.Question", { item: activity.item.name }),
       options: [{ id: "ritual", label: loc("Rituel.EnRituel") }, { id: "slot", label: loc("Rituel.AvecEmplacement") }]
     });
-    if ( !answer ) return;
+    if ( !answer ) return cancelTrackedUse(usageConfig, "ritual declined");
     const { subsequentActions, ...rest } = usageConfig;
     await relaunchUse(activity, { ...rest, [MODULE_ID]: { ...ours, ritual: answer.id } }, dialogConfig, messageConfig);
-  })().catch(err => console.error(`${MODULE_ID} | ritual choice`, err));
+  })()).catch(err => console.error(`${MODULE_ID} | ritual choice`, err));
   return false;
 }
 

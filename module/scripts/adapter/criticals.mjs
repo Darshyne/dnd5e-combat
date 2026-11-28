@@ -16,7 +16,7 @@ export const CRIT_MARGIN_SETTING = "critMargin";
 export const CRITICAL_MODE_SETTING = "criticalMode";
 export const CRITICAL_TABLE_SETTING = "criticalTable";
 export const CRITICAL_NPC_SETTING = "criticalNpc";
-export const CRITICAL_MODES = Object.freeze(["standard", "choice", "table"]);
+export const CRITICAL_MODES = Object.freeze(["standard", "maxDice", "choice", "table"]);
 export const CRITICAL_TABLE_QUERY = `${MODULE_ID}.criticalTable`;
 
 const read = (key, fallback) => {
@@ -44,7 +44,7 @@ export async function criticalTable() {
  * (table tirée, dégâts normaux) ou « plain » (dégâts normaux, un voisin s'en charge). Sans critique : « standard ».
  * @param {Activity} activity
  * @param {TokenDocument|null} target
- * @returns {Promise<"standard"|"table"|"plain">}
+ * @returns {Promise<"standard"|"maxDice"|"table"|"plain">}
  */
 export async function criticalChoice(activity, target) {
   const actor = activity?.actor ?? null;
@@ -56,7 +56,7 @@ export async function criticalChoice(activity, target) {
   // écouteur peut changer `decision.mode` : « standard » (dés doublés), « choice », « table » ou « plain » (dégâts normaux, l'effet à sa charge).
   Hooks.callAll(`${MODULE_ID}.criticalHit`, decision);
   mode = decision.mode;
-  if ( mode === "plain" ) return "plain";
+  if ( mode === "plain" || mode === "maxDice" ) return mode;
   if ( (mode === "table") || (mode === "choice") ) {
     if ( !(await criticalTable()) ) {
       if ( game.user.isGM ) ui.notifications.warn(t("SansTable"));

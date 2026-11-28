@@ -1,29 +1,27 @@
-/**
- * §282 : l'Inspiration héroïque, ce qui touche dnd5e et le client — qui l'a (`system.attributes.inspiration`, personnages joueurs
- * seulement : « si vous (un personnage joueur) avez l'Inspiration héroïque »), ce que vaut un jet lu sur sa carte, et la question au
- * joueur, filtrée par SON réglage (`heroicInspiration`, client : à chaque jet / seulement sur un échec / jamais).
- *
- * La question part comme les autres choix du combat (adapter/choices.mjs) : au joueur connecté qui possède l'acteur, sinon au MJ. Elle a
- * sa propre requête parce que le filtre se lit chez celui qui répond : le réglage est celui de son client.
- */
+/** Resolves Heroic Inspiration preferences and prompts on the owning player’s client. */
 
 import { MODULE_ID } from "../constants.mjs";
-import { handleChoiceQuery } from "./choices.mjs";
+import { heroicPrompt } from "../ui/heroic-prompt.mjs";
 import { rollerFor } from "./concentration.mjs";
 import { queryPlayer, waitLabel } from "./player-wait.mjs";
-import { heroicWanted, HEROIC_MODES, liveDice } from "../core/heroic.mjs";
+import { HEROIC_MODES, liveDice } from "../core/heroic.mjs";
 import { d20Keep } from "../core/d20.mjs";
 
 export const HEROIC_QUERY = `${MODULE_ID}.heroic`;
 export const HEROIC_SETTING = "heroicInspiration";
+export const HEROIC_SECONDS_SETTING = "heroicPromptSeconds";
+export const HEROIC_DEFAULT_SECONDS = 10;
+export const HEROIC_MAX_SECONDS = 60;
 
 /** Délai d'attente de la réponse d'un joueur (au-delà de celui de sa fenêtre). */
-const HEROIC_TIMEOUT = 25000;
+const HEROIC_TIMEOUT = (HEROIC_MAX_SECONDS + 5) * 1000;
 
 /** Le réglage de ce client : « on », « failure » ou « off » (« on » s'il n'est pas lisible). */
-export function heroicMode() {
+export const HEROIC_TYPES = Object.freeze({ attack: "heroicAttack", save: "heroicSave", check: "heroicCheck" });
+
+export function heroicMode(kind) {
   try {
-    const mode = game.settings.get(MODULE_ID, HEROIC_SETTING);
+    const mode = game.settings.get(MODULE_ID, HEROIC_TYPES[kind] ?? HEROIC_SETTING);
     return HEROIC_MODES.includes(mode) ? mode : "on";
   }
   catch { return "on"; }
@@ -68,23 +66,29 @@ export function damageDice(rolls) {
 
 /**
  * Chez celui qui répond : son réglage d'abord (`failed` : le jet est raté — true, false, ou null quand l'issue n'est pas connue),
- * puis la fenêtre, au premier plan. Rend `{ id }` (« skip » : le réglage n'en veut pas).
+ * puis la pastille. Rend `{ id }` (« skip » : le réglage n'en veut pas).
  */
-export async function handleHeroicQuery(payload) {
-  if ( !heroicWanted(heroicMode(), payload?.failed ?? null) ) return { id: "skip" };
-  // Reconnaissable sans crier (retours de l'utilisateur, 2026-10-30) : étoile au titre, un filet doré, la règle en une ligne ; les dés à
-  // relancer en grosses tuiles (runtime/heroic.mjs). Pas de son à l'ouverture : le retour sonore est celui de la relance.
-  const heading = `<p class="dnd5e-combat-heroic-rule">${game.i18n.localize("DND5ECOMBAT.Heroique.Regle")}</p>`;
-  return handleChoiceQuery({ ...payload, front: true, heading, icon: "fa-solid fa-star", classes: ["dnd5e-combat-heroic"] });
+export async function handleHeroicQuery(payload, { user=null }={}) {
+  if (!payload?.kind || !Object.hasOwn(HEROIC_TYPES, payload.kind)) return { id: "skip" };
+  const mode = heroicMode(payload.kind);
+  if (mode === "off" || (mode === "failure" && payload.failed !== true)) return { id: "skip" };
+  const actor = await fromUuid(payload.actor);
+  if (!actor?.isOwner || game.user.isGM || !hasHeroic(actor)
+    || (user && !user.isGM && !actor.testUserPermission(user, "OWNER"))
+    || !Array.isArray(payload.options)) return { id: "skip" };
+  const configured = game.settings.get(MODULE_ID, HEROIC_SECONDS_SETTING);
+  const seconds = Number.isInteger(configured) && configured >= 1 && configured <= HEROIC_MAX_SECONDS
+    ? configured : HEROIC_DEFAULT_SECONDS;
+  return heroicPrompt(actor, payload, seconds);
 }
 
 /**
- * Sur le client qui pose la question : au joueur qui possède l'acteur, sinon ici. Une fenêtre fermée sans choisir, un joueur qui ne
- * répond pas : le jet est gardé (l'Inspiration ne se dépense pas sans accord, et le MJ n'est pas consulté à sa place).
+ * Sans joueur propriétaire connecté, le jet est gardé et l’Inspiration reste disponible.
  */
 export async function askHeroic(actor, payload) {
   const userId = rollerFor(actor);
-  if ( !userId || (userId === game.user.id) ) return handleHeroicQuery(payload);
+  if ( !userId ) return null;
+  if ( userId === game.user.id ) return handleHeroicQuery(payload);
   try { return await queryPlayer(game.users.get(userId), HEROIC_QUERY, payload, { timeout: HEROIC_TIMEOUT, actor, label: waitLabel("Heroique") }); }
   catch(err) {
     console.warn(`${MODULE_ID} | Heroic Inspiration for ${actor.name}: no answer from the player`, err);

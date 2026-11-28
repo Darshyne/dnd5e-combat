@@ -1332,3 +1332,9 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 1. debug: relay
 2. awaiting: a disconnected user's prompts not cleared
 3. GM queue: a roll due by a player who left
+
+### Critical d20 rolls
+
+- `dnd5e-combat.criticalThresholds` receives `{ actor, item, activity, kind, high, low }` after the D&D 5e roll configuration is built. Listeners may change the inclusive integer thresholds for this roll, with `1 <= low < high <= 20`. The actor, item and activity allow a listener to limit a rule to particular abilities. Changing a threshold does not by itself change a saving throw DC or grant an automatic hit.
+- `dnd5e-combat.criticalRoll` receives `{ actor, item, activity, message, roll, outcome, natural }` on the client that posted the chat message. The outcome is `"success"` or `"failure"` and describes the posted die. It does not describe the final per-target combat outcome after reactions or rerolls.
+- `dnd5e-combat.criticalHit` still controls the damage treatment of a confirmed hit. Set `mode` to `"maxDice"` for a normal roll plus maximized extra dice.

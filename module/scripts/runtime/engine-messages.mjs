@@ -5,14 +5,14 @@
 
 import { MODULE_ID } from "../constants.mjs";
 import { STEPS } from "../core/action.mjs";
-import { readAttackMessage, readDamageMessage, isCriticalExtra } from "../adapter/messages.mjs";
+import { readAttackMessage, readDamageMessage } from "../adapter/messages.mjs";
 import { readSaveMessage, repairSaveAbility } from "../adapter/saves.mjs";
 import { resolveAttack, hitsRegardless } from "../core/attack.mjs";
 import { offerInspiration, offerRollBonus, keptD20 } from "../adapter/inspiration.mjs";
 import { readUsage } from "../adapter/usage.mjs";
 import { canResistSave, askLegendary, resistSave, legendaryLeft } from "../adapter/legendary.mjs";
 import { offerInterpose, offerPeerlessAim, offerSpellDamageRerolls, offerOverchannel } from "./feats.mjs";
-import { offerHeroicD20, offerHeroicDamage } from "./heroic.mjs";
+import { offerHeroicD20 } from "./heroic.mjs";
 import { hasHeroic } from "../adapter/heroic.mjs";
 import { rerolledDamage } from "../core/heroic.mjs";
 import { contentOf } from "../adapter/content.mjs";
@@ -93,7 +93,7 @@ async function heroicAttack(message, roll, targets, actor) {
   const live = targets.filter(t => !t.unaffected);
   const missed = resolveAttack(roll, live).filter(t => (t.reason === "miss") || (t.reason === "fumble"));
   const acs = (missed.length ? missed : live).map(t => t.ac).filter(Number.isFinite);
-  const after = await offerHeroicD20(actor, { roll: message.rolls?.[0], what: loc("Inspiration.Attaque"), total: roll.total,
+  const after = await offerHeroicD20(actor, { roll: message.rolls?.[0], what: loc("Inspiration.Attaque"), kind: "attack", total: roll.total,
     needed: acs.length ? Math.min(...acs) : null, failed: missed.length > 0 });
   if ( !after ) return roll;
   log(`${actor.name}: Heroic Inspiration, attack ${roll.total} → ${after.total}`);
@@ -106,6 +106,12 @@ async function heroicAttack(message, roll, targets, actor) {
 export async function onAttackMessage(message) {
   const attack = readAttackMessage(message);
   if ( !attack?.targets.length ) {   // sans cible désignée, le jet reste un jet simple
+    const roll = message.rolls?.[0];
+    const actor = message.getAssociatedActor?.();
+    if (roll && hasHeroic(actor)) {
+      await waitForDice(message);
+      await offerHeroicD20(actor, { roll, what: loc("Inspiration.Attaque"), kind: "attack", failed: attack?.roll.isFumble ? true : null });
+    }
     log("attack without a designated target: plain roll, nothing to resolve");
     return;
   }
@@ -155,14 +161,7 @@ export async function onDamageMessage(message) {
   const damage = readDamageMessage(message);
   if ( !damage ) return;
   await waitForDice(message);
-  // §282 : Inspiration héroïque — un dé de dégâts ou de soin relancé au choix ; sa part de l'agrégat bouge de la différence.
   const actor = (await fromUuid(speakerTokenUuid(message) ?? ""))?.actor ?? message.getAssociatedActor?.() ?? null;
-  const heroic = hasHeroic(actor) ? await offerHeroicDamage(actor, message.rolls?.filter(r => (r instanceof CONFIG.Dice.DamageRoll) && !isCriticalExtra(r)) ?? []) : null;
-  if ( heroic ) {
-    const sameProps = d => (d.properties.size === heroic.properties.length) && heroic.properties.every(p => d.properties.has(p));
-    const part = damage.damages.find(d => (d.type === heroic.type) && sameProps(d)) ?? damage.damages.find(d => d.type === heroic.type);
-    if ( part ) part.value = rerolledDamage(part.value, heroic.old, heroic.now);
-  }
   // Sort renforcé (Métamagie) : des dés de dégâts d'un sort relancés contre 1 point de sorcellerie ; mêmes parts de l'agrégat.
   // Surcharge (Évocateur 14) d'abord : des dés au maximum n'ont plus rien à relancer.
   const maxed = actor ? await offerOverchannel(actor, message, game.messages.get(damage.origin ?? "") ?? null) : [];
@@ -200,12 +199,21 @@ export async function onSaveMessage(message) {
   const carrierId = save?.actor ? carrierOfSave(save) : null;
   const carrier = game.messages.get(carrierId);
   const resolution = resolutionOn(carrier);
-  if ( !resolution ) return;   // sauvegarde libre, hors de toute résolution
+  if ( !resolution ) {
+    const roll = message.rolls?.[0];
+    if (!save?.actor || !roll || roll.options?.[MODULE_ID]?.groupRoll || message.getFlag(MODULE_ID, "groupRollResult")) return;
+    const actor = await fromUuid(save.actor);
+    if (!hasHeroic(actor)) return;
+    await waitForDice(message);
+    const dc = Number.isFinite(roll.options?.target) ? roll.options.target : null;
+    await offerHeroicD20(actor, { roll, what: loc("Inspiration.Sauvegarde"), kind: "save", needed: dc });
+    return;
+  }
   await waitForDice(message);
   const dc = resolution.plan?.save?.dc;
   // §282 : l'Inspiration héroïque d'abord (un personnage joueur : pas de Résistance légendaire à départager).
   const saver = await fromUuid(save.actor);
-  const heroic = hasHeroic(saver) ? await offerHeroicD20(saver, { roll: message.rolls?.[0], what: loc("Inspiration.Sauvegarde"), needed: dc }) : null;
+  const heroic = hasHeroic(saver) ? await offerHeroicD20(saver, { roll: message.rolls?.[0], what: loc("Inspiration.Sauvegarde"), kind: "save", needed: dc }) : null;
   if ( heroic ) save.total = heroic.total;
   const failed = Number.isFinite(dc) && (save.total < dc);
   // Une intention peut imposer le choix (`legendary: "always" | "never"` sur l'utilisation : scénarios, macros), comme `saveChoice`.

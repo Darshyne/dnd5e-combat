@@ -547,6 +547,8 @@ function applyChatLight() {
 }
 
 export function registerChat() {
+  game.settings.register(MODULE_ID, "chatPlayerColors", { name: "DND5ECOMBAT.Reglage.chatPlayerColors.Nom",
+    scope: "world", config: true, type: Boolean, default: false, onChange: () => ui.chat?.render?.() });
   game.settings.register(MODULE_ID, CHAT_ROWS_SETTING, {
     name: `DND5ECOMBAT.Reglage.${CHAT_ROWS_SETTING}.Nom`, hint: `DND5ECOMBAT.Reglage.${CHAT_ROWS_SETTING}.Aide`,
     scope: "world", config: true, type: Boolean, default: false,
@@ -559,6 +561,16 @@ export function registerChat() {
   // `.message-content` par sa propre carte (chat-message-data-model.mjs:80-82), ce qui effaçait
   // notre bloc. `dnd5e.renderChatMessage` est émis après (documents/chat-message.mjs:168).
   route("dnd5e.renderChatMessage", (message, html) => {
+    if (game.settings.get(MODULE_ID, "chatPlayerColors") && message.isContentVisible !== false) {
+      const actor = message.getAssociatedActor?.();
+      const owner = actor?.type === "character"
+        ? game.users.find(user => !user.isGM && user.character?.id === actor.id && actor.testUserPermission(user, "OWNER"))
+        : null;
+      const user = owner ?? message.author;
+      if (user && !user.isGM && /^#[0-9a-f]{6}$/i.test(String(user.color))) {
+        html.style.borderInlineStart = "3px solid " + user.color;
+      }
+    }
     const overridden = message.getFlag(MODULE_ID, "overridden");
     if ( overridden?.length && overriddenShownOn(message) ) renderOverridden(html, overridden);   // issue #178
     if ( message.isContentVisible !== false ) renderD20(message, html);   // un jet secret garde ses dés

@@ -213,7 +213,7 @@ async function decideBonus(message, actor, posted) {
   let added = 0;
   // §282 : l'Inspiration héroïque d'abord, avant l'issue — un d20 relancé ; ce qui change (en plus ou en moins) compte dans la demande.
   // DD caché : l'issue est connue du moteur, pas dite au joueur.
-  const heroic = await offerHeroicD20(actor, { roll, what: (request.type === "save") ? testTitle(request) : what, needed: shownDc,
+  const heroic = await offerHeroicD20(actor, { roll, what: (request.type === "save") ? testTitle(request) : what, needed: shownDc, kind: request.type === "save" ? "save" : "check",
     failed: (dc === null) ? null : (roll.total < dc) });
   if ( heroic?.delta ) { added += heroic.delta; parts.push({ kind: "heroic", value: heroic.delta, img: actor.img ?? null }); }
   if ( (dc !== null) && ((roll.total + added) >= dc) ) return finish();

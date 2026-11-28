@@ -39,18 +39,26 @@ function visibility() {
  * @param {ChatMessage} message
  */
 export function overriddenShownOn(message) {
-  return overrideShown(visibility(), { byGM: message?.author?.isGM === true, viewerIsGM: game.user?.isGM === true,
+  const byGM = message?.author?.isGM === true;
+  const viewerIsGM = game.user?.isGM === true;
+  if ( byGM && silentGMEnabled() ) return viewerIsGM;
+  return overrideShown(visibility(), { byGM, viewerIsGM,
     viewerIsAuthor: !!message?.author && (message.author.id === game.user?.id) });
 }
 
 /** §417 : réglage de monde « Action impossible » — fenêtre, simple avertissement, refus strict pour les joueurs, aucun contrôle. */
 export const REFUSAL_SETTING = "refusalMode";
+export const SILENT_GM_SETTING = "silentGMOverride";
+
+function silentGMEnabled() {
+  try { return game.settings.get(MODULE_ID, SILENT_GM_SETTING) === true; } catch { return false; }
+}
 
 /** §417 : ce que devient un refus pour ce client (core/forced.mjs, `refusalOutcome`). */
 export function refusal() {
   let mode = "level";
   try { mode = game.settings.get(MODULE_ID, REFUSAL_SETTING); } catch { /* réglage pas encore déclaré */ }
-  return refusalOutcome(mode, { isGM: game.user?.isGM === true });
+  return refusalOutcome(mode, { isGM: game.user?.isGM === true, silentGM: silentGMEnabled() });
 }
 
 function forcedAlertsOn() {
@@ -75,6 +83,7 @@ function tokenOf(actor, token=null) {
  */
 export async function reportForced({ actor, item=null, reasons, targets=[], token=null }) {
   if ( !reasons?.length || !refusal().report ) return false;   // §417 : « aucun contrôle » — personne n'est prévenu
+  if ( game.user?.isGM && silentGMEnabled() ) return false;
   const itemName = (typeof item === "string") ? item : (item?.name ?? "");
   if ( Hooks.call(FORCED_HOOK, { actor, item, reasons, targets, user: game.user }) === false ) return false;
   log(`rule overridden by ${game.user.name}: ${itemName || "?"} (${actor?.name ?? "?"}) — ${reasons.join(" | ")}`);
@@ -102,6 +111,9 @@ export function registerForced() {
   game.settings.register(MODULE_ID, REFUSAL_SETTING, { scope: "world", config: true, type: String, default: "level",
     name: `DND5ECOMBAT.Reglage.${REFUSAL_SETTING}.Nom`, hint: `DND5ECOMBAT.Reglage.${REFUSAL_SETTING}.Aide`,
     choices: Object.fromEntries(REFUSAL_MODES.map(m => [m, `DND5ECOMBAT.Reglage.${REFUSAL_SETTING}.${m}`])) });
+  game.settings.register(MODULE_ID, SILENT_GM_SETTING, { scope: "world", config: true, type: Boolean, default: false,
+    name: "DND5ECOMBAT.Reglage.silentGMOverride.Nom", hint: "DND5ECOMBAT.Reglage.silentGMOverride.Aide",
+    onChange: () => ui.chat?.render?.() });
   game.settings.register(MODULE_ID, OVERRIDE_VISIBILITY_SETTING, { scope: "world", config: true, type: String, default: "all",
     name: `DND5ECOMBAT.Reglage.${OVERRIDE_VISIBILITY_SETTING}.Nom`, hint: `DND5ECOMBAT.Reglage.${OVERRIDE_VISIBILITY_SETTING}.Aide`,
     choices: Object.fromEntries(OVERRIDE_VISIBILITY_MODES.map(m => [m, `DND5ECOMBAT.Reglage.${OVERRIDE_VISIBILITY_SETTING}.${m}`])),

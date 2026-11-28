@@ -223,13 +223,10 @@ async function alertSwap(combatant) {
 /** Sans attente : les autres lecteurs de la carte suivent leur cours pendant que le joueur choisit. */
 function onInitiativeMessage(message) {
   if ( !message.getFlag?.("core", "initiativeRoll") ) return;
-  // Le combattant se reconnaît à l'initiative égale au total du jet : à lire avant qu'une relance ne la change.
   const combatant = combatantOfMessage(message);
   if ( !combatant ) return;
   enqueue(`hypervigilance:${message.id}`, async () => {
-    // §282 : l'Inspiration héroïque d'abord (runtime/heroic.mjs) ; un d20 qu'elle a relancé n'est plus celui de la carte.
-    const heroic = await heroicAfter(message.id);
-    if ( !heroic ) await hypervigilance(message, combatant);
+    await hypervigilance(message, combatant);
     await alertSwap(combatant);
   });
 }

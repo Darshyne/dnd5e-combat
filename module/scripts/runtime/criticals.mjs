@@ -54,7 +54,61 @@ async function handleCriticalTable({ speaker=null }={}, { user=null }={}) {
   return drawHere(null, speaker);
 }
 
+/** Average simple damage dice without changing damage types or critical flags. */
+function averageNpcDamage(rolls, config) {
+  if (!game.settings.get(MODULE_ID, "npcAverageDamage") || config.subject?.actor?.type !== "npc") return;
+  const { DiceTerm, NumericTerm, OperatorTerm } = foundry.dice.terms;
+  for (const [index, roll] of rolls.entries()) {
+    if (!(roll instanceof CONFIG.Dice.DamageRoll)) continue;
+    let total = 0, sign = 1, supported = true;
+    for (const term of roll.terms) {
+      if (term instanceof OperatorTerm && ["+", "-"].includes(term.operator)) sign = term.operator === "-" ? -1 : 1;
+      else if (term instanceof NumericTerm && Number.isFinite(term.number)) total += sign * term.number;
+      else if (term instanceof DiceTerm && Number.isInteger(term.number) && Number.isInteger(term.faces)
+        && !term.modifiers?.length) total += sign * term.number * (term.faces + 1) / 2;
+      else { supported = false; break; }
+    }
+    if (supported) rolls[index] = new CONFIG.Dice.DamageRoll(String(Math.max(0, Math.floor(total))), roll.data,
+      { ...roll.options, configured: true });
+  }
+}
+
+function configureD20Thresholds(config, rollConfig) {
+  const subject = config.subject;
+  const activity = subject?.item ? subject : null;
+  const actor = activity?.actor ?? (subject?.documentName === "Actor" ? subject : null);
+  if (!actor) return;
+  const options = rollConfig.options ??= {};
+  const high = options.criticalSuccess ?? 20;
+  const low = options.criticalFailure ?? 1;
+  const request = { actor, item: activity?.item ?? null, activity,
+    kind: config.hookNames?.[0] ?? "d20Test", high, low };
+  Hooks.callAll(MODULE_ID + ".criticalThresholds", request);
+  if (!Number.isInteger(request.high) || !Number.isInteger(request.low)
+    || request.low < 1 || request.high > 20 || request.low >= request.high) return;
+  if (request.high !== high) options.criticalSuccess = request.high;
+  if (request.low !== low) options.criticalFailure = request.low;
+}
+
+function publishCriticalRoll(message, _options, userId) {
+  if (userId !== game.user.id) return;
+  const activity = message.getAssociatedActivity?.() ?? null;
+  const actor = activity?.actor ?? message.getAssociatedActor?.() ?? null;
+  if (!actor) return;
+  for (const roll of message.rolls ?? []) {
+    if (!(roll instanceof CONFIG.Dice.D20Roll)) continue;
+    const outcome = roll.isFumble === true ? "failure" : roll.isCritical === true ? "success" : null;
+    if (outcome) Hooks.callAll(MODULE_ID + ".criticalRoll", {
+      actor, item: activity?.item ?? null, activity, message, roll, outcome, natural: roll.d20?.total
+    });
+  }
+}
+
 export function registerCriticals() {
+  game.settings.register(MODULE_ID, "npcAverageDamage", { name: key("npcAverageDamage", "Nom"),
+    scope: "world", config: true, default: false, type: Boolean });
+  route("dnd5e.postBuildD20TestRollConfig", configureD20Thresholds, { label: "critical thresholds for extensions" });
+  route("createChatMessage", publishCriticalRoll, { label: "critical d20 result for extensions" });
   game.settings.register(MODULE_ID, CRIT_MARGIN_SETTING, {
     name: key(CRIT_MARGIN_SETTING, "Nom"), hint: key(CRIT_MARGIN_SETTING, "Aide"), scope: "world", config: true,
     type: Number, range: { min: 0, max: 20, step: 1 }, default: 0
@@ -73,5 +127,6 @@ export function registerCriticals() {
   route("dnd5e.preRollDamageV2", onPreRollDamage, { cancellable: true, label: "critical hit: noted on the damage card" });
   route("dnd5e.postDamageRollConfiguration", onPostDamageConfiguration,
     { cancellable: true, label: "critical hit: extra dice apart for the critical targets (#269)" });
+  route("dnd5e.postDamageRollConfiguration", averageNpcDamage, { label: "NPC average damage" });
   CONFIG.queries[CRITICAL_TABLE_QUERY] = handleCriticalTable;
 }

@@ -101,7 +101,8 @@ function onPreRollAttack(config, dialog, message) {
 }
 
 async function onResolution(resolution) {
-  if ( (resolution?.step !== STEPS.DONE) || !resolution.plan?.attack || seen.has(resolution.id) ) return;
+  // A shot that misses every target settles as MISSED, not DONE: `ammunitionShot` still has to fire.
+  if ( ![STEPS.DONE, STEPS.MISSED].includes(resolution?.step) || !resolution.plan?.attack || seen.has(resolution.id) ) return;
   const hits = (resolution.targets ?? []).filter(t => t.hit === true);
   const message = game.messages.get(resolution.attack?.messageId ?? "");
   const ammo = message?.system?.ammunitionItem ?? null;

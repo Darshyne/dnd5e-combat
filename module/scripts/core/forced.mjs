@@ -48,11 +48,12 @@ export const REFUSAL_MODES = Object.freeze(["level", "window", "notice", "strict
  * l'écran de celui qui agit ; `report` : le MJ et la table sont prévenus, la carte marquée. Le MJ garde toujours la main : en refus strict,
  * il a la fenêtre entière.
  * @param {string} mode
- * @param {{isGM?: boolean}} [who]
+ * @param {{isGM?: boolean, silentGM?: boolean}} [who]
  */
-export function refusalOutcome(mode, { isGM=false }={}) {
+export function refusalOutcome(mode, { isGM=false, silentGM=false }={}) {
   const m = (!REFUSAL_MODES.includes(mode) || (mode === "level")) ? "window" : mode;
   if ( m === "off" ) return { mode: m, window: false, proceed: true, warn: false, report: false };
+  if ( isGM && silentGM ) return { mode: m, window: false, proceed: true, warn: false, report: true };
   if ( m === "notice" ) return { mode: m, window: false, proceed: true, warn: true, report: true };
   if ( (m === "strict") && !isGM ) return { mode: m, window: true, proceed: false, warn: false, report: false };
   return { mode: m, window: true, proceed: null, warn: false, report: true };

@@ -34,7 +34,7 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 | `dnd5e-combat.groundMenu` |  | `entries, context` | `ui/pointer-menu.mjs` | §243 | §243 : sur le client qui construit le menu d'une case (clic droit, `api.ui.groundMenu`) : `(entries, { token, point })` — pousser `{ icon, label, run(event) }`, placées avant celles du moteur ; rien d'autre (le hook par… |
 | `dnd5e-combat.groupRoll` |  | `{ ...shown, final, cancelled }` | `runtime/group-roll.mjs` | §242 | §242 : sur chaque client, à chaque changement d'une carte de jets demandés : le point de la carte (DD retiré pour un joueur quand il est caché), avec `final` (vrai une fois, quand tous ont lancé ou que c'est annulé) et… |
 | `dnd5e-combat.groupRollPrompt` |  | `prompt` | `runtime/group-roll.mjs` | §242 | §242 : chez le joueur qui doit lancer, avant d'ouvrir la fenêtre de jet : `(prompt)` (champs décrits plus haut). Une interface qui prend la demande met dans `prompt.result` la promesse de son issue ; sans preneur, la fe… |
-| `dnd5e-combat.hit` |  | `decision` | `adapter/criticals.mjs` | §207 | §207: on the attacker's client, on a critical hit, before the damage: `(decision)`, `{ actor, activity, target, mode }`. A listener may change `decision.mode`: "standard" (doubled dice), "choice", "table" or "plain" (no… |
+| `dnd5e-combat.hit` |  | `decision` | `adapter/criticals.mjs` | §207 | §207: on the attacker's client, on a critical hit, before the damage: `(decision)`, `{ actor, activity, target, mode }`. A listener may change `decision.mode`: "standard" (doubled dice), "maxDice", "choice", "table" or… |
 | `dnd5e-combat.hpCost` |  | `{ actor, item, activity, total: roll.total, applied: before - after }` | `runtime/hp-cost.mjs` |  | Public hook, on the executor, once the cost is paid: `({ actor, item, activity, total, applied })`. |
 | `dnd5e-combat.localPrompts` |  | `localPrompts()` | `adapter/dialogs.mjs` | §422 | §422 : sur ce client, quand une fenêtre du moteur s'y ouvre ou s'y ferme : `(prompts)`, `[{ id, awaitingId, actor, title, text, buttons: [{ action, label, icon }], since }]`. Local : rien n'est diffusé (le texte d'une f… |
 | `dnd5e-combat.lockAttempt` |  | `{ door: wall, token, ...attemptReport(method, outcome, total) }` | `runtime/doors.mjs` | §247 | §247 : chez le MJ actif, après chaque essai jugé sur une serrure (crocheter, forcer, clé) : `({ door, token, method, outcome, total })`, `outcome` « success », « failure » ou « gm » (pas de DD : le MJ tranche). Lecture… |
@@ -108,7 +108,7 @@ contexte du moment) et sert de clé `on` aux déclarations de contenu.
 
 ## Hooks écoutés, dans l'ordre d'appel
 
-152 hooks, relevés par `api.routes()` sur le module chargé au niveau d'automatisation « full ». Un seul écouteur par hook
+153 hooks, relevés par `api.routes()` sur le module chargé au niveau d'automatisation « full ». Un seul écouteur par hook
 (`runtime/router.mjs`) appelle les inscrits dans cet ordre, qui est celui des `register…()` de `dnd5e-combat.mjs`. **MJ** : l'inscrit
 ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendant `false`.
 
@@ -543,7 +543,8 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 ### `dnd5e-combat.factionsChanged`
 
 1. auras: recalculation requested
-2. factions: window refresh
+2. chat: faction colors changed
+3. factions: window refresh
 
 ### `dnd5e-combat.gmQueue`
 
@@ -690,7 +691,8 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 ### `dnd5e.postDamageRollConfiguration`
 
 1. critical hit: extra dice apart for the critical targets (#269) _(stop)_
-2. once per cast: bonus not marked _(stop)_
+2. NPC average damage
+3. once per cast: bonus not marked _(stop)_
 
 ### `dnd5e.postSummon`
 
@@ -1225,9 +1227,10 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 14. granted speed not synced _(MJ)_
 15. hearing: ranges to read again
 16. Wild Shape: end at 0 Hit Points _(MJ)_
-17. perception: Devil's Sight or blind hearing not granted after an update
-18. weapon mastery window not refreshed
-19. sneak: cones redrawn
+17. chat: speaker faction changed
+18. perception: Devil's Sight or blind hearing not granted after an update
+19. weapon mastery window not refreshed
+20. sneak: cones redrawn
 
 ### `updateAmbientLight`
 
@@ -1331,10 +1334,15 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 14. burning: flammable zone not ignited by a burning creature _(MJ)_
 15. combat launch: seen creature not shown _(MJ)_
 16. passive perception _(MJ)_
-17. tracker: movement
-18. perception: Devil's Sight or blind hearing not granted after an update
+17. chat: speaker faction changed
+18. tracker: movement
 19. perception: Devil's Sight or blind hearing not granted after an update
-20. sneak: cones redrawn
+20. perception: Devil's Sight or blind hearing not granted after an update
+21. sneak: cones redrawn
+
+### `updateUser`
+
+1. chat: player colors changed
 
 ### `updateWall`
 

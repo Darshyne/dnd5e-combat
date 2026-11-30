@@ -10,6 +10,7 @@ import { readUnitFactors } from "../adapter/units.mjs";
 import { convertLength } from "../core/units.mjs";
 import { keptAndDropped } from "../core/d20.mjs";
 import { manualModeOverride } from "../core/conditions.mjs";
+import { renderChatColors, refreshChatColors } from "./chat-colors.mjs";
 
 /**
  * Réglage de monde (éteint par défaut : au MJ de l'activer) : une rangée par cible — icône du verdict, portrait, nom, détail —,
@@ -547,6 +548,18 @@ function applyChatLight() {
 }
 
 export function registerChat() {
+  const refreshColors = () => refreshChatColors(game.settings.get(MODULE_ID, "chatPlayerColors"), {
+    playerBackground: game.settings.get(MODULE_ID, "chatPlayerBackground")
+  });
+  game.settings.register(MODULE_ID, "chatPlayerColors", { name: "DND5ECOMBAT.Setting.chatPlayerColors.Name",
+    hint: "DND5ECOMBAT.Setting.chatPlayerColors.Hint",
+    scope: "world", config: true, type: Boolean, default: false, onChange: refreshColors });
+  game.settings.register(MODULE_ID, "chatPlayerBackground", {
+    name: "DND5ECOMBAT.Setting.chatPlayerBackground.Name", hint: "DND5ECOMBAT.Setting.chatPlayerBackground.Hint",
+    scope: "world", config: true, type: String, default: "user",
+    choices: { user: "DND5ECOMBAT.Setting.chatPlayerBackground.user", party: "DND5ECOMBAT.Setting.chatPlayerBackground.party" },
+    onChange: refreshColors
+  });
   game.settings.register(MODULE_ID, CHAT_ROWS_SETTING, {
     name: `DND5ECOMBAT.Reglage.${CHAT_ROWS_SETTING}.Nom`, hint: `DND5ECOMBAT.Reglage.${CHAT_ROWS_SETTING}.Aide`,
     scope: "world", config: true, type: Boolean, default: false,
@@ -555,10 +568,23 @@ export function registerChat() {
   route("ready", applyChatLight, { label: "light chat log" });
   route("updateSetting", setting => { if ( setting.key === `${MODULE_ID}.${CHAT_LIGHT_SETTING}` ) applyChatLight(); },
     { label: "light chat log: setting changed" });
+  const recolor = () => { if ( game.settings.get(MODULE_ID, "chatPlayerColors") ) refreshColors(); };
+  route(`${MODULE_ID}.factionsChanged`, recolor, { label: "chat: faction colors changed" });
+  route("updateUser", (user, changes) => {
+    if ( "color" in changes || "character" in changes ) recolor();
+  }, { label: "chat: player colors changed" });
+  for ( const hook of ["updateToken", "updateActor"] ) route(hook, (doc, changes) => {
+    if ( foundry.utils.hasProperty(changes, `flags.${MODULE_ID}`)
+      || foundry.utils.hasProperty(changes, "system.details.type")
+      || foundry.utils.hasProperty(changes, "system.identifier") || "ownership" in changes ) recolor();
+  }, { label: "chat: speaker faction changed" });
   // Pas `renderChatMessageHTML` : le cœur l'émet AVANT que dnd5e ne remplace le contenu de
   // `.message-content` par sa propre carte (chat-message-data-model.mjs:80-82), ce qui effaçait
   // notre bloc. `dnd5e.renderChatMessage` est émis après (documents/chat-message.mjs:168).
   route("dnd5e.renderChatMessage", (message, html) => {
+    renderChatColors(message, html, game.settings.get(MODULE_ID, "chatPlayerColors"), {
+      playerBackground: game.settings.get(MODULE_ID, "chatPlayerBackground")
+    });
     const overridden = message.getFlag(MODULE_ID, "overridden");
     if ( overridden?.length && overriddenShownOn(message) ) renderOverridden(html, overridden);   // issue #178
     if ( message.isContentVisible !== false ) renderD20(message, html);   // un jet secret garde ses dés

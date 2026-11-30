@@ -83,14 +83,14 @@ async function decide(kind, hook, activity, target) {
  * normal damage) or "plain" (normal damage, a neighbour handles it). Without the option: "standard".
  * @param {Activity} activity
  * @param {TokenDocument|null} target
- * @returns {Promise<"standard"|"table"|"plain">}
+ * @returns {Promise<"standard"|"maxDice"|"table"|"plain">}
  */
 export async function criticalChoice(activity, target) {
   const actor = activity?.actor ?? null;
   // §207: on the attacker's client, on a critical hit, before the damage: `(decision)`, `{ actor, activity, target, mode }`. A listener
-  // may change `decision.mode`: "standard" (doubled dice), "choice", "table" or "plain" (normal damage, the effect being its own).
+  // may change `decision.mode`: "standard" (doubled dice), "maxDice", "choice", "table" or "plain" (normal damage, its own effect).
   const mode = await decide("hit", "criticalHit", activity, target);
-  if ( mode === "plain" ) return "plain";
+  if ( mode === "plain" || mode === "maxDice" ) return mode;
   if ( mode === "choice" ) {
     const picked = await timedWait({
       window: { title: t("hit", "Titre", { name: actor?.name ?? "" }) },

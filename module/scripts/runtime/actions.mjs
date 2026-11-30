@@ -40,6 +40,7 @@ import { identifierOf } from "../adapter/content.mjs";
 import { samePlane } from "../adapter/plane.mjs";
 import { enclosureBetween } from "../adapter/facts.mjs";
 import { useDespiteAntimagic } from "./antimagic.mjs";
+import { relaunchUse } from "./relaunch.mjs";
 export { afterTeleport, currentTeleport, selfTeleportOf, teleportClick, teleportSelf, teleportTo } from "./teleport.mjs";
 export { dashLimit, dashPreview, dashProblem, dashRefusal, dashStrike, dashTargets, lineDashOf, transpose } from "./dash.mjs";
 
@@ -701,6 +702,40 @@ export function rangeStatus(token, target, activity, mode=null) {
   return { out, blind, gap, reach };
 }
 
+/** Client setting `rangedApproach`: for ranged actions, approach to range instead of refusing. Missing (tests): enabled. */
+export function rangedApproachOn() {
+  try { return game.settings.get(MODULE_ID, "rangedApproach") !== false; }
+  catch { return true; }
+}
+
+/**
+ * A ranged weapon or spell out of range (or without line of sight): where to advance to act — up to normal range,
+ * otherwise (not enough movement) up to long range (disadvantage), always on a cell from which the target is visible. Returns
+ * `{ plan, reach, long }` (`reach`: target cells; `long`: firing at long range), or null: nothing to do (already at
+ * normal range, or at long range with no way to improve), or no path within the turn's movement (“out of range”).
+ * The same plan serves preview (ui/pointer-mouse.mjs) and execution (`engage`).
+ */
+export function rangedApproachPlan(token, target, activity, mode=null, { ignoreSetting=false }={}) {
+  if ( !token?.object || !target || (target === token) || approaches(activity, mode) || (!ignoreSetting && !rangedApproachOn()) ) return null;
+  if ( !token.isOwner || isGrappled(token) || planeRefusal(token, target) ) return null;
+  const status = rangeStatus(token, target, activity, mode);
+  if ( !status || (!status.out && !status.blind && (status.gap <= status.reach.normal)) ) return null;
+  const { reach } = status;
+  if ( tooHighFor(token, target, reach) ) return null;
+  const maxCost = movementCap(token);
+  const tryReach = cells => {
+    const plan = planPath(token, { target, reachCells: cells, seeing: true }, { maxCost, throughDoors: true });
+    return (plan?.arrives && (plan.waypoints.length || plan.door)) ? plan : null;
+  };
+  const normal = tryReach(reach.normal);
+  if ( normal ) return { plan: normal, reach: reach.normal, long: false };
+  // Already at long range and in sight: fire from here (disadvantage) rather than walking for no reason.
+  if ( !status.out && !status.blind ) return null;
+  if ( reach.long <= reach.normal ) return null;
+  const long = tryReach(reach.long);
+  return long ? { plan: long, reach: reach.long, long: true } : null;
+}
+
 /**
  * §67 : une réaction qui rejoint d'abord la source (« se déplacer jusqu'à sa vitesse vers l'attaquant et l'attaquer »).
  * Hors d'allonge de l'activité, le réacteur s'approche — sa Vitesse entière, quoi qu'il ait dépensé à son tour (c'est
@@ -744,6 +779,15 @@ export async function engage(token, target, activity, { mode=null, fast=false, u
   const contact = contactRefusal(token, target, activity);
   if ( contact ) refuse(loc("LabelValue", { label: target.name, value: contact }), { range: false });
   const otherPlane = !!planeRefusal(token, target);
+  // Ranged action (setting `rangedApproach`): out of range or sight, advance first to a cell from which it can act —
+  // the path preview showed. No path: stay and the legality result says “out of range”.
+  if ( !contact && !otherPlane ) {
+    const ranged = rangedApproachPlan(token, target, activity, mode);
+    if ( ranged ) {
+      const walked = await approachTarget(token, target, { reachCells: ranged.reach, seeing: true });
+      if ( walked.reason === "stopped" ) return;
+    }
+  }
   // Hors du corps à corps, on ne bouge pas : hors de portée (la légalité le dit), ou hors de vue.
   if ( !approaches(activity, mode) ) {
     const status = rangeStatus(token, target, activity, mode);
@@ -790,7 +834,7 @@ export async function engage(token, target, activity, { mode=null, fast=false, u
     ...(lines.length ? { issues: mergeIssues(usageConfig?.[MODULE_ID]?.issues ?? [], lines), issuesCoverRange: coverRange || !!usageConfig?.[MODULE_ID]?.issuesCoverRange } : {}) } };
   if ( event && !config.event ) config.event = event;
   // §436 : sous le statut `antimagic`, dnd5e refuserait sèchement un sort — la fenêtre du moteur d'abord, forçable.
-  await useDespiteAntimagic(activity, extra => activity.use({ ...config, [MODULE_ID]: { ...config[MODULE_ID], ...extra } }, dialogConfig, messageConfig),
+  await useDespiteAntimagic(activity, extra => relaunchUse(activity, { ...config, [MODULE_ID]: { ...config[MODULE_ID], ...extra } }, dialogConfig, messageConfig),
     { forced: !!config[MODULE_ID].antimagicForced });
 }
 
@@ -807,7 +851,7 @@ export async function castOnTargets(activity, [config, dialog, message], picks) 
   for ( const uuid of picks ) fromUuidSync(uuid, { strict: false })?.object?.setTarget(true, { releaseOthers: false, groupSelection: true });
   const messageConfig = foundry.utils.deepClone(message ?? {});
   if ( messageConfig.data?.system ) delete messageConfig.data.system.targets;
-  await useDespiteAntimagic(activity, extra => activity.use({ ...config, [MODULE_ID]: { ...(config?.[MODULE_ID] ?? {}), engaged: true, ...extra } },
+  await useDespiteAntimagic(activity, extra => relaunchUse(activity, { ...config, [MODULE_ID]: { ...(config?.[MODULE_ID] ?? {}), engaged: true, ...extra } },
     dialog, messageConfig), { forced: !!config?.[MODULE_ID]?.antimagicForced });
 }
 

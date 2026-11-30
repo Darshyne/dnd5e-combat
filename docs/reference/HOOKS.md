@@ -4,13 +4,15 @@
 
 ## Hooks émis par le moteur
 
-44 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
+51 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
 `Hooks.call` — un écouteur qui rend `false` arrête la suite. La description est le commentaire placé juste avant la constante
 qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a un) ; les § renvoient au journal.
 
 | Hook | Annulable | Arguments | Émis dans | § | Description |
 |---|---|---|---|---|---|
 | `dnd5e-combat.ammunition` |  | `item, ammoState(item)?.current ?? null` | `adapter/ammo.mjs` | §274 | §274 : sur chaque client, quand la munition retenue d'une arme change (DAS, ou la fenêtre de dnd5e après le jet) : `(item, ammoId)`, l'id de la munition que tirera le prochain jet, ou null. Lecture seule. |
+| `dnd5e-combat.attackModifiers` |  | `context` | `adapter/triggers.mjs` |  | Public hook `dnd5e-combat.attackModifiers(context)`: neighbours push the name of a reason into `advantage` or `disadvantage` (a homebrew condition such as Exposed: attack rolls against the creature have Advantage). |
+| `dnd5e-combat.attackTargetRules` |  | `attackTarget` | `runtime/engine.mjs` |  | Public hook `dnd5e-combat.attackTargetRules(context)`, on the active GM: neighbours adjust this target for this attack — an AC bonus or penalty (`acBonus`), or every hit becoming a Critical Hit (`criticalOnHit`), whatev… |
 | `dnd5e-combat.awaiting` |  | `awaitingList()` | `adapter/awaiting.mjs` | §381 | §381 : sur chaque client, à chaque changement du tableau des attentes qu'il connaît (une fenêtre de réaction, de choix ou de jet ouverte ou fermée quelque part, une attente oubliée) : `(entries)`, les attentes en cours,… |
 | `dnd5e-combat.awaitingSettings` |  |  | `runtime/awaiting.mjs` |  | Un réglage d'affichage a changé, sur ce client (le dessin se refait). |
 | `dnd5e-combat.claimClick` | oui | `event` | `ui/pointer-mouse.mjs` | §39.3 | §39.3 : sur ce client, à l'appui d'un clic gauche sur le plateau, avant que le moteur ne le traite : `(event)`. Annulable : un module voisin qui réclame le clic (fouiller un coffre, un cadavre, un tas au sol — Darsh Loo… |
@@ -19,6 +21,9 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 | `dnd5e-combat.conesChanged` |  |  | `runtime/vision.mjs` | §182 | §182 : sur chaque client, quand le réglage des cônes de vision hors combat (créatures du MJ) ou celui de leurs angles par type de créature change : `dnd5e-combat.conesChanged`, sans argument — les cônes affichés se rede… |
 | `dnd5e-combat.creatureDefeated` |  | `{ token, actor: token.actor, combat: combatOf(token), cause }` | `runtime/combat-outcome.mjs` | §555 | §555: on the active GM, when a creature becomes defeated — the `dead` status (Foundry's DEFEATED) placed on it, or the tracker's « defeated » ticked: `({ token, actor, combat, cause })` — `token` the TokenDocument, `com… |
 | `dnd5e-combat.criticalHit` |  | `decision` | `adapter/criticals.mjs` | §207 | §207 : sur le client de l'attaquant, sur un coup critique, avant les dégâts : `(decision)`, `{ actor, activity, target, mode }`. Un écouteur peut changer `decision.mode` : « standard » (dés doublés), « choice », « table… |
+| `dnd5e-combat.criticalRoll` |  | `{ actor, item: activity?.item ?? null, activity, message, roll, outcome, natural: roll.d2…` | `runtime/criticals.mjs` |  | A critical success or critical failure d20 posted by this client: `outcome` is “success” or “failure”. |
+| `dnd5e-combat.criticalThresholds` |  | `request` | `runtime/criticals.mjs` |  | Before a d20 roll: an extension can change `request.high` / `request.low`, and the critical success and failure thresholds. |
+| `dnd5e-combat.d20Verdict` |  | `context` | `adapter/messages.mjs` |  | Public hook `dnd5e-combat.d20Verdict(context)`, on the client judging the roll: set `context.verdict` to true or false. |
 | `dnd5e-combat.debug` |  | `debugApi` | `runtime/debug.mjs` | §380 | §380 : sur chaque client, au `setup` de Foundry (même moteur en veille) : `(debugApi)`, le débogueur — un voisin s'y déclare (`register`) et ajoute ses gestes à la piste (`trail`). |
 | `dnd5e-combat.debugProbe` |  | `{ message }` | `runtime/testing-debug.mjs` |  | Une sonde pour les scénarios : un inscrit du routeur qui échoue exprès (message « DAS debug probe … »). |
 | `dnd5e-combat.doorMenu` |  | `entries, context` | `ui/pointer-menu.mjs` | §247 | §247 : sur le client qui construit le menu d'une porte (clic droit, `api.ui.doorMenu`), hook `dnd5e-combat.doorMenu` : `(entries, { token, wall })` — `wall` le WallDocument ; pousser `{ icon, label, run(event) }` (une p… |
@@ -35,15 +40,17 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 | `dnd5e-combat.groundMenu` |  | `entries, context` | `ui/pointer-menu.mjs` | §243 | §243 : sur le client qui construit le menu d'une case (clic droit, `api.ui.groundMenu`) : `(entries, { token, point })` — pousser `{ icon, label, run(event) }`, placées avant celles du moteur ; rien d'autre (le hook par… |
 | `dnd5e-combat.groupRoll` |  | `{ ...shown, final, cancelled }` | `runtime/group-roll.mjs` | §242 | §242 : sur chaque client, à chaque changement d'une carte de jets demandés : le point de la carte (DD retiré pour un joueur quand il est caché), avec `final` (vrai une fois, quand tous ont lancé ou que c'est annulé) et… |
 | `dnd5e-combat.groupRollPrompt` |  | `prompt` | `runtime/group-roll.mjs` | §242 | §242 : chez le joueur qui doit lancer, avant d'ouvrir la fenêtre de jet : `(prompt)` (champs décrits plus haut). Une interface qui prend la demande met dans `prompt.result` la promesse de son issue ; sans preneur, la fe… |
+| `dnd5e-combat.heroicPrompt` | oui | `prompt` | `adapter/heroic.mjs` |  | Public hook `dnd5e-combat.heroicPrompt(prompt)`, on the answering client before the question: `{ actor, kind, failed, prompt, options }`, `kind` "attack", "save", "check", "initiative", "damage" or "healing". Returning… |
 | `dnd5e-combat.localPrompts` |  | `localPrompts()` | `adapter/dialogs.mjs` | §422 | §422 : sur ce client, quand une fenêtre du moteur s'y ouvre ou s'y ferme : `(prompts)`, `[{ id, awaitingId, actor, title, text, buttons: [{ action, label, icon }], since }]`. Local : rien n'est diffusé (le texte d'une f… |
 | `dnd5e-combat.lockAttempt` |  | `{ door: wall, token, ...attemptReport(method, outcome, total) }` | `runtime/doors.mjs` | §247 | §247 : chez le MJ actif, après chaque essai jugé sur une serrure (crocheter, forcer, clé) : `({ door, token, method, outcome, total })`, `outcome` « success », « failure » ou « gm » (pas de DD : le MJ tranche). Lecture… |
 | `dnd5e-combat.masteryRest` |  | `actor` | `runtime/mastery-choices.mjs` | §222 | §222 : sur chaque client propriétaire de l'acteur, après un Repos long qui lui laisse changer des bottes d'arme : `(actor)`. Lecture seule. |
 | `dnd5e-combat.noise` |  | `{ token, point: doorPoint(wall), scene: wall.parent, cause: "forceDoor", wall }` | `runtime/doors.mjs` | §244 | §244 : chez le MJ actif, un bruit à signaler aux modules qui font entendre les créatures : `({ token, point, scene, cause, wall })` — aujourd'hui seulement `cause: "forceDoor"`, émis à chaque essai pour forcer une porte… |
 | `dnd5e-combat.notice` |  | `{ token: uuid, text: noticeText(text, loc), kind }`<br>`{ token, text: noticeText(text, loc), kind }` | `runtime/shared.mjs` | §252 | §252 : sur chaque client qui doit montrer un avis du moteur au-dessus d'un token (refus, invite, retour d'une action) : `({ token, text, kind })` — `token` un uuid, `text` déjà traduit. L'interface du moteur l'écrit en… |
 | `dnd5e-combat.playerWaits` |  | `playerWaits()` | `adapter/player-wait.mjs` | §290 | §290 : sur le client qui pose une question à un joueur (en général le MJ actif), quand une attente commence ou finit : `(waits)`, `[{ id, userId, userName, actor, actorName, img, label, since }]`. Lecture seule ; la mêm… |
+| `dnd5e-combat.preReactionAvailability` | oui | `actor` | `adapter/reactions.mjs` |  | Public hook `dnd5e-combat.preReactionAvailability(actor)`: a neighbour returning `false` takes the creature's Reactions away (a homebrew condition such as Distracted). |
 | `dnd5e-combat.refreshAuras` |  |  | `runtime/auras.mjs` |  | Sur chaque client, quand le réglage `aurasOnlyInCombat` change (sans argument) : les auras se recalculent. Un voisin peut l'émettre pour le même effet. |
 | `dnd5e-combat.registerContent` |  | `(source, table, options) => registerExternal(source, table, options)` | `runtime/content.mjs` |  | Le hook par lequel le moteur demande leur contenu aux autres modules (à `setup`). |
-| `dnd5e-combat.resolution` |  | `resolution, event` | `runtime/engine.mjs` | §5.6 | SPEC §5.6 : à chaque étape d'une résolution (verdict, sauvegardes, dégâts, effets…), sur le client qui l'exécute (le MJ actif) : `(resolution, event)` — l'état de la résolution et ce qui l'a fait avancer. Sortie en lect… |
+| `dnd5e-combat.resolution` |  | `{ ...resolution, sourceTokenUuid: speakerTokenUuid(carrier), ...(carrier?.getFlag(MODULE_…` | `runtime/engine.mjs` | §5.6 | SPEC §5.6: at each step, on the active GM: `(resolution, event)`. sourceTokenUuid comes from the native speaker and integration keeps the public correlation. Read-only output for animations, the log and integrations. |
 | `dnd5e-combat.sneak` |  | `tokensOf(actor)[0] ?? null, false`<br>`tokensOf(actor)[0] ?? null, true`<br>`t, true` | `runtime/hide.mjs` | §183 | §183 : sur le client qui change l'état caché d'une créature : `(token, hidden)` — son premier token (TokenDocument, ou null) et le nouvel état. Lecture seule. |
 | `dnd5e-combat.spellWeapon` |  | `{ ...weapon, effect, active }` | `runtime/spell-weapons.mjs` | §554 §567 | Hook `dnd5e-combat.spellWeapon`. §554: on every client, when a spell weapon appears (its trace is placed) or goes (concentration lost, duration over, ended by hand, cast again): `({ actor, item, activity, effect, active… |
 | `dnd5e-combat.stealthNoticed` |  | `obs, target, { level: "suspicious", point, reason: "failed" }`<br>`obs, target, { level: "spotted", point, reason }` | `runtime/stealth.mjs` | §184 | §184 : chez le MJ actif, règles `bg3`, quand un ennemi remarque un token caché : `(observer, target, { level, point, reason })` — TokenDocuments ; `level` « suspicious » (un doute) ou « spotted » (repéré) ; `reason` « f… |
@@ -106,7 +113,7 @@ contexte du moment) et sert de clé `on` aux déclarations de contenu.
 
 ## Hooks écoutés, dans l'ordre d'appel
 
-152 hooks, relevés par `api.routes()` sur le module chargé au niveau d'automatisation « full ». Un seul écouteur par hook
+154 hooks, relevés par `api.routes()` sur le module chargé au niveau d'automatisation « full ». Un seul écouteur par hook
 (`runtime/router.mjs`) appelle les inscrits dans cet ordre, qui est celui des `register…()` de `dnd5e-combat.mjs`. **MJ** : l'inscrit
 ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendant `false`.
 
@@ -272,37 +279,39 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 ### `createChatMessage`
 
-1. resolution interrupted _(MJ)_
-2. concentration: processing interrupted _(MJ)_
-3. pool: recharge not written _(MJ)_
-4. targets released
-5. Flurry of Blows: targeting not opened
-6. budget: spending not recorded _(MJ)_
-7. Dispel Magic: nothing dispelled _(MJ)_
-8. trace or mark not handled _(MJ)_
-9. manual roll mode: GM not told _(MJ)_
-10. granted activity not given _(MJ)_
-11. backfire: explosion chance not rolled _(MJ)_
-12. weapon mastery: mark not used up _(MJ)_
-13. maneuver: Bait and Switch or Commander's Strike not played _(MJ)_
-14. Heroic Inspiration not offered on Initiative _(MJ)_
-15. Initiative d20 not rerolled _(MJ)_
-16. effect end when the caster targets another creature: not judged _(MJ)_
-17. Rage: upkeep not recorded _(MJ)_
-18. swallow / engulf: action not tracked _(MJ)_
-19. GM queue: not refreshed (new message)
-20. fall damage not applied _(MJ)_
-21. Ready: "attacks / casts a spell" trigger not checked _(MJ)_
-22. effect ending on the caster's action not removed _(MJ)_
-23. help _(MJ)_
-24. group roll: result not processed
-25. tether: not recorded _(MJ)_
-26. single card: roll not folded
-27. GM alert: not posted _(MJ)_
-28. GM alert: banner not shown
-29. chat log purge _(MJ)_
-30. visual feedback: effect ending
-31. group roll: tracker not opened
+1. integration: message correlation
+2. resolution interrupted _(MJ)_
+3. concentration: processing interrupted _(MJ)_
+4. pool: recharge not written _(MJ)_
+5. targets released
+6. Flurry of Blows: targeting not opened
+7. budget: spending not recorded _(MJ)_
+8. critical d20 result for extensions
+9. Dispel Magic: nothing dispelled _(MJ)_
+10. trace or mark not handled _(MJ)_
+11. manual roll mode: GM not told _(MJ)_
+12. granted activity not given _(MJ)_
+13. backfire: explosion chance not rolled _(MJ)_
+14. weapon mastery: mark not used up _(MJ)_
+15. maneuver: Bait and Switch or Commander's Strike not played _(MJ)_
+16. Heroic Inspiration not offered on Initiative _(MJ)_
+17. Initiative d20 not rerolled _(MJ)_
+18. effect end when the caster targets another creature: not judged _(MJ)_
+19. Rage: upkeep not recorded _(MJ)_
+20. swallow / engulf: action not tracked _(MJ)_
+21. GM queue: not refreshed (new message)
+22. fall damage not applied _(MJ)_
+23. Ready: "attacks / casts a spell" trigger not checked _(MJ)_
+24. effect ending on the caster's action not removed _(MJ)_
+25. help _(MJ)_
+26. group roll: result not processed
+27. tether: not recorded _(MJ)_
+28. single card: roll not folded
+29. GM alert: not posted _(MJ)_
+30. GM alert: banner not shown
+31. chat log purge _(MJ)_
+32. visual feedback: effect ending
+33. group roll: tracker not opened
 
 ### `createCombatant`
 
@@ -569,35 +578,36 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 ### `dnd5e-combat.resolution`
 
 1. debug: resolution
-2. factions: grudge not recorded _(MJ)_
-3. summoned object: damage cap not counted _(MJ)_
-4. Dissonant Whispers: flight not played _(MJ)_
-5. burst: explosion not played _(MJ)_
-6. coatings: enchantment spent by a hit _(MJ)_
-7. felled enemy: blessing not played _(MJ)_
-8. weapon feeding its wielder: temporary Hit Points not given _(MJ)_
-9. backfire: explosion chance not rolled _(MJ)_
-10. emanation: immunity after saving throw _(MJ)_
-11. drain on save or on hit: effect not applied _(MJ)_
-12. curse: early end not offered _(MJ)_
-13. weapon mastery not played _(MJ)_
-14. Cunning Strikes not played _(MJ)_
-15. Superior Hunter's Prey: extra damage not offered _(MJ)_
-16. critical mark not placed _(MJ)_
-17. Potent Spellcasting: Temporary Hit Points not offered _(MJ)_
-18. Quivering Palm: vibrations not ended _(MJ)_
-19. Monk: Stunning Strike or Open Hand Technique not offered _(MJ)_
-20. smite: saving throw not played _(MJ)_
-21. hit follow-up not offered _(MJ)_
-22. maneuver: promised die not cleared _(MJ)_
-23. Wails from the Grave not offered _(MJ)_
-24. attack enchantment not removed _(MJ)_
-25. concentration end when nobody is affected: not played _(MJ)_
-26. Brutal Strike: effects not applied _(MJ)_
-27. swallow: the frog doesn't spit out _(MJ)_
-28. Skulker: hiding not kept _(MJ)_
-29. imposed command: effect not placed _(MJ)_
-30. control spells: dropped items not handled _(MJ)_
+2. integration: resolution correlation
+3. factions: grudge not recorded _(MJ)_
+4. summoned object: damage cap not counted _(MJ)_
+5. Dissonant Whispers: flight not played _(MJ)_
+6. burst: explosion not played _(MJ)_
+7. coatings: enchantment spent by a hit _(MJ)_
+8. felled enemy: blessing not played _(MJ)_
+9. weapon feeding its wielder: temporary Hit Points not given _(MJ)_
+10. backfire: explosion chance not rolled _(MJ)_
+11. emanation: immunity after saving throw _(MJ)_
+12. drain on save or on hit: effect not applied _(MJ)_
+13. curse: early end not offered _(MJ)_
+14. weapon mastery not played _(MJ)_
+15. Cunning Strikes not played _(MJ)_
+16. Superior Hunter's Prey: extra damage not offered _(MJ)_
+17. critical mark not placed _(MJ)_
+18. Potent Spellcasting: Temporary Hit Points not offered _(MJ)_
+19. Quivering Palm: vibrations not ended _(MJ)_
+20. Monk: Stunning Strike or Open Hand Technique not offered _(MJ)_
+21. smite: saving throw not played _(MJ)_
+22. hit follow-up not offered _(MJ)_
+23. maneuver: promised die not cleared _(MJ)_
+24. Wails from the Grave not offered _(MJ)_
+25. attack enchantment not removed _(MJ)_
+26. concentration end when nobody is affected: not played _(MJ)_
+27. Brutal Strike: effects not applied _(MJ)_
+28. swallow: the frog doesn't spit out _(MJ)_
+29. Skulker: hiding not kept _(MJ)_
+30. imposed command: effect not placed _(MJ)_
+31. control spells: dropped items not handled _(MJ)_
 
 ### `dnd5e-combat.sneak`
 
@@ -680,9 +690,17 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 1. attack roll range _(stop)_
 
+### `dnd5e.postBuildD20TestRollConfig`
+
+1. critical thresholds for extensions
+
 ### `dnd5e.postBuildDamageRollConfig`
 
 1. once per cast: rule bonus not limited
+
+### `dnd5e.postCreateMeasuredTemplate`
+
+1. integration: region correlation
 
 ### `dnd5e.postDamageRollConfiguration`
 
@@ -697,46 +715,47 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 ### `dnd5e.postUseActivity`
 
 1. debug: use
-2. shape change not played _(MJ)_
-3. last stand: effects not removed _(MJ)_
-4. straight-line dash: movement
-5. command: companion not commanded
-6. teleportation: targeting not opened
-7. metamagic not held
-8. free cast not held
-9. healing potion: maximum healing not noted
-10. summon command not recorded
-11. "once per turn" limit not recorded
-12. legendary action not spent
-13. summon on targets: neighbour summons
-14. contest not played
-15. self area: automatic placement
-16. coating: weapon not coated
-17. turns in a row: number not rolled
-18. damage by count: number not noted
-19. Boon of Spell Recall
-20. Use Magic Device: charges
-21. maneuver: promised die or AC not applied
-22. spell ended by a special function: not ended
-23. escape
-24. jump: Step of the Wind doubling not noted
-25. Ready: readied action not chosen
-26. improvised weapon: not requested
-27. effect ending on spell or damage not removed
-28. potion: conditions not removed
-29. healer's kit: stabilization
-30. hide
-31. search
-32. light object: the caster does not shed light
-33. caster light: not lit
-34. light source: not lit
-35. Wild Shape: transformation not done
-36. enchantment: weapon not enchanted
-37. summon permissions / data: caster not told
-38. ethereal: Ethereal Jaunt / Stride not applied
-39. Arcane Vigor: Hit Point Dice not spent
-40. restoration: condition not removed
-41. tinderbox: nothing lit
+2. integration: fixed area placement
+3. shape change not played _(MJ)_
+4. last stand: effects not removed _(MJ)_
+5. straight-line dash: movement
+6. command: companion not commanded
+7. teleportation: targeting not opened
+8. metamagic not held
+9. free cast not held
+10. healing potion: maximum healing not noted
+11. summon command not recorded
+12. "once per turn" limit not recorded
+13. legendary action not spent
+14. summon on targets: neighbour summons
+15. contest not played
+16. self area: automatic placement
+17. coating: weapon not coated
+18. turns in a row: number not rolled
+19. damage by count: number not noted
+20. Boon of Spell Recall
+21. Use Magic Device: charges
+22. maneuver: promised die or AC not applied
+23. spell ended by a special function: not ended
+24. escape
+25. jump: Step of the Wind doubling not noted
+26. Ready: readied action not chosen
+27. improvised weapon: not requested
+28. effect ending on spell or damage not removed
+29. potion: conditions not removed
+30. healer's kit: stabilization
+31. hide
+32. search
+33. light object: the caster does not shed light
+34. caster light: not lit
+35. light source: not lit
+36. Wild Shape: transformation not done
+37. enchantment: weapon not enchanted
+38. summon permissions / data: caster not told
+39. ethereal: Ethereal Jaunt / Stride not applied
+40. Arcane Vigor: Hit Point Dice not spent
+41. restoration: condition not removed
+42. tinderbox: nothing lit
 
 ### `dnd5e.preActivityConsumption`
 
@@ -858,27 +877,28 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 1. without DAS: usage not marked
 2. correction: quiet zone not marked
-3. recast of a lasting spell _(stop)_
-4. targeting: target expected _(stop)_
-5. projectiles: one per target, the rest chained _(stop)_
-6. use without dialog _(stop)_
-7. metamagic: spell not modified _(stop)_
-8. free cast: spell not modified _(stop)_
-9. healing potion: Bonus Action or action not chosen _(stop)_
-10. worn form lock: attempt not punished
-11. use legality _(stop)_
-12. gates: Sanctuary, Counterspell, pre-attack reactions, Portent _(stop)_
-13. summon on targets: neighbours asked
-14. Ritual: cast without a spell slot _(stop)_
-15. self area: without the "Place Template" box _(stop)_
-16. Sneak Attack: item activity not redirected _(stop)_
-17. Use Magic Device: charges not noted _(stop)_
-18. Reckless Attack: prompt _(stop)_
-19. swallow: Bite not refused _(stop)_
-20. potion: concentration not removed
-21. ground item: area placed on use, copy kept
-22. light object: placed on cast _(stop)_
-23. light source: dnd5e consumption not skipped
+3. integration: fixed area intent
+4. recast of a lasting spell _(stop)_
+5. targeting: target expected _(stop)_
+6. projectiles: one per target, the rest chained _(stop)_
+7. use without dialog _(stop)_
+8. metamagic: spell not modified _(stop)_
+9. free cast: spell not modified _(stop)_
+10. healing potion: Bonus Action or action not chosen _(stop)_
+11. worn form lock: attempt not punished
+12. use legality _(stop)_
+13. gates: Sanctuary, Counterspell, pre-attack reactions, Portent _(stop)_
+14. summon on targets: neighbours asked
+15. Ritual: cast without a spell slot _(stop)_
+16. self area: without the "Place Template" box _(stop)_
+17. Sneak Attack: item activity not redirected _(stop)_
+18. Use Magic Device: charges not noted _(stop)_
+19. Reckless Attack: prompt _(stop)_
+20. swallow: Bite not refused _(stop)_
+21. potion: concentration not removed
+22. ground item: area placed on use, copy kept
+23. light object: placed on cast _(stop)_
+24. light source: dnd5e consumption not skipped
 
 ### `dnd5e.preUseLinkedSpell`
 

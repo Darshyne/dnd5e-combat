@@ -13,6 +13,7 @@
  */
 
 import { MODULE_ID } from "../constants.mjs";
+import { trackUseTask } from "./action-tracking.mjs";
 import { isRaging, barbarianRule, statusEndsRage, endRage, keepRage, rageKeptOn, relentlessAtZero, recklessChoice } from "../adapter/rage.mjs";
 import { markData, marksOn } from "../adapter/mastery.mjs";
 import { combatantFor, isOwnTurn, readBudget, currentTurnKey, usageTokenOf, speakerTokenOf, turnKeyAt } from "../adapter/turn.mjs";
@@ -143,13 +144,13 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
   const record = reckless => actor.setFlag(MODULE_ID, "recklessTurn", { key: currentTurnKey(), reckless })
     .then(() => (reckless ? beReckless(actor, token) : null));
   if ( typeof decided === "boolean" ) {
-    if ( recklessChoice(actor) === null ) record(decided).catch(err => console.error(`${MODULE_ID} | Reckless Attack`, err));
+    if ( recklessChoice(actor) === null ) trackUseTask(usageConfig, record(decided)).catch(err => console.error(`${MODULE_ID} | Reckless Attack`, err));
     return askBrutal(activity, token, decided, usageConfig, dialogConfig, messageConfig);
   }
   if ( recklessChoice(actor) !== null ) return askBrutal(activity, token, recklessChoice(actor), usageConfig, dialogConfig, messageConfig);   // déjà décidé à ce tour
   // Les cibles de l'utilisation suspendue repartent avec la relance (un appelant peut les avoir relâchées entre-temps).
   const targets = Array.from(game.user.targets);
-  timedWait({
+  trackUseTask(usageConfig, timedWait({
     window: { title: loc("Rage.Temerite.Titre", { name: actor.name }) },
     content: `<p>${loc("Rage.Temerite.Question")}</p>`,
     buttons: [
@@ -161,8 +162,8 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
     await record(reckless);
     if ( !game.user.targets.size ) for ( const t of targets ) t.setTarget(true, { releaseOthers: false });
     const config = { ...usageConfig, [MODULE_ID]: { ...(usageConfig?.[MODULE_ID] ?? {}), reckless } };
-    relaunchUse(activity, config, dialogConfig, messageConfig);
-  }).catch(err => console.error(`${MODULE_ID} | Reckless Attack`, err));
+    return relaunchUse(activity, config, dialogConfig, messageConfig);
+  })).catch(err => console.error(`${MODULE_ID} | Reckless Attack`, err));
   return false;
 }
 
@@ -228,14 +229,14 @@ function askBrutal(activity, token, reckless, usageConfig, dialogConfig, message
   // Décidé d'avance par une intention (`brutal: ["forceful"]`) : la marque part avant le message d'utilisation (le serveur traite les
   // demandes dans l'ordre), donc avant le jet d'attaque.
   if ( Array.isArray(decided) ) {
-    if ( decided.length && (actor.getFlag(MODULE_ID, "brutalTurn") !== currentTurnKey()) ) markBrutal(actor, activity, decided).catch(err => console.error(`${MODULE_ID} | Brutal Strike`, err));
+    if ( decided.length && (actor.getFlag(MODULE_ID, "brutalTurn") !== currentTurnKey()) ) trackUseTask(usageConfig, markBrutal(actor, activity, decided)).catch(err => console.error(`${MODULE_ID} | Brutal Strike`, err));
     return true;
   }
   if ( (decided === false) || (decided === "marked") ) return true;   // « marked » : la marque est posée (relance après la question)
   if ( actor.getFlag(MODULE_ID, "brutalTurn") === currentTurnKey() ) return true;   // une fois par tour
   const choices = brutalChoices([...rules.options.keys()], rules.count);
   const targets = Array.from(game.user.targets);
-  timedWait({
+  trackUseTask(usageConfig, timedWait({
     window: { title: loc("CoupBrutal.Titre", { name: actor.name }) },
     content: `<p>${loc("CoupBrutal.Question")}</p>`,
     buttons: [
@@ -247,8 +248,8 @@ function askBrutal(activity, token, reckless, usageConfig, dialogConfig, message
     if ( picked.length ) await markBrutal(actor, activity, picked);
     if ( !game.user.targets.size ) for ( const t of targets ) t.setTarget(true, { releaseOthers: false });
     const config = { ...usageConfig, [MODULE_ID]: { ...(usageConfig?.[MODULE_ID] ?? {}), reckless, brutal: picked.length ? "marked" : false } };
-    relaunchUse(activity, config, dialogConfig, messageConfig);
-  }).catch(err => console.error(`${MODULE_ID} | Brutal Strike`, err));
+    return relaunchUse(activity, config, dialogConfig, messageConfig);
+  })).catch(err => console.error(`${MODULE_ID} | Brutal Strike`, err));
   return false;
 }
 

@@ -6,11 +6,12 @@
 import { forwardsIssue } from "../core/forced.mjs";
 import { typingIn } from "../core/typing.mjs";
 import { MODULE_ID } from "../constants.mjs";
+import { exclusiveUse } from "./pointer.mjs";
 import { footprintGap } from "../core/movement.mjs";
 import { positionOf, distanceBetween } from "../adapter/turn.mjs";
 import { planPath, previewPath, cellUnder, footprintOf, stairsEntry, stairsDestinations } from "../adapter/movement.mjs";
 import { strike } from "../runtime/storm.mjs";
-import { movementCap, reachCells, basicAttack, hostileTo, moveTo, approaches, contactAction, contactRefusal, planeRefusal, rangeStatus, currentTeleport, teleportClick, dashStrike, dashRefusal, dashPreview, gapCells, tooHighFor } from "../runtime/actions.mjs";
+import { movementCap, reachCells, basicAttack, hostileTo, moveTo, approaches, contactAction, contactRefusal, planeRefusal, rangeStatus, rangedApproachPlan, currentTeleport, teleportClick, dashStrike, dashRefusal, dashPreview, gapCells, tooHighFor } from "../runtime/actions.mjs";
 import { pocketedFamiliar, recallFamiliar, recallRefusal } from "../runtime/familiar.mjs";
 import { leapProblem } from "../runtime/projectiles.mjs";
 import { chainOf, chainLimit, chainOutliers } from "../adapter/chain.mjs";
@@ -23,10 +24,12 @@ import { loc } from "../runtime/shared.mjs";
 import { fireTargetAt, igniteWithActivity } from "../runtime/flammable.mjs";
 import { showHitChance, showSaveChance, hideHitChance, showBadge, hitChanceShown } from "./hitchance.mjs";
 import { showAttackLine } from "./attack-line.mjs";
+import { showRange } from "./range-ring.mjs";
 import { floatNotice } from "./feedback.mjs";
-import { actingToken, busy, dashing, engageWith, exclusive, finishGroup, inCombat, interruptWalk, markTargeting, openRecall, pickTarget, picking, placing, promptTargeting, recalling, setReticleRefused, setting, stopTargeting, targetTypeRefusal, targeting } from "./pointer.mjs";
+import { actingToken, busy, dashing, engageWith, exclusive, finishGroup, inCombat, interruptWalk, markTargeting, openRecall, pickTarget, picking, placing, promptTargeting, rangedPlacementActivity, recalling, setReticleRefused, setting, stopTargeting, targetTypeRefusal, targeting } from "./pointer.mjs";
 import { closeMenu, doorEntries, groundEntries, hasSelfMenu, hoveredDoor, menu, openMenu, openTokenMenu, selfEntries, stairsEntries } from "./pointer-menu.mjs";
 import { clearTargets } from "./pointer-offers.mjs";
+import { previewRangePlacement } from "./range-placement.mjs";
 
 /* -------------------------------------------- */
 /*  Souris                                      */
@@ -114,6 +117,12 @@ async function cancelInProgress() {
  */
 const corePlanning = () => !!canvas?.tokens?._movementPlanningContext;
 
+/**
+ * A center-region placement is open (`RegionLayer#placeRegion`: a spell area placed by dnd5e or a neighboring module): its
+ * confirmation click ends placement on press, and release must not become a click-movement.
+ */
+export const corePlacing = () => !!canvas?.regions?._placementContext;
+
 export function onPointerDown(event) {
   // §67 ter : pendant la visée d'une téléportation, un clic gauche au sol choisit la destination (le cœur n'accepte qu'un glisser
   // du token, qui reste possible : un clic sur le token lui-même est laissé au cœur).
@@ -123,7 +132,7 @@ export function onPointerDown(event) {
     teleportClick(scenePoint(event));
     return;
   }
-  if ( corePlanning() || placing ) { down = null; return; }
+  if ( corePlanning() || placing || corePlacing() ) { down = null; return; }
   if ( menu && !menu.contains(event.target) ) closeMenu();
   hideHitChance();
   lastHoverKey = null;
@@ -153,7 +162,7 @@ export function onPointerDown(event) {
 export function onPointerUp(event) {
   const start = down;
   down = null;
-  if ( corePlanning() || placing ) return;
+  if ( corePlanning() || placing || corePlacing() ) return;
   if ( !start || (start.button !== event.button) || !onBoard(event) ) return;
   if ( Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6 ) return;   // c'était un glisser
   // Un appui long est le ping du cœur (500 ms) : ce n'est pas un ordre de déplacement.
@@ -177,15 +186,15 @@ export function onPointerUp(event) {
       if ( !aim ) return;
       if ( aim.refused ) return floatNotice(targeting.token, loc("Retour.HorsDePortee"), "refused");
       const { token, activity, usage } = targeting;
-      stopTargeting();
-      return exclusive(() => igniteWithActivity(token, activity, usage, aim.zone));
+      stopTargeting({ continuing: true });
+      return exclusiveUse(usage[0], () => igniteWithActivity(token, activity, usage, aim.zone));
     }
     // §411 (issue #44, lot 4) : une cible refusée (hors de portée, mauvais type, rebond impossible) n'est plus un clic perdu — le geste part,
     // et la fenêtre de légalité dit ce qui cloche (Renoncer, ou faire quand même : le MJ prévenu). Le réticule rouge reste l'aperçu.
     const issues = refusalIssues(targeting.token, hover, targeting.activity, targeting.usage?.[0]);
     const { token, activity, usage } = targeting;
-    stopTargeting();
-    return exclusive(() => engageWith(token, hover, activity, { usage, event, issues }));
+    stopTargeting({ continuing: true });
+    return exclusiveUse(usage[0], () => engageWith(token, hover, activity, { usage, event, issues }));
   }
 
   const me = actingToken();
@@ -287,8 +296,8 @@ function hoveredToken() {
  * §16.29 : ce qu'un clic sur cette créature donnerait, hors du corps à corps (qui s'approche) — null si rien ne s'y oppose,
  * sinon le texte du refus (« Hors de portée », « Hors de vue », ou celui du rebond : « Déjà visé… », « … à plus de 30 ft »).
  */
-export function refusalFor(me, hover, activity, usageConfig=null, mode=null) {
-  return refusalOf(me, hover, activity, usageConfig, mode)?.text ?? null;
+export function refusalFor(me, hover, activity, usageConfig=null, mode=null, { approach=true }={}) {
+  return refusalOf(me, hover, activity, usageConfig, mode, { approach })?.text ?? null;
 }
 
 /**
@@ -296,9 +305,21 @@ export function refusalFor(me, hover, activity, usageConfig=null, mode=null) {
  * d'arrivée (`posA`) et `outOfReach` quand l'approche n'arrive pas. Partagé par le survol du canevas et le survol du menu (#33).
  * @param {object} [options]  `mode` : le mode d'attaque de dnd5e (« thrown »…) ; `usage` : la config d'usage en mode visée.
  */
-export function attackPlanOf(me, hover, activity, { mode=null, usage=null }={}) {
-  const refusal = refusalOf(me, hover, activity, usage, mode);
-  if ( refusal ) return { refusal };
+export function attackPlanOf(me, hover, activity, { mode=null, usage=null, approach=true }={}) {
+  mode ??= usage?.[MODULE_ID]?.attackMode ?? null;
+  // Ranged action (setting `rangedApproach`): the firing cell, as with `engage` — the path replaces the “out of range” refusal.
+  const ranged = (!approach || refusalBeforeRange(me, hover, activity, usage)) ? null : rangedApproachPlan(me, hover, activity, mode);
+  const refusal = refusalOf(me, hover, activity, usage, mode, { approach, ranged });
+  if ( refusal ) {
+    // `rangedApproach` disabled: refusal remains, but the path that would reach range is shown.
+    const shown = (approach && ["outOfRange", "blind"].includes(refusal.kind))
+      ? rangedApproachPlan(me, hover, activity, mode, { ignoreSetting: true }) : null;
+    return { refusal, plan: shown?.plan ?? null };
+  }
+  if ( ranged ) {
+    const end = ranged.plan.waypoints.at(-1);
+    return { refusal: null, far: true, plan: ranged.plan, outOfReach: false, long: ranged.long, posA: end ? positionOf(end) : undefined };
+  }
   const reach = reachCells(activity, mode);
   // §192 : en trois dimensions — une cible au plafond est hors d'allonge depuis le sol, et l'approche n'y mène pas (`tooHigh`).
   const gap = reach ? gapCells(me, hover) : 0;
@@ -318,13 +339,20 @@ export function attackPlanOf(me, hover, activity, { mode=null, usage=null }={}) 
  */
 export function previewMenuAttack(rect, me, target, activity, mode=null) {
   if ( activity?.type !== "attack" ) return hideHitChance();
+  showRange(me, activity, { mode });
   // §39.2 : l'attaque au contact d'une arme de jet ne reprend pas le « lancer » dont dnd5e se souvient — `engage` repart du mode par
   // défaut de l'arme ; l'aperçu aussi (sinon : désavantage d'une attaque à distance au corps à corps).
   if ( !mode && approaches(activity) ) {
     const remembered = activity.item?.getFlag?.("dnd5e", `last.${activity.id}.attackMode`) ?? null;
     if ( String(remembered ?? "").startsWith("thrown") ) mode = activity.item.system.attackModes?.[0]?.value ?? null;
   }
-  const { refusal, outOfReach, posA } = attackPlanOf(me, target, activity, { mode });
+  const { refusal, outOfReach, posA, plan, far } = attackPlanOf(me, target, activity, { mode });
+  // The approach path (melee or ranged to distance) is shown like canvas hover.
+  const shown = (refusal || far) ? plan : null;
+  if ( previewed && ((previewed !== me) || !shown) ) previewPath(previewed, null);
+  previewed = null;
+  // The approach path is also shown out of combat: clicking advances the same way (`engage`).
+  if ( shown && setting("pathPreview") ) { previewPath(me, shown); previewed = me; }
   if ( refusal ) {
     showBadge(null, refusal.text, { at: rect });
     if ( refusal.kind === "outOfRange" ) showAttackLine(me, target, activity, { unreachable: true, attackMode: mode });
@@ -338,11 +366,14 @@ export function previewMenuAttack(rect, me, target, activity, mode=null) {
  * Le refus et son genre, sans comparer un texte traduit : `outOfRange` (le curseur « hors de portée »), `blind`, `plane`, `chain`, `contact`,
  * ou `other` (type de cible, lien, Enchaînement, rebond).
  */
-function refusalOf(me, hover, activity, usageConfig=null, mode=null) {
+function refusalOf(me, hover, activity, usageConfig=null, mode=null, { approach=true, ranged=undefined }={}) {
   const status = refusalBeforeRange(me, hover, activity, usageConfig);
   if ( status ) return status;
   if ( approaches(activity, mode) ) return null;
   const range = rangeStatus(me, hover, activity, mode);
+  // `approach`: clicking uses `engage`, which advances to range if possible (`rangedApproachPlan`) — no refusal then.
+  // Multi-target targeting (`picking`) does not approach.
+  if ( approach && (range?.out || range?.blind) && ((ranged !== undefined) ? ranged : rangedApproachPlan(me, hover, activity, mode)) ) return null;
   if ( range?.out ) return { text: loc("Retour.HorsDePortee"), kind: "outOfRange" };
   if ( range?.blind ) return { text: loc("Retour.NonVue"), kind: "blind" };
   return null;
@@ -353,8 +384,8 @@ function refusalOf(me, hover, activity, usageConfig=null, mode=null) {
  * d'éclairs (cibles désignées) ; `engage` voit le contact et la ligne de vue. Le reste (type de cible, lien, Enchaînement, rebond) part
  * avec l'utilisation (`issues`), en phrases : « Gobelin : pas la créature liée ».
  */
-export function refusalIssues(me, hover, activity, usageConfig=null, { mode=null, blind=false }={}) {
-  const refusal = refusalOf(me, hover, activity, usageConfig, mode);
+export function refusalIssues(me, hover, activity, usageConfig=null, { mode=null, blind=false, approach=true }={}) {
+  const refusal = refusalOf(me, hover, activity, usageConfig, mode, { approach });
   if ( !refusal || !forwardsIssue(refusal.kind, { blind }) ) return [];
   // La visée multiple ne passe pas toujours par `engage` (sorts à cibles) : la ligne de vue y part avec l'utilisation.
   if ( refusal.kind === "blind" ) return [loc("Souci.noLineOfSight", { name: hover.name })];
@@ -428,14 +459,14 @@ function dashTo(point) {
   // la visée reste ouverte comme avant.
   if ( refusal ) {
     floatNotice(dashing.token, refusal.short, "refused");
-    return exclusive(async () => {
+    return exclusiveUse(usage[0], async () => {
       if ( !(await askAnyway(`${activity.item.name} — ${dashing.token.name}`, [refusal.text], { actor: activity.actor, item: activity.item, token: dashing.token })) ) return;
-      stopTargeting();
+      stopTargeting({ continuing: true });
       await dashStrike(activity, usage, at, { forced: true });
     }).catch(err => console.error(`${MODULE_ID} | dash strike`, err));
   }
-  stopTargeting();
-  return exclusive(() => dashStrike(activity, usage, at)).catch(err => console.error(`${MODULE_ID} | dash strike`, err));
+  stopTargeting({ continuing: true });
+  return exclusiveUse(usage[0], () => dashStrike(activity, usage, at)).catch(err => console.error(`${MODULE_ID} | dash strike`, err));
 }
 
 /** §107 : au survol, ce qui refuse la case de réapparition du familier, ou son nom. */
@@ -496,6 +527,23 @@ export const onPointerMove = foundry.utils.throttle(event => {
   if ( busy || !onBoard(event) || event.buttons || !selecting() ) return clearPreview();
   // §16.14 : la pose du cœur montre la zone sous la souris — ni chemin ni chance de toucher.
   if ( placing ) return clearPreview();
+  if ( corePlacing() ) {
+    const placement = canvas.regions._placementContext;
+    const shapes = placement?.preview?.document?.shapes?.map(shape => shape.toObject?.() ?? shape) ?? [];
+    const route = previewRangePlacement(rangedPlacementActivity, shapes);
+    clearPreview();
+    if ( route?.far && route.plan?.waypoints?.length ) {
+      if ( setting("pathPreview") ) {
+        previewPath(route.token, route.plan);
+        previewed = route.token;
+      }
+      setCursor(null);
+    } else if ( route?.far && !route.plan ) {
+      setCursor("outOfRange");
+      showBadge(event, loc("Retour.HorsDePortee"));
+    }
+    return;
+  }
   const me = picking?.token ?? targeting?.token ?? actingToken();
   if ( !me?.object || me.object.animationContexts?.has(me.object.movementAnimationName) ) return clearPreview();
   const hover = hoveredToken();
@@ -509,6 +557,8 @@ export const onPointerMove = foundry.utils.throttle(event => {
   lastHoverKey = id;
 
   const preview = inCombat() && setting("pathPreview");
+  // The approach path before acting (melee or ranged) is also shown out of combat; plain movement is shown in combat.
+  const approachPreview = setting("pathPreview");
   let plan = null;
   let cursor = null;
   hideHitChance();
@@ -517,7 +567,7 @@ export const onPointerMove = foundry.utils.throttle(event => {
   if ( hover && ((hover !== me) || targeting || picking) ) {
     const activity = (picking ?? targeting)?.activity ?? (clickAttackApplies(me, hover) ? basicAttack(me.actor).activity : null);
     // §16.29 : hors du corps à corps, pas d'approche — la portée se lit telle quelle, et un refus s'annonce au curseur.
-    const attempt = activity ? attackPlanOf(me, hover, activity, { usage: targeting?.usage?.[0] }) : {};
+    const attempt = activity ? attackPlanOf(me, hover, activity, { usage: targeting?.usage?.[0], approach: !picking }) : {};
     const { refusal, outOfReach, posA } = attempt;
     setReticleRefused(!!refusal);
     if ( refusal ) {
@@ -525,8 +575,9 @@ export const onPointerMove = foundry.utils.throttle(event => {
       showBadge(event, refusal.text);
       // #33 : hors de portée, la ligne de visée est toute rouge, avec la distance.
       if ( (refusal.kind === "outOfRange") && (activity.type === "attack") ) showAttackLine(me, hover, activity, { unreachable: true });
-      if ( previewed ) previewPath(previewed, null);
+      if ( previewed && (previewed !== me || !attempt.plan) ) previewPath(previewed, null);
       previewed = null;
+      if ( attempt.plan && approachPreview ) { previewPath(me, attempt.plan); previewed = me; }
       return;
     }
     if ( attempt.far ) plan = attempt.plan;
@@ -565,7 +616,7 @@ export const onPointerMove = foundry.utils.throttle(event => {
     cursor = (preview && (!plan || (!plan.waypoints.length && !plan.arrives))) ? "invalid" : "move";
   }
   setCursor(cursor);
-  if ( !preview ) {
+  if ( !preview && !(approachPreview && plan && hover) ) {
     if ( previewed ) previewPath(previewed, null);
     previewed = null;
     return;

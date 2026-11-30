@@ -67,11 +67,12 @@ function dieOption(index, { value, faces, caption, state, tooltip }) {
  * Un jet d20 de la créature, lu sur sa carte : la question, puis la relance du d20 choisi. Rend null (pas d'Inspiration, refus, réglage) ou
  * `{ total, delta, old, kept, critical, fumble }` — le jet après la relance.
  * @param {Actor} actor
- * @param {{roll: Roll, what: string, needed?: number|null, failed?: boolean|null, total?: number}} context
+ * @param {{roll: Roll, what: string, kind?: string, needed?: number|null, failed?: boolean|null, total?: number}} context
+ *   `kind`: "attack", "save", "check" or "initiative", passed to the `heroicPrompt` hook and the registered picker;
  *   `total` : le total en vigueur s'il diffère de celui du jet ; `failed` : l'issue quand le moteur la juge lui-même (une attaque contre
  *   plusieurs cibles) ; sinon déduite de `needed` (null : inconnue).
  */
-export async function offerHeroicD20(actor, { roll, what, needed=null, failed, total }={}) {
+export async function offerHeroicD20(actor, { roll, what, kind="d20", needed=null, failed, total }={}) {
   if ( !hasHeroic(actor) ) return null;
   const facts = d20Facts(roll);
   if ( !facts ) return null;
@@ -81,7 +82,7 @@ export async function offerHeroicD20(actor, { roll, what, needed=null, failed, t
   // Avantage / Désavantage : le d20 qui compte est marqué « gardé », l'autre « écarté » (un seul gardé si les deux sont égaux).
   const keptIndex = two ? facts.values.indexOf(keptOf(facts.values, facts.mode)) : 0;
   const answer = await askHeroic(actor, {
-    actor: actor.uuid, item: loc("Heroique.Nom"), failed: outcome,
+    actor: actor.uuid, item: loc("Heroique.Nom"), kind, failed: outcome,
     prompt: loc(Number.isFinite(needed) ? "Heroique.QuestionD20DD" : "Heroique.QuestionD20", { what, total: facts.total, needed }),
     // « Garder » d'abord : sans réponse dans le délai, la fenêtre retient la première option. Chaque d20 est une tuile à sa valeur.
     options: [keepOption(),
@@ -115,9 +116,10 @@ export async function offerHeroicDamage(actor, rolls) {
   const dice = damageDice(rolls);
   if ( !dice.length ) return null;
   const total = rolls.reduce((sum, r) => sum + (Number(r.total) || 0), 0);
+  const healing = rolls.every(r => r.options?.type && (r.options.type in (CONFIG.DND5E.healingTypes ?? {})));
   const typeLabel = type => CONFIG.DND5E.damageTypes?.[type]?.label ?? CONFIG.DND5E.healingTypes?.[type]?.label ?? "";
   const answer = await askHeroic(actor, {
-    actor: actor.uuid, item: loc("Heroique.Nom"), failed: damageDiceLow(dice),
+    actor: actor.uuid, item: loc("Heroique.Nom"), kind: healing ? "healing" : "damage", failed: damageDiceLow(dice),
     prompt: loc("Heroique.QuestionDegats", { total }),
     // Un dé à la moitié de son maximum ou moins ressort (le bon candidat à la relance).
     options: [keepOption(),
@@ -154,7 +156,7 @@ function onCheckRolled(rolls, { skill=null, tool=null, ability=null, subject }={
   const roll = rolls?.[0];
   if ( !subject?.isOwner || !roll || roll.options?.[MODULE_ID]?.groupRoll || !hasHeroic(subject) ) return;
   const needed = Number.isFinite(roll.options?.target) ? roll.options.target : null;
-  return remember(roll, offerHeroicD20(subject, { roll, what: checkName({ skill, tool, ability }), needed }).catch(err => {
+  return remember(roll, offerHeroicD20(subject, { roll, what: checkName({ skill, tool, ability }), kind: "check", needed }).catch(err => {
     console.warn(`${MODULE_ID} | Heroic Inspiration on a check`, err);
     return null;
   }));
@@ -175,7 +177,7 @@ function onInitiativeMessage(message) {
   const actor = combatant?.actor;
   if ( !hasHeroic(actor) ) return;
   return remember(message.id, (async () => {
-    const after = await offerHeroicD20(actor, { roll: message.rolls?.[0], what: game.i18n.localize("DND5E.Initiative"), failed: null });
+    const after = await offerHeroicD20(actor, { roll: message.rolls?.[0], what: game.i18n.localize("DND5E.Initiative"), kind: "initiative", failed: null });
     if ( !after?.delta ) return after;
     await combatant.update({ initiative: (combatant.initiative ?? after.total - after.delta) + after.delta });
     return after;

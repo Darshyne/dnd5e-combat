@@ -193,10 +193,13 @@ export const dispatcher = createDispatcher({
     if ( resolution.step === STEPS.DONE ) log("action resolved →", resolution.targets.map(t =>
       `${t.name}:${t.save ? ` save ${t.save.success ? "succeeded" : "failed"}${t.save.total === null ? " automatically" : ` (${t.save.total})`}` : ""}`
       + `${t.damage ? ` ${t.damage.applied} HP` : ""}${t.effects.length ? ` ${t.effects.length} effect(s)` : ""}`).join(" ; "));
-    // SPEC §5.6 : à chaque étape d'une résolution (verdict, sauvegardes, dégâts, effets…), sur le client qui l'exécute (le MJ actif) :
-    // `(resolution, event)` — l'état de la résolution et ce qui l'a fait avancer. Sortie en lecture seule pour les animations, un journal de
-    // combat, le connecteur MCP.
-    Hooks.callAll(`${MODULE_ID}.resolution`, resolution, event);
+    const carrier = game.messages.get(resolution.origin ?? resolution.carrier);
+    // SPEC §5.6: at each step, on the active GM: `(resolution, event)`. sourceTokenUuid comes from the native speaker and
+    // integration keeps the public correlation. Read-only output for animations, the log and integrations.
+    Hooks.callAll(`${MODULE_ID}.resolution`, {
+      ...resolution, sourceTokenUuid: speakerTokenUuid(carrier),
+      ...(carrier?.getFlag(MODULE_ID, "integration") ? { integration: carrier.getFlag(MODULE_ID, "integration") } : {})
+    }, event);
   }
 });
 
@@ -246,6 +249,11 @@ export async function enrich(targets, plan, originUuid, activityUuid=null, attac
     const shield = (origin && activity && token && isRangedAttack(activity, attackMode)) ? rangedAcBonus(token.actor) : 0;
     let ac = cover ? ((cover.bonus === null) ? null : target.ac + cover.bonus) : target.ac;
     if ( shield && (ac !== null) && (ac !== undefined) ) ac += shield;
+    const attackTarget = { token, actor: token?.actor ?? null, origin, activity, statuses: [...statuses], acBonus: 0, criticalOnHit: false };
+    // Public hook `dnd5e-combat.attackTargetRules(context)`, on the active GM: neighbours adjust this target for this attack — an AC
+    // bonus or penalty (`acBonus`), or every hit becoming a Critical Hit (`criticalOnHit`), whatever the distance.
+    if ( plan.attack && token ) Hooks.callAll(`${MODULE_ID}.attackTargetRules`, attackTarget);
+    if ( Number.isFinite(attackTarget.acBonus) && attackTarget.acBonus && Number.isFinite(ac) ) ac += attackTarget.acBonus;
     // §16.8 : type de créature, règle du contenu, immunité à tous les effets — la cible reste lisible, hors d'atteinte.
     const unaffected = await unaffectedBy(activity, plan, token, { castLevel });
     if ( unaffected ) log(`${target.name}: unaffected by ${activity?.item?.name ?? "the action"} (${unaffected.reason}${unaffected.detail ? `: ${unaffected.detail}` : ""})`);
@@ -254,7 +262,7 @@ export async function enrich(targets, plan, originUuid, activityUuid=null, attac
       ac,
       cover,
       autoFail: plan.save ? autoFailSave(statuses, plan.save.ability) : null,
-      defenceless: !!origin && !!token && isAutoCritical(statuses, areAdjacent(origin, token, factors)),
+      defenceless: (attackTarget.criticalOnHit === true) || (!!origin && !!token && isAutoCritical(statuses, areAdjacent(origin, token, factors))),
       // §74 : l'attaque et son auteur sont connus ici — une réaction qui en dépend (Parade : « au corps à corps ») est comptée.
       canReact: plan.attack ? await canReactToHit(target.token, { activity, source: origin?.actor ?? null }) : false,
       duplicates: plan.attack ? duplicatesAgainst(token?.actor, origin?.actor) : 0,

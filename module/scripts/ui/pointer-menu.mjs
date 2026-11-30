@@ -43,7 +43,7 @@ import { burningEntries } from "../runtime/burning.mjs";
 import { climbEntries } from "../runtime/climb.mjs";
 import { flightEntries } from "../runtime/altitude.mjs";
 import { standingMasteryEntries } from "./standing-mastery.mjs";
-import { actingToken, engageWith, exclusive, inCombat, observe } from "./pointer.mjs";
+import { actingToken, engageWith, exclusive, inCombat, observe, syncRange } from "./pointer.mjs";
 import { down, startRecall, clearPreview, previewMenuAttack, refusalFor } from "./pointer-mouse.mjs";
 import { hideHitChance } from "./hitchance.mjs";
 import { groupRollEntry } from "./group-roll.mjs";
@@ -77,7 +77,8 @@ export function closeMenu() {
 function endMenuPreview() {
   if ( !menuPreview ) return;
   menuPreview = false;
-  hideHitChance();
+  clearPreview();
+  syncRange();
 }
 
 /** La ligne d'aide d'un menu dont les actions offensives sont cachées. */

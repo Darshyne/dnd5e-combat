@@ -22,6 +22,7 @@
  */
 
 import { MODULE_ID } from "../constants.mjs";
+import { trackUseTask } from "./action-tracking.mjs";
 import { placementOf, alignPath, modeShift, coherentElevation, speedFor, flightChoice } from "../core/altitude.mjs";
 import { climbSystemOn } from "../core/climb-system.mjs";
 import { walkOptions, continuedFlags } from "../adapter/movement.mjs";
@@ -260,8 +261,8 @@ function levelOnlyMove(token, last) {
   const elevation = coherentElevation(token.movementAction, ground, ground, clearanceOf(token.parent), ceiling);
   const from = token._source.level;
   log(`${token.name}: level ${from} → ${last.level}, elevation ${elevation} (ground ${ground})`);
-  token.move([{ elevation, level: last.level, action: "displace" }], { [MODULE_ID]: { altitude: true }, constrainOptions: { ignoreWalls: true } })
-    .then(() => followLevel(token, from))
+  trackUseTask(token, token.move([{ elevation, level: last.level, action: "displace" }], { [MODULE_ID]: { altitude: true }, constrainOptions: { ignoreWalls: true } })
+    .then(() => followLevel(token, from)))
     .catch(err => console.error(`${MODULE_ID} | level change`, err));
   return false;
 }
@@ -292,7 +293,7 @@ function verticalMove(token, last, movement=null, forced=false) {
   }
   const elevation = coherentElevation(to, wanted, ground, clearance, ceiling);
   const action = (placementOf(to) === "ground") ? current : to;
-  switchMode(token, to, { elevation, action }).then(ok => { if ( !ok ) refuse(token, "Impossible"); })
+  trackUseTask(token, switchMode(token, to, { elevation, action }).then(ok => { if ( !ok ) refuse(token, "Impossible"); }))
     .catch(err => console.error(`${MODULE_ID} | mode change from elevation`, err));
   return false;
 }
@@ -315,7 +316,7 @@ function onPreMoveToken(token, movement, operation) {
   // l'autre, sans dégâts. Le déplacement demandé est abandonné : on le refait une fois au sol.
   if ( fallingAloft(token) ) {
     log(`${token.name}: falling — falls before moving`);
-    fallNow(token).catch(err => console.error(`${MODULE_ID} | fall before moving`, err));
+    trackUseTask(token, fallNow(token)).catch(err => console.error(`${MODULE_ID} | fall before moving`, err));
     return false;
   }
   const waypoints = [...movement.passed.waypoints, ...movement.pending.waypoints];
@@ -340,10 +341,10 @@ function onPreMoveToken(token, movement, operation) {
   const implied = effectiveMode(token, origin);
   if ( implied !== token.movementAction ) {
     const again = waypoints.map(w => ({ ...copyOf(w), action: (placementOf(w.action) === "ground") ? implied : w.action }));
-    (async () => {
+    trackUseTask(token, (async () => {
       if ( !(await switchMode(token, implied, null)) ) return;
       await token.move(again, walkOptions(movement));
-    })().catch(err => console.error(`${MODULE_ID} | movement in the elevation's mode`, err));
+    })()).catch(err => console.error(`${MODULE_ID} | movement in the elevation's mode`, err));
     return false;
   }
   const points = waypoints.map(w => ({ elevation: w.elevation ?? 0, action: w.action, ...boundsUnder(token, w) }));
@@ -357,7 +358,7 @@ function onPreMoveToken(token, movement, operation) {
   if ( !result.kept ) return false;
   const again = waypoints.slice(0, result.kept).map((w, n) => ({ ...copyOf(w), elevation: result.elevations[n], level: levels[n] }));
   const from = token._source.level;
-  token.move(again, { ...walkOptions(movement), [MODULE_ID]: { altitude: true } }).then(() => relevelled && followLevel(token, from))
+  trackUseTask(token, token.move(again, { ...walkOptions(movement), [MODULE_ID]: { altitude: true } }).then(() => relevelled && followLevel(token, from)))
     .catch(err => console.error(`${MODULE_ID} | movement aligned to the ground`, err));
   return false;
 }

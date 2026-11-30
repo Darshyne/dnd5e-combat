@@ -1414,6 +1414,13 @@ describe("§403 : écarts moyens, second lot", () => {
     expect(validateEntry({ durationByLevel: [{ from: 10 }] })).toHaveLength(1);
     expect(validateEntry({ durationByLevel: [{ from: 4, seconds: 600, extra: 1 }] })).toHaveLength(1);
   });
+  it("timeUnitOf: the largest whole unit for upcasting preview", async () => {
+    const { timeUnitOf } = await import("../module/scripts/core/durations.mjs");
+    expect(timeUnitOf(600)).toEqual({ value: 10, unit: "minute" });
+    expect(timeUnitOf(28800)).toEqual({ value: 8, unit: "hour" });
+    expect(timeUnitOf(86400)).toEqual({ value: 1, unit: "day" });
+    expect(timeUnitOf(90)).toEqual({ value: 90, unit: "second" });
+  });
   it("Frappe du vent d'acier, Choc de vie, Compulsion", () => {
     expect(CONTENT["steel-wind-strike"].projectiles.onePerTarget).toBe(true);
     expect(CONTENT["jolt-to-life"].targets.unaffectedIf["activity.id"]).toBe("xg84KvaBJVjFZQpV");

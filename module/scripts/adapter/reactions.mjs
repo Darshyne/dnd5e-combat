@@ -33,6 +33,7 @@ import { spendItemUses } from "./uses.mjs";
 import { victimsOf } from "./grapple.mjs";
 import { isSpellCast } from "./scrolls.mjs";
 import { needsCheck, plainReaction } from "../core/requests.mjs";
+import { reactionRecommendation, recommendationOptions } from "./reaction-recommendations.mjs";
 
 export const REACTION_QUERY = `${MODULE_ID}.reaction`;
 
@@ -41,7 +42,10 @@ const REACTION_TIMEOUT = 20000;   // au-delà du délai de la fenêtre (adapter/
 
 /** §16.47 : l'acteur porte-t-il un effet d'un sort qui interdit les Réactions (`noReactions` : Tentacules de Hadar) ? */
 export function reactionsBlocked(actor) {
-  return (actor?.effects ?? []).some(blocksReactions);
+  if ( (actor?.effects ?? []).some(blocksReactions) ) return true;
+  // Public hook `dnd5e-combat.preReactionAvailability(actor)`: a neighbour returning `false` takes the creature's Reactions away
+  // (a homebrew condition such as Distracted).
+  return !!actor && (Hooks.call(`${MODULE_ID}.preReactionAvailability`, actor) === false);
 }
 
 /** §501 : cet effet actif interdit-il les Réactions (`noReactions` de son item d'origine) ? */
@@ -265,14 +269,15 @@ export function reactiveSpellsOf(actor) {
 }
 
 /**
- * Demande à celui qui contrôle l'acteur s'il réagit : son joueur s'il est connecté, sinon le MJ actif — depuis n'importe quel client :
- * les portes d'avant l'attaque et du Contresort tournent chez l'attaquant, et sans ce renvoi la fenêtre de réaction d'un PNJ s'ouvrait
- * chez le JOUEUR qui attaquait (corrigé le 2026-09-29, §38.6). Ne lève jamais : pas de réponse = pas de réaction.
+ * Asks whoever controls the actor whether it reacts: its player if connected, otherwise the active GM, from any client.
+ * The pre-attack and Counterspell gates run on the attacker's client; without this relay an NPC's reaction prompt opened
+ * on the attacking PLAYER's client (fixed 2026-09-29, §38.6). By default it never throws: no answer means no reaction.
  * @param {Actor} actor
  * @param {object} payload  { actor, prompt: {key, data}, options: [{activity, name, img}], target? }
+ * @param {{strictErrors?: boolean}} [options]  A checkpoint propagates an error instead of certifying that no reaction was taken.
  * @returns {Promise<{used: string, message: string|null}|null>}
  */
-export async function askReaction(actor, payload) {
+export async function askReaction(actor, payload, { strictErrors=false }={}) {
   // §418 : le réglage « Réactions » (cadre « Déroulement ») — pas proposée, pas prise : celui qui la veut l'utilise lui-même. L'outil de
   // scénario (`auto`, la première option sans fenêtre) n'est pas une question : il passe.
   if ( !payload?.auto && !offersReaction(reactionMode(), { playerOwned: actor?.hasPlayerOwner === true }) ) {
@@ -280,12 +285,14 @@ export async function askReaction(actor, payload) {
     return null;
   }
   const userId = rollerFor(actor) ?? game.users.activeGM?.id ?? null;
+  const request = strictErrors ? { ...payload, checkpoint: true } : payload;
   try {
-    if ( userId && (userId !== game.user.id) ) return await queryPlayer(game.users.get(userId), REACTION_QUERY, payload,
+    if ( userId && (userId !== game.user.id) ) return await queryPlayer(game.users.get(userId), REACTION_QUERY, request,
       { timeout: REACTION_TIMEOUT, actor, label: waitLabel("Reaction") });
-    return await handleReactionQuery(payload);
+    return await handleReactionQuery(request);
   } catch(err) {
     console.warn(`${MODULE_ID} | reaction of ${actor.name}: no answer`, err);
+    if ( strictErrors ) throw err;
     return null;
   }
 }
@@ -323,23 +330,47 @@ export function setReactionApproach(fn) { approachSource = fn; }
 /** §403 : le contre-Contresort — la porte (runtime/gates.mjs) qu'un sort lancé en réaction passe avant de partir ; false : contré. */
 let reactionSpellGate = null;
 export function setReactionSpellGate(fn) { reactionSpellGate = fn; }
+let reactionUseTracker = (_activity, _config, invoke) => invoke();
+export function setReactionUseTracker(fn) { reactionUseTracker = fn; }
 
 export async function handleReactionQuery(payload, { user=null }={}) {
   // §471 : d'un autre client qu'un MJ, ce client ne répond que pour
   // une créature qu'il contrôle et que l'expéditeur ne contrôle pas (sinon celui-ci se serait posé la question lui-même, `askReaction`),
   // la fenêtre est toujours posée, et l'utilisation ne garde que les formes légitimes (core/requests.mjs). Refus de sécurité : non forçable.
   const untrusted = needsCheck(user);
+  const checkpoint = !untrusted && payload?.checkpoint === true;
   const { actor: actorUuid, prompt, options, target, auto=false, castLevel=null } = untrusted ? plainReaction(payload) : payload;
   const actor = await fromUuid(actorUuid);
+  const metadata = payload?.integration;
+  const integration = !untrusted && typeof metadata?.correlationId === "string" && typeof metadata?.requestId === "string"
+    ? { correlationId: metadata.correlationId, requestId: metadata.requestId } : null;
   if ( untrusted && (!actor?.isOwner || actor.testUserPermission?.(user, "OWNER")) ) {
     console.warn(`${MODULE_ID} | reaction query from ${user.name} refused: ${actor?.name ?? actorUuid} is not answered here`);
     return null;
   }
+  if ( !actor || actor.isOwner === false ) return null;
+  if ( !auto && !offersReaction(reactionMode(), { playerOwned: actor.hasPlayerOwner === true }) ) return null;
   const buttons = options.map((o, i) => ({ action: `use${i}`, label: o.name, icon: "fa-solid fa-bolt", default: i === 0 }));
   buttons.push({ action: "none", label: game.i18n.localize("DND5ECOMBAT.NePasReagir") });
+  let automaticChoice = null;
+  if ( !auto ) {
+    const sourceToken = actor.token ?? actor.getActiveTokens?.(false, true)?.[0] ?? null;
+    const triggerToken = target ? await fromUuid(target) : null;
+    const recommendation = await reactionRecommendation(Object.freeze({
+      actor, actorUuid: actor.uuid, sourceToken: sourceToken?.document ?? sourceToken,
+      sourceTokenUuid: (sourceToken?.document ?? sourceToken)?.uuid ?? null, triggerToken, targetToken: triggerToken,
+      trigger: prompt.key, prompt: Object.freeze({ ...prompt, data: Object.freeze({ ...(prompt.data ?? {}) }) }),
+      castLevel, options: recommendationOptions(options)
+    }));
+    // A provider supplies a preference; only an explicit automatic choice, for a GM-run NPC on a trusted query, skips the dialog.
+    if ( recommendation ) for ( const button of buttons ) button.default = button.action === recommendation.optionId;
+    if ( actor.isOwner === false || !offersReaction(reactionMode(), { playerOwned: actor.hasPlayerOwner === true }) ) return null;
+    if ( recommendation?.automatic === true && !untrusted && game.user?.isGM === true
+      && actor.type === "npc" && actor.hasPlayerOwner !== true ) automaticChoice = recommendation.optionId;
+  }
   // Sans réponse dans le délai : pas de réaction (elle n'est pas dépensée sans consentement).
   // `auto` (outil de scénario, `usageConfig["dnd5e-combat"].autoReact`) : la première option, sans fenêtre.
-  const choice = auto ? "use0" : await timedWait({
+  const choice = auto ? "use0" : automaticChoice ?? await timedWait({
     window: { title: game.i18n.format("DND5ECOMBAT.ReactionTitre", { name: actor?.name ?? "" }) },
     classes: ["dnd5e-combat-reaction"],
     position: { width: 520 },
@@ -407,11 +438,15 @@ export async function handleReactionQuery(payload, { user=null }={}) {
     const goes = await reactionSpellGate(activity, actor).catch(err => { console.error(`${MODULE_ID} | counter-counterspell`, err); return true; });
     if ( goes === false ) return null;
   }
-  const results = await activity.use({ [MODULE_ID]: { confirmed: true }, ...(option.template ? {} : { create: { measuredTemplate: false } }),
+  const tracing = { [MODULE_ID]: { integration } };
+  const results = await reactionUseTracker(activity, tracing, () => activity.use({
+    [MODULE_ID]: { confirmed: true, ...(integration ? { integration: tracing[MODULE_ID].integration } : {}) }, ...(option.template ? {} : { create: { measuredTemplate: false } }),
     ...(option.consume === false ? { consume: false } : {}), ...(option.usage ?? {}),
     ...(aimed ? { subsequentActions: false } : {}) }, { configure: false }, {
-    data: { flags: { [MODULE_ID]: { cost: option.free ? "free" : "reaction", reaction: true, ...(option.reduce ? { reduceOnly: true } : {}), ...(option.flags ?? {}) } } }
-  });
+    data: { flags: { [MODULE_ID]: { cost: option.free ? "free" : "reaction", reaction: true, ...(option.reduce ? { reduceOnly: true } : {}),
+      ...(option.flags ?? {}), ...(integration ? { integration: tracing[MODULE_ID].integration } : {}) } } }
+  }));
+  if ( checkpoint && !results?.message?.id ) throw new Error("Reaction use has no confirmed native message");
   if ( results && aimed ) activity.rollAttack({}, {}, { data: { system: { origin: results.message?.id, targets: aimed } } });
   // §24 : Parade — le jet de l'activité (un soin dans les données, que le moteur n'applique pas : `reduceOnly`) est le montant retiré
   // aux dégâts de l'attaque. dnd5e lance ce jet de lui-même à l'utilisation (heal.mjs:60) ; on l'attend un peu.

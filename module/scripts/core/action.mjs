@@ -500,7 +500,7 @@ function settle(resolution, commands=[]) {
 }
 
 /** Le premier jet fait foi : un second jet du même acteur est ignoré, au MJ d'annuler et de corriger. */
-function saveRolled(resolution, { actor, total, messageId, mode=null, resisted=false, interposed=false, atCost=null }) {
+function saveRolled(resolution, { actor, total, messageId, mode=null, resisted=false, interposed=false, atCost=null, verdict=null }) {
   if ( (resolution.step !== STEPS.AWAITING_ROLLS) || !resolution.plan.save ) return same(resolution);
   const waiting = pendingSaves(resolution).find(t => t.actor === actor);
   if ( !waiting ) return same(resolution);
@@ -508,7 +508,8 @@ function saveRolled(resolution, { actor, total, messageId, mode=null, resisted=f
   // §133 : `interposed` — Interposer le bouclier, réaction prise sur une réussite : aucun dégât.
   // §231 : `mode` — le d20 lancé avec Avantage ou Désavantage, pour le retour visuel.
   // Issue #32 : `atCost` — le succès à un prix accepté (`{ cost }`) change l'échec en réussite, le total restant celui du jet.
-  const save = { total, success: resisted || !!atCost || (total >= resolution.plan.save.dc), messageId, ...(mode ? { mode } : {}), ...(resisted ? { resisted: true } : {}),
+  // `verdict`: a neighbour's rule settled the save on its die (hook `dnd5e-combat.d20Verdict`); the total stays the roll's.
+  const save = { total, success: resisted || !!atCost || ((typeof verdict === "boolean") ? verdict : (total >= resolution.plan.save.dc)), messageId, ...(mode ? { mode } : {}), ...(resisted ? { resisted: true } : {}),
     ...(interposed ? { interposed: true } : {}), ...(atCost ? { atCost: { cost: atCost.cost ?? null } } : {}) };
   // §487 : une réussite ouvre la fenêtre « réussit une sauvegarde contre » (Représailles du mage), sans attente.
   const commands = save.success ? [{ type: "window", window: "savesAgainst", tokens: [waiting.token] }] : [];

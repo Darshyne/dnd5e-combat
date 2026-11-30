@@ -1,17 +1,22 @@
 /**
- * §250 : évènements dans l'initiative — une entrée temporaire du combat qui n'est pas une créature (un piège, une action d'antre, la fin
- * d'un sort, des renforts) : un combattant sans token ni acteur, à l'initiative fixe, marqué `flags.dnd5e-combat.event`. Le moteur ne le
- * prend jamais pour une créature (aucune règle ne lit son acteur : il n'en a pas). Quand vient son tour, le MJ actif émet
- * `dnd5e-combat.eventTurn` (`{ combat, combatant, key, data }`) : c'est le voisin qui l'a posé qui agit, puis passe le tour. Il sort du
- * combat seul après son dernier round (`rounds`), à la fin de son tour.
+ * §250: events in the initiative — a temporary combat entry that is not a creature (a trap, a lair action, the end of a spell,
+ * reinforcements): a combatant with no token or actor, at a fixed initiative, marked `flags.dnd5e-combat.event`. The engine never
+ * takes it for a creature (no rule reads its actor: it has none). On its turn, the active GM emits `dnd5e-combat.eventTurn`
+ * (`{ combat, combatant, key, data }`): the neighbouring module that placed it acts, then passes the turn. It leaves combat on its own
+ * after its last round (`rounds`), at the end of its turn.
  *
- * API publique (`api.combat`) : `addEvent({ combat, name, img, initiative, rounds, key, data, hidden })` → le combattant ;
- * `removeEvent(keyOrCombatant, combat)` ; `events(combat)` ; `isEvent(combatant)`. MJ seulement pour écrire.
+ * Public API (`api.combat`): `addEvent({ combat, name, img, initiative, rounds, key, data, hidden })` → the combatant;
+ * `removeEvent(keyOrCombatant, combat)`; `events(combat)`; `isEvent(combatant)`; `removeDead(combat)`; `isDead(combatant)`. GM only
+ * for writes.
  */
 import { MODULE_ID } from "../constants.mjs";
 import { route } from "./router.mjs";
 import { log } from "./shared.mjs";
 import { eventRounds, eventEnded } from "../core/combat-events.mjs";
+import { isDeadActor } from "../adapter/death.mjs";
+import { isParty } from "../adapter/factions.mjs";
+
+const removals = new WeakMap();
 
 /**
  * §250 : chez le MJ actif, quand vient le tour d'un évènement de l'initiative (`api.combat.addEvent`) : `({ combat, combatant, key, data
@@ -53,6 +58,36 @@ export async function removeEvent(target, combat=game.combat) {
   return ids.length;
 }
 
+/**
+ * A dead combatant to remove from initiative? A creature dead according to engine rules, never an event or member of
+ * the PC party (a PC or something owned by a player): down or dead, it remains in combat.
+ */
+export function isDead(combatant) {
+  const actor = combatant?.actor;
+  return !!actor && !isEvent(combatant) && !isParty(actor) && isDeadActor(actor);
+}
+
+/**
+ * Removes from combat creatures dead according to engine rules, without deleting their tokens or actors.
+ * GM only. Creatures still alive at 0 HP, the PC party and events remain; Foundry adjusts the current turn.
+ * @returns {Promise<number>} The number of combatants removed.
+ */
+export async function removeDead(combat=game.combat) {
+  if ( !game.user.isGM ) throw new Error("Only a GM can remove dead combatants.");
+  if ( !combat ) return 0;
+  if ( removals.has(combat) ) return removals.get(combat);
+  const job = Promise.resolve().then(async () => {
+    const ids = combat.combatants.filter(isDead).map(c => c.id);
+    if ( !ids.length ) return 0;
+    const removed = await combat.deleteEmbeddedDocuments("Combatant", ids);
+    log(`${removed.length} dead combatant(s) removed from "${combat.name ?? combat.id}"`);
+    return removed.length;
+  });
+  removals.set(combat, job);
+  try { return await job; }
+  finally { removals.delete(combat); }
+}
+
 /** Chez le MJ actif, à chaque changement de tour : l'évènement dont c'est le tour est annoncé ; celui qui vient de finir son dernier round sort. */
 async function onTurnChange(combat, prior, current) {
   const previous = combat.combatants.get(prior?.combatantId);
@@ -84,7 +119,7 @@ function announce(combat) {
   Hooks.callAll(EVENT_TURN_HOOK, { combat, combatant, key: event?.key ?? null, data: event?.data ?? {} });
 }
 
-export const combatApi = Object.freeze({ addEvent, removeEvent, events, isEvent });
+export const combatApi = Object.freeze({ addEvent, removeEvent, removeDead, isDead, events, isEvent });
 
 export function registerCombatEvents() {
   route("combatTurnChange", onTurnChange, { executor: true, label: "initiative event not announced" });

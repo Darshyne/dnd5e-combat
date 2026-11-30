@@ -245,6 +245,13 @@ describe("sauvegarde", () => {
     expect(advance(resolution, { type: "saveRolled", actor: "A9", total: 2, messageId: "s3" }).resolution).toBe(resolution);
   });
 
+  it("hook d20Verdict : le verdict d'un voisin l'emporte sur le total, qui reste celui du jet", () => {
+    const won = advance(opened().resolution, { type: "saveRolled", actor: "A2", total: 3, messageId: "s1", verdict: true }).resolution;
+    expect(won.targets[1].save).toEqual({ total: 3, success: true, messageId: "s1" });
+    const lost = advance(opened().resolution, { type: "saveRolled", actor: "A1", total: 18, messageId: "s2", verdict: false }).resolution;
+    expect(lost.targets[0].save).toEqual({ total: 18, success: false, messageId: "s2" });
+  });
+
   it("§18.9 : Résistance légendaire — l'échec compte comme une réussite, le total reste celui du jet", () => {
     const { commands, resolution } = play(opened(), { type: "damageRolled", messageId: "D", damages: FIRE },
       { type: "saveRolled", actor: "A1", total: 4, messageId: "s1", resisted: true }, { type: "saveRolled", actor: "A2", total: 3, messageId: "s2" });

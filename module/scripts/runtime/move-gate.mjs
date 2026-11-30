@@ -6,6 +6,7 @@
 import { barrierCrossed } from "../adapter/barriers.mjs";
 import { isEthereal, etherealWallBetween } from "../adapter/plane.mjs";
 import { MODULE_ID } from "../constants.mjs";
+import { trackUseTask } from "./action-tracking.mjs";
 import { combatantFor, distanceBetween, positionOf, readBudget, writeBudget } from "../adapter/turn.mjs";
 import { pilotOf, summonerToken, groupTokens } from "../adapter/pilot.mjs";
 import { lengthIn } from "../adapter/units.mjs";
@@ -38,7 +39,7 @@ export function onPreMoveToken(token, movement, operation) {
   if ( !flags?.forcedMove ) {
     const issues = moveIssues(token, movement);
     if ( issues.length ) {
-      askToForceMove(token, movement, issues).catch(err => console.error(`${MODULE_ID} | forced movement`, err));
+      trackUseTask(token, askToForceMove(token, movement, issues)).catch(err => console.error(`${MODULE_ID} | forced movement`, err));
       return false;
     }
   }
@@ -87,7 +88,7 @@ const FORCED_MOVE_MS = 60000;
  * l'appelant : il rend `false` aussitôt.
  */
 export function forceMoveLater(token, movement, issues) {
-  askToForceMove(token, movement, issues).catch(err => console.error(`${MODULE_ID} | forced movement`, err));
+  trackUseTask(token, askToForceMove(token, movement, issues)).catch(err => console.error(`${MODULE_ID} | forced movement`, err));
 }
 
 /** §412 : « Faire quand même » ? Forcé : le même trajet repart marqué `forcedMove` (et `ignoreTokens` pour une case prise). */
@@ -116,7 +117,7 @@ function opportunityFirst(token, movement, operation) {
   const waypoints = [...movement.passed.waypoints, ...movement.pending.waypoints];
   const threats = opportunityThreats(token, waypoints, { explain: true });
   if ( !threats.length ) return true;
-  (async () => {
+  trackUseTask(token, (async () => {
     // §211 : une action préparée déclenchée en route — le token va jusqu'à la case où il arrive à portée, l'action est proposée, puis
     // la suite repart comme un nouveau déplacement (ses menaces revues depuis là).
     const split = splitForReady(token, waypoints, threats);
@@ -135,7 +136,7 @@ function opportunityFirst(token, movement, operation) {
     const again = waypoints.map(({ x, y, elevation, width, height, depth, shape, level, action, snapped, explicit, checkpoint }) =>
       ({ x, y, elevation, width, height, depth, shape, level, action, snapped, explicit, checkpoint }));
     await token.move(again, { ...walkOptions(movement), [MODULE_ID]: { cleared: true } });
-  })().catch(err => console.error(`${MODULE_ID} | opportunity attack before movement`, err));
+  })()).catch(err => console.error(`${MODULE_ID} | opportunity attack before movement`, err));
   return false;
 }
 

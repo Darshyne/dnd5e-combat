@@ -144,7 +144,7 @@ async function chain(usage, resolution) {
     let used = await relaunchUse(base, config, { configure: false }, flags);
     // Une porte a suspendu ce projectile pour poser sa question (Présage, réaction d'avant l'attaque) : elle le relance elle-même,
     // jet d'attaque compris. On attend sa relance ; sans elle, le troisième rayon ne partait jamais.
-    const gated = !used?.message ? suspendedUse(base.uuid) : null;
+    const gated = !used?.message ? suspendedUse(base.uuid, config) : null;
     if ( gated ) used = await gated;
     if ( !used?.message ) break;
     if ( !gated && projectilesOf(base.item)?.attack ) {

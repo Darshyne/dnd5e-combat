@@ -295,12 +295,13 @@ export function manualCoverOf(target) {
  * null : impossible à dire (canevas absent ou sur une autre scène).
  * @param {TokenDocument} token
  * @param {{x: number, y: number}} point
+ * @param {object|null} [position]  Hypothetical caster position (x, y, elevation, level, width, height, depth).
  * @returns {boolean|null}
  */
-export function clearPathTo(token, point) {
+export function clearPathTo(token, point, position=null) {
   const scene = token?.parent;
   if ( !point || !canJudgeCover(scene) ) return null;
-  const pos = committedPosition(token);
+  const pos = position ? { ...committedPosition(token), ...position } : committedPosition(token);
   const eye = eyeElevation(token, pos);
   const level = scene.levels?.get?.(pos.level ?? token._source.level) ?? undefined;
   const surfaces = typeof scene.testSurfaceCollision === "function";

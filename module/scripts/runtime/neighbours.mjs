@@ -7,6 +7,8 @@ import { checkUse, spendUse, basicAction, BASIC_ACTION_FLAGS } from "../core/tur
 import { windowDisengaged } from "./reactions.mjs";
 import { combatantFor, isOwnTurn, readBudget, writeBudget } from "../adapter/turn.mjs";
 import { dropHeld } from "../adapter/orders.mjs";
+import { declaredBasicsOf, basicChoiceOf, basicActionOfActivity } from "../adapter/basics.mjs";
+import { actionsApi } from "./public-actions.mjs";
 
 const request = cost => ({ cost, weaponAttack: false, usesSpellSlot: false });
 
@@ -50,15 +52,31 @@ export const TAKEABLE_BASICS = Object.freeze(["dash", "disengage", "dodge"]);
  * @param {Actor} actor
  * @param {"dash"|"disengage"|"dodge"} kind
  */
-export async function takeBasicAction(actor, kind) {
+export async function takeBasicAction(actor, kind, { cost="action", sourceTokenUuid=null, requestId=null }={}) {
   if ( !TAKEABLE_BASICS.includes(kind) ) throw new Error(`basic action "${kind}" cannot be taken this way (${TAKEABLE_BASICS.join(", ")})`);
+  if ( !["action", "bonus"].includes(cost) ) throw new TypeError("Basic action cost must be action or bonus");
   const combatant = combatantOf(actor);
   if ( !combatant ) return false;
   const before = readBudget(combatant);
   if ( (kind !== "dash") && before[BASIC_ACTION_FLAGS[kind]] ) return false;   // §402 : Foncer se reprend avec une autre action
-  if ( checkUse(before, request("action"), { isOwnTurn: isOwnTurn(combatant) }).length ) return false;
+  if ( checkUse(before, request(cost), { isOwnTurn: isOwnTurn(combatant) }).length ) return false;
+  if ( cost === "bonus" ) {
+    // The actor's real activity proves the bonus capability and pays its native resource costs once.
+    const activity = [...(actor.items ?? [])].flatMap(item => [...(item.system?.activities?.values?.() ?? [])]).find(a => {
+      const declared = declaredBasicsOf(a);
+      return a.activation?.type === "bonus" && (basicActionOfActivity(a) === kind
+        || (Array.isArray(declared) && declared.includes(kind)) || basicChoiceOf(a)?.includes(kind));
+    });
+    if ( !activity ) return false;
+    const result = await actionsApi.execute({
+      requestId: requestId ?? crypto.randomUUID(), activityUuid: activity.uuid, itemUuid: activity.item.uuid,
+      sourceTokenUuid: sourceTokenUuid ?? combatant.token?.uuid, targetUuids: [],
+      ...(basicChoiceOf(activity) ? { options: { basicChoice: kind } } : {})
+    });
+    return result.completionConfirmed;
+  }
   await writeBudget(combatant, basicAction(before, kind));
-  if ( (kind === "disengage") && combatant.token ) windowDisengaged(combatant.token);
+  if ( (kind === "disengage") && combatant.token ) await windowDisengaged(combatant.token);
   return true;
 }
 

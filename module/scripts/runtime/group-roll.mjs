@@ -22,6 +22,7 @@
  */
 
 import { MODULE_ID } from "../constants.mjs";
+import { d20Verdict } from "../adapter/messages.mjs";
 import { fromTrusted } from "../core/requests.mjs";
 import { normalizeRequest, visibleTo } from "../core/group-roll.mjs";
 import {
@@ -213,10 +214,14 @@ async function decideBonus(message, actor, posted) {
   let added = 0;
   // §282 : l'Inspiration héroïque d'abord, avant l'issue — un d20 relancé ; ce qui change (en plus ou en moins) compte dans la demande.
   // DD caché : l'issue est connue du moteur, pas dite au joueur.
-  const heroic = await offerHeroicD20(actor, { roll, what: (request.type === "save") ? testTitle(request) : what, needed: shownDc,
-    failed: (dc === null) ? null : (roll.total < dc) });
+  // Public hook `dnd5e-combat.d20Verdict`: a neighbour's rule may settle the test on the kept die (adapter/messages.mjs).
+  const verdictOf = natural => d20Verdict({ kind: request.type, actor, natural, dc, roll, ability: (request.type === "save") ? request.key : null });
+  const initial = verdictOf(keptD20(roll));
+  const heroic = await offerHeroicD20(actor, { roll, what: (request.type === "save") ? testTitle(request) : what, needed: shownDc, kind: request.type === "save" ? "save" : "check",
+    failed: (initial !== null) ? !initial : ((dc === null) ? null : (roll.total < dc)) });
   if ( heroic?.delta ) { added += heroic.delta; parts.push({ kind: "heroic", value: heroic.delta, img: actor.img ?? null }); }
-  if ( (dc !== null) && ((roll.total + added) >= dc) ) return finish();
+  const verdict = heroic ? verdictOf(heroic.kept ?? keptD20(roll)) : initial;
+  if ( (verdict !== null) || ((dc !== null) && ((roll.total + added) >= dc)) ) return finish();
   // Hors combat, le joueur a le temps de lire : le délai de la demande (au moins 20 s), pas celui des fenêtres de combat (10 s — vu par
   // l'utilisateur : la question se refermait avant qu'il puisse s'en servir).
   const seconds = Math.max(20, answerSeconds() || 60);
@@ -238,8 +243,8 @@ async function decideBonus(message, actor, posted) {
   return finish();
 
   async function finish() {
-    if ( !parts.length ) return none;
-    await posted.setFlag(MODULE_ID, "groupRollBonus", { total: added, parts });
+    if ( !parts.length && (verdict === null) ) return none;
+    await posted.setFlag(MODULE_ID, "groupRollBonus", { total: added, parts, ...((verdict === null) ? {} : { verdict }) });
     log(`group roll: ${actor.name} adds ${added} after the roll (${parts.map(p => p.kind).join(", ")}), ${roll.total} → ${roll.total + added}`);
     return { added, parts };
   }

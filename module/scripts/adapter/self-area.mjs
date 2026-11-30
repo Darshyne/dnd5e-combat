@@ -172,6 +172,14 @@ export function placeAreaAt(activity, token, point) {
   return createAreaRegions(activity, token, [regionData(activity, token, { type: "circle", radius, x: point.x, y: point.y }, false)]);
 }
 
+/** A public fixed-point intent uses the normal placement/legality hooks, not the enginePlaced exemption. */
+export function placeIntentArea(activity, shape) {
+  const token = usageTokenOf(activity);
+  const data = regionData(activity, token, shape, false);
+  delete data.flags[MODULE_ID].enginePlaced;
+  return createAreaRegions(activity, token, [data]);
+}
+
 /**
  * Pose la zone sur le lanceur, en émettant les hooks de dnd5e autour de la création.
  * @param {Activity} activity
@@ -226,11 +234,12 @@ export function rangedCenter(shapeData) {
  * §190 : la forme est-elle hors de portée ? Distance du bord de l'espace du lanceur (son centre, moins sa demi-largeur) au point
  * d'origine — le centre d'une sphère, d'un cylindre ; pour un cube, une face (le centre, moins la moitié du côté).
  */
-export function rangedTooFar(area, shapeData) {
+export function rangedTooFar(area, shapeData, position=null) {
   const grid = area.token.parent.grid;
-  const from = tokenCenter(area.token);
+  const pos = position ? { ...committedPosition(area.token), ...position } : committedPosition(area.token);
+  const from = tokenCenter(area.token, pos);
   const distance = grid.measurePath([{ x: from.x, y: from.y }, rangedCenter(shapeData)]).distance;
-  const body = ((committedPosition(area.token).width || 1) * grid.distance) / 2;
+  const body = ((pos.width || 1) * grid.distance) / 2;
   const slack = (shapeData.type === "rectangle") ? (area.side / 2) * (grid.distance / grid.size) : 0;
   return (distance - body) > (area.range + slack + 1e-6);
 }

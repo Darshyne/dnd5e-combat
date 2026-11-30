@@ -11,7 +11,9 @@
  */
 
 import { MODULE_ID, hpByEngine } from "../constants.mjs";
-import { timedWait } from "./dialogs.mjs";
+import { combatWindowSeconds, inLine, timedWait, windowsUnlimited } from "./dialogs.mjs";
+import { markAwaiting } from "./awaiting.mjs";
+import { hasDamageTypePicker, pickDamageType } from "./damage-type-picker.mjs";
 import { damageDialogConfig } from "./damage-dialog.mjs";
 import { applyDamageShields, resistRangedWeapon } from "./defenses.mjs";
 import { damageVariant } from "./variants.mjs";
@@ -368,6 +370,30 @@ function weaponRetypes(activity) {
 }
 
 /**
+ * Asks the originating author for the damage type on its client: the picker registered by a neighboring module (`api.ui.setDamageTypePicker`, the
+ * DAS UI drawer), in the window queue, otherwise the engine dialog. For the roll: the window timeout, the first type if unanswered
+ * type. `atUse` (at use, before level and attack): no timeout, and null if canceled — the use stops.
+ * @returns {Promise<string|null>}
+ */
+export async function askDamageType(activity, types, { atUse=false }={}) {
+  const label = t => game.i18n.localize(CONFIG.DND5E.damageTypes[t]?.label ?? t);
+  const title = game.i18n.format("DND5ECOMBAT.TypeDegats.Titre", { item: activity.item?.name ?? "" });
+  let choice = hasDamageTypePicker() ? await inLine(async () => {
+    const seconds = (atUse || windowsUnlimited()) ? null : combatWindowSeconds();
+    const release = markAwaiting(activity.actor ?? null, "choice", { seconds, label: title });
+    try { return await pickDamageType(activity, types, { seconds, cancellable: atUse }); }
+    finally { release(); }
+  }, `damage type picker: ${title}`) : undefined;
+  if ( choice === false ) return null;
+  if ( choice === undefined ) choice = await timedWait({
+    window: { title },
+    content: `<p>${game.i18n.localize("DND5ECOMBAT.TypeDegats.Texte")}</p>`,
+    buttons: types.map((t, i) => ({ action: t, label: label(t), default: i === 0 }))
+  }, { fallback: types[0], awaiting: { actor: activity.actor ?? null, kind: "choice" } });
+  return types.includes(choice) ? choice : types[0];
+}
+
+/**
  * Le type choisi par l'auteur, sur son client, avant le jet (SPEC §16.27) ; retenu sur la carte d'utilisation (`damageType`)
  * pour qu'un rebond ou une relance reprenne le même. Sans réponse : le premier. null si l'activité n'offre pas de choix.
  */
@@ -376,13 +402,9 @@ async function chosenDamageType(carrier, activity) {
   if ( types.length < 2 ) return null;
   const known = carrier?.getFlag?.(MODULE_ID, "damageType");
   if ( types.includes(known) ) return known;
-  const label = t => game.i18n.localize(CONFIG.DND5E.damageTypes[t]?.label ?? t);
-  const choice = await timedWait({
-    window: { title: game.i18n.format("DND5ECOMBAT.TypeDegats.Titre", { item: activity.item?.name ?? "" }) },
-    content: `<p>${game.i18n.localize("DND5ECOMBAT.TypeDegats.Texte")}</p>`,
-    buttons: types.map((t, i) => ({ action: t, label: label(t), default: i === 0 }))
-  }, { fallback: types[0], awaiting: { actor: activity.actor ?? null, kind: "choice" } });
-  let type = types.includes(choice) ? choice : types[0];
+  // Chosen at use (`damageTypePick`: the use dialog, runtime/usage.mjs, or the DAS UI Bar): no further question.
+  const picked = carrier?.getFlag?.(MODULE_ID, "damageTypePick");
+  let type = types.includes(picked) ? picked : await askDamageType(activity, types);
   // Un type qui se paie (Sort transmuté) : l'activité de l'item le règle, une fois, au moment du choix ; sans quoi le type du sort.
   const payer = spellRetypeOffers(activity).find(o => o.type === type)?.cost ?? null;
   if ( payer ) {
@@ -392,6 +414,20 @@ async function chosenDamageType(carrier, activity) {
   }
   if ( carrier?.isOwner ) await carrier.setFlag(MODULE_ID, "damageType", type).catch(() => {});
   return type;
+}
+
+/**
+ * Public hook `dnd5e-combat.d20Verdict(context)`: a neighbour may settle a d20 test against a DC by its own rule — a house critical
+ * (natural 20 or 1 on a save), a homebrew condition that fails a save outright. It sets `context.verdict` to `true` (success) or
+ * `false` (failure); the die and the total do not change. `kind`: "save", "check", "skill" or "tool"; `ability` for a save when known.
+ * @returns {boolean|null}  The verdict, or null when no neighbour decides (the total against the DC does).
+ */
+export function d20Verdict({ kind, actor, natural, dc, roll, ability=null }) {
+  if ( !Number.isFinite(dc) ) return null;
+  const context = { kind, actor, natural, dc, roll, ability, verdict: null };
+  // Public hook `dnd5e-combat.d20Verdict(context)`, on the client judging the roll: set `context.verdict` to true or false.
+  Hooks.callAll(`${MODULE_ID}.d20Verdict`, context);
+  return (typeof context.verdict === "boolean") ? context.verdict : null;
 }
 
 function readHp(actor) {

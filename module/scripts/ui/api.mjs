@@ -15,7 +15,7 @@ import { useIssues, gripOf } from "../runtime/turn.mjs";
 import { refusal } from "../runtime/forced.mjs";
 import { lightState, globalLightState } from "./illumination.mjs";
 import { openUsages } from "../runtime/lifecycle.mjs";
-import { menuEntriesFor, doorMenuFor, groundMenuFor, showTokenMenu, pendingTargeting } from "./pointer.mjs";
+import { menuEntriesFor, doorMenuFor, groundMenuFor, showTokenMenu, pendingTargeting, syncRange } from "./pointer.mjs";
 import { quickConditionsFor } from "./quick-conditions.mjs";
 import { openEffectApplier } from "./effect-applier.mjs";
 import { poolsOf } from "../adapter/absorb.mjs";
@@ -30,6 +30,13 @@ import { startTimer } from "./timers.mjs";
 import { awaitingState } from "./awaiting.mjs";
 import { climbingOf } from "../adapter/climb.mjs";
 import { coverPreviewOf } from "../adapter/cover-preview.mjs";
+import { showRange as showRangeOf } from "./range-ring.mjs";
+import { castPreview as castPreviewOf } from "../adapter/cast-preview.mjs";
+import { setLevelPicker } from "../runtime/usage.mjs";
+import { setDamageTypePicker } from "../adapter/damage-type-picker.mjs";
+import { setChoicePicker } from "../adapter/choices.mjs";
+import { setHeroicPicker } from "../adapter/heroic.mjs";
+import { damageTypeChoices } from "../adapter/messages.mjs";
 import { currentTheme, currentThemeClasses, applyTheme } from "./theme.mjs";
 
 /**
@@ -38,6 +45,7 @@ import { currentTheme, currentThemeClasses, applyTheme } from "./theme.mjs";
  * Qui a le droit de le voir est l'affaire de l'interface (le tracker du moteur : ui/budget.mjs `budgetVisible`).
  * @param {Combatant} combatant
  * @returns {{action: boolean, bonus: boolean, reaction: boolean, attacks: {used: number, granted: number, left: number},
+ *            restrictedActions: {haste: number},
  *            dashed: boolean, disengaged: boolean, dodging: boolean, ownTurn: boolean}|null}
  */
 function budget(combatant) {
@@ -47,6 +55,7 @@ function budget(combatant) {
   return {
     action: (b.action > 0) || (left > 0), bonus: b.bonus > 0, reaction: reactionAvailable(b, currentTurnKey()),
     attacks: { used: b.attacks.used, granted: b.attacks.granted, left },
+    restrictedActions: { haste: (b.limited ?? 0) >= 1 ? 1 : 0 },
     dashed: !!b.dashed, disengaged: !!b.disengaged, dodging: !!b.dodging, ownTurn: isOwnTurn(combatant)
   };
 }
@@ -188,6 +197,14 @@ function ritual(activity) {
 const docOf = x => (typeof x === "string") ? fromUuidSync(x, { strict: false }) : (x?.document ?? x);
 
 /**
+ * Range of an activity around the acting token — called by an interface when hovering an action. `token` and `activity` accept
+ * a UUID or document (or rendered Token). Display respects `rangeDisplay` and `rangeDisplayOutOfCombat`.
+ */
+function showRange(token, activity, options={}) {
+  showRangeOf(docOf(token), docOf(activity), options);
+}
+
+/**
  * #33 : l'abri qu'aurait `target` contre une attaque de `attacker` avec `activity`, tel que CE client peut le montrer — le calcul
  * du verdict, mais un joueur ne compte que les créatures qu'il voit (l'invisible ne se trahit pas) ; « none » est un résultat.
  * @param {TokenDocument|Token|string} attacker
@@ -269,6 +286,50 @@ export const uiApi = {
   /** #33 : `cover(attacker, target, activity, { posA?, attackMode? })` — l'aperçu de l'abri pour ce client (voir plus haut). */
   cover,
   targeting: pendingTargeting,
+  /** `showRange(token, activity, { mode? })`: range outline for a neighboring interface, on this client. */
+  showRange,
+  /**
+   * `clearRange()`: end of hover — clears the range outline on this client, or restores that of targeting or area placement
+   * in progress (an action launched without a dialog from the bar opens targeting before the mouse leaves the cell).
+   */
+  clearRange: () => syncRange(),
+  /**
+   * `castPreview(activity, level)`: a spell cast with a level-`level` slot (activity or uuid) — `{ level, scaling, range,
+   * damage, targets, projectiles, duration, concentration }`, damage scaled by dnd5e, and targets, projectiles and duration from
+   * engine content; null outside a leveled spell (adapter/cast-preview.mjs).
+   */
+  castPreview: (activity, level) => castPreviewOf(docOf(activity), level),
+  /**
+   * `setLevelPicker(fn|null)`: on this client, replaces the dnd5e dialog with `fn(activity, { level, slot })` for every spell that
+   * can be upcast (sheet, HUD, bar, targeting); `fn` returns the chosen slot key (`spell3`, `pact`) or null to
+   * cancel. While it is registered, a spell with no available slot neither opens nor launches. null removes it.
+   */
+  setLevelPicker,
+  /**
+   * `setDamageTypePicker(fn|null)`: on this client, replaces the engine “Damage Type” dialog (Chromatic Orb, Dragon Breath,
+   * Divine Spark, pact weapon, Psychic Blades…: every activity offering several types) with
+   * `fn(activity, { types, fallback, signal, cancellable })`; `fn` returns the chosen type, or null to keep the first one — or, with
+   * `cancellable` (the prompt at use, before level and attack), to cancel the use. `signal` (AbortSignal)
+   * warns when the window timeout passes. On failure, the engine dialog. Null removes it.
+   */
+  setDamageTypePicker,
+  /**
+   * `setChoicePicker(fn|null)`: on this client, replaces the window of the questions asked with a drawer (`api.choose`) with `fn(actor, { title, prompt, options, signal })`; `options`: `[{ id, label, img?, cost?, hint? }]`.
+   * `fn` returns the chosen id, or null to give up; `signal` (AbortSignal) warns when the window timeout passes. Null removes it.
+   */
+  setChoicePicker,
+  /**
+   * `setHeroicPicker(fn|null)`: on this client, replaces the Heroic Inspiration window with
+   * `fn(actor, { kind, prompt, failed, options, signal })`; `kind`: "attack", "save", "check", "initiative", "damage" or "healing";
+   * `options`: `[{ id, label, caption?, tooltip? }]`, "keep" first. `fn` returns the chosen id, or null to keep the roll; `signal`
+   * (AbortSignal) warns when the answer is no longer awaited. On failure, the engine window. Null removes it.
+   */
+  setHeroicPicker,
+  /**
+   * `damageTypeChoices(activity)`: damage types available to the activity (empty with no choice). An interface that asks itself
+   * before the use passes it as `{ "dnd5e-combat": { damageTypePick: type } }`: the engine does not ask again.
+   */
+  damageTypeChoices,
   /**
    * §636: `usages()` — the uses open on this client, from the first `dnd5e.preUseActivity` of an activity to its card or its giving
    * up: `[{ id, kind, activity, item, actor, token, since }]` (uuids; `kind` `spell` / `attack` / `other`). Their beginning and end

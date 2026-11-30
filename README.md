@@ -1,5 +1,7 @@
 # DAS · Core (`dnd5e-combat`)
 
+Public integrations: [awaited activity/movement intents and reaction recommendations](docs/PUBLIC_INTEGRATIONS.md). (`dnd5e-combat`)
+
 **[Website](https://darshyne.github.io)** · **[Discord](https://discord.gg/PDSq8dYdTP)** (questions, bugs, ideas)
 
 > **Beta.** Not every spell and feature is covered yet: some still need a click or a roll by hand. If one doesn't behave

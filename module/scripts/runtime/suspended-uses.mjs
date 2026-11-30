@@ -5,9 +5,16 @@
  * d'un sort) lit ici la promesse de la relance au lieu de conclure que rien n'est parti. Sans dépendance à Foundry.
  */
 
+import { trackUseTask } from "./action-tracking.mjs";
+
 const pending = new Map();
 /** Une relance tranchée reste lisible ce temps-là : l'appelant la lit juste après le retour de `activity.use()`. */
 const KEEP_MS = 2000;
+const useKey = (key, config) => {
+  const integration = config?.["dnd5e-combat"]?.integration;
+  return integration?.correlationId
+    ? `${key}:${integration.correlationId}:${integration.invocationId ?? ""}` : key;
+};
 
 /**
  * Inscrit la relance d'une utilisation suspendue.
@@ -15,7 +22,9 @@ const KEEP_MS = 2000;
  * @param {Promise<{message?: object}|null|undefined>} relaunch  ce que rend la relance, ou rien si l'utilisation ne part pas
  * @returns {Promise<{message: object}|null>}  la même, ramenée à « un résultat avec sa carte » ou null
  */
-export function suspendUse(key, relaunch) {
+export function suspendUse(key, relaunch, config=null) {
+  trackUseTask(config, relaunch);
+  key = useKey(key, config);
   const settled = Promise.resolve(relaunch).then(used => (used?.message ? used : null), () => null);
   pending.set(key, settled);
   settled.then(() => setTimeout(() => { if ( pending.get(key) === settled ) pending.delete(key); }, KEEP_MS));
@@ -23,6 +32,6 @@ export function suspendUse(key, relaunch) {
 }
 
 /** La relance en cours (ou tout juste tranchée) de cette activité, ou null si aucune porte ne l'a suspendue. */
-export function suspendedUse(key) {
-  return pending.get(key) ?? null;
+export function suspendedUse(key, config=null) {
+  return pending.get(useKey(key, config)) ?? null;
 }

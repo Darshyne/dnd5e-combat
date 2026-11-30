@@ -7,7 +7,7 @@
 
 import { MODULE_ID } from "../constants.mjs";
 import { needsCheck } from "../core/requests.mjs";
-import { timedWait, inLine } from "./dialogs.mjs";
+import { timedWait, inLine, combatWindowSeconds, windowsUnlimited } from "./dialogs.mjs";
 import { whileAwaiting } from "./awaiting.mjs";
 import { queryPlayer, waitLabel } from "./player-wait.mjs";
 import { rollerFor } from "./concentration.mjs";
@@ -23,6 +23,43 @@ const UNTIMED_TIMEOUT = 600000;
 /** Au-delà de ce nombre d'options, une liste déroulante plutôt qu'un bouton par option. */
 const LIST_ABOVE = 6;
 
+let picker = null;
+
+/**
+ * Registers (or removes with null) on this client the picker `fn(actor, { title, prompt, options, signal })` that replaces the window
+ * for questions asked with `drawer: true` (the DAS UI drawer). `options`: `[{ id, label, img?, cost?, hint? }]`; it returns the chosen
+ * id, or null to give up. Returns true if registered.
+ */
+export function setChoicePicker(fn) {
+  picker = (typeof fn === "function") ? fn : null;
+  return !!picker;
+}
+
+/**
+ * The registered picker, raced against the window timeout: `{ id }`, null (given up, or the first option on timeout), or undefined
+ * (no picker, or it failed: the window takes over).
+ */
+async function pickByDrawer(actor, { title, prompt, options, untimed, seconds }) {
+  const fn = picker;
+  if ( !fn ) return undefined;
+  const limit = untimed ? null : (Number(seconds) > 0 ? Number(seconds) : (windowsUnlimited() ? null : combatWindowSeconds()));
+  const controller = new AbortController();
+  const timer = limit ? setTimeout(() => controller.abort(), limit * 1000) : null;
+  try {
+    const id = await inLine(() => whileAwaiting(actor, "choice", () => Promise.race([
+      fn(actor, { title, prompt, options: options.map(o => ({ ...o })), signal: controller.signal }),
+      new Promise(resolve => controller.signal.addEventListener("abort", () => resolve(null), { once: true }))
+    ])));
+    if ( options.some(o => o.id === id) ) return { id };
+    return (controller.signal.aborted && !untimed) ? { id: options[0].id } : null;
+  } catch ( err ) {
+    console.error(`${MODULE_ID} | choice picker failed, back to the window`, err);
+    return undefined;
+  } finally {
+    if ( timer ) clearTimeout(timer);
+  }
+}
+
 /**
  * Côté de celui qui choisit : une fenêtre, un bouton par option.
  * @param {{actor: string, item: string, prompt: string|null, options: Array<{id: string, label: string, icon?: string, class?: string, tooltip?: string, caption?: string}>, untimed?: boolean, seconds?: number}} payload
@@ -33,7 +70,7 @@ const LIST_ABOVE = 6;
  *   per option whatever their number, never the dropdown — the Heroic Inspiration dice wrap onto several rows instead.
  * @returns {Promise<{id: string}|null>}  null si la fenêtre est fermée sans choisir.
  */
-export async function handleChoiceQuery({ actor: actorUuid, item, prompt, options, untimed=false, seconds=null, front=false, heading=null, icon=null, classes=[], tiles=false }, { user=null }={}) {
+export async function handleChoiceQuery({ actor: actorUuid, item, prompt, options, untimed=false, seconds=null, front=false, heading=null, icon=null, classes=[], tiles=false, drawer=false }, { user=null }={}) {
   // §472 : d'un joueur, pas d'en-tête ni d'habillage (réservés aux questions du moteur posées par le MJ) ; Foundry nettoie la fenêtre.
   if ( needsCheck(user) ) {
     heading = null;
@@ -41,6 +78,12 @@ export async function handleChoiceQuery({ actor: actorUuid, item, prompt, option
     if ( !Array.isArray(options) ) options = [];
   }
   const actor = await fromUuid(actorUuid);
+  // `drawer`: a picker registered by a neighbouring module (the DAS UI drawer) asks first; the window only if it is missing or fails.
+  if ( drawer && options.length ) {
+    const title = game.i18n.format("DND5ECOMBAT.ChoixTitre", { item, name: actor?.name ?? "" });
+    const drawn = await pickByDrawer(actor, { title, prompt, options, untimed, seconds });
+    if ( drawn !== undefined ) return drawn;
+  }
   const question = `${heading ?? ""}<p>${prompt ?? game.i18n.localize("DND5ECOMBAT.ChoixEffet")}</p>`;
   // §113 : au-delà de quelques options (Assistance : 18 compétences), une liste déroulante — un bouton par option faisait une
   // fenêtre plus haute que l'écran.
@@ -89,4 +132,21 @@ export async function askChoice(actor, payload) {
     if ( payload.untimed ) return answer;
   }
   return answer ?? handleChoiceQuery(payload);
+}
+
+/**
+ * Public `api.choose(actor, { item?, prompt?, options, untimed?, seconds? })`: asks the player of `actor` (on their client, the GM if
+ * nobody answers) to pick one option, in the drawer of a neighbouring interface when there is one. `options`:
+ * `[{ id, label, img?, cost?, hint? }]` (`cost`: "action", "bonus", "reaction"… shown as a badge). Returns the chosen id, or null.
+ * @returns {Promise<string|null>}
+ */
+export async function chooseFor(actor, { item=null, prompt=null, options=[], untimed=false, seconds=null }={}) {
+  if ( !actor || !Array.isArray(options) || !options.length ) return null;
+  const clean = options.filter(o => o?.id && o.label).map(o => ({ id: String(o.id), label: String(o.label),
+    ...(o.img ? { img: String(o.img) } : {}), ...(o.cost ? { cost: String(o.cost) } : {}), ...(o.hint ? { hint: String(o.hint) } : {}),
+    ...(o.hint ? { tooltip: String(o.hint) } : {}) }));
+  if ( !clean.length ) return null;
+  const itemName = (typeof item === "string") ? item : (item?.name ?? "");
+  const answer = await askChoice(actor, { actor: actor.uuid, item: itemName, prompt, options: clean, untimed, seconds, drawer: true });
+  return answer?.id ?? null;
 }

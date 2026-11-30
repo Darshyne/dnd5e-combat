@@ -10,6 +10,7 @@
  */
 
 import { MODULE_ID } from "../constants.mjs";
+import { trackUseTask } from "./action-tracking.mjs";
 import { actsFor } from "../core/requests.mjs";
 import { contentOf, identifierOf } from "../adapter/content.mjs";
 import { readAreaState, lastingRegions, isInside } from "../adapter/areas.mjs";
@@ -126,7 +127,7 @@ export function scatterStop(token, movement, operation) {
   const action = waypoints[0].action;
   const cut = path.slice(1, k + 1).map(p => ({ ...p, action }));
   log(`${token.name}: steps onto ${zone?.name ?? "a scattered item"}, stops there`);
-  token.move(cut, { ...walkOptions(movement), [MODULE_ID]: { ...(flags ?? {}), scatterChecked: true } })
+  trackUseTask(token, token.move(cut, { ...walkOptions(movement), [MODULE_ID]: { ...(flags ?? {}), scatterChecked: true } }))
     .catch(err => console.error(`${MODULE_ID} | scattered item: stop on entry`, err));
   return false;
 }

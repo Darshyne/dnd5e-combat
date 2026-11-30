@@ -110,3 +110,17 @@ export function durationAtLevel(rule, level) {
   if ( !tier ) return null;
   return { seconds: Number.isFinite(tier.seconds) ? tier.seconds : null, concentration: tier.concentration !== false };
 }
+
+/**
+ * A duration in seconds expressed in the largest whole unit (`day`, `hour`, `minute`, otherwise `second`): `{ value, unit }`, for
+ * `dnd5e.utils.formatTime`. 28 800 s → 8 heures ; 600 s → 10 minutes.
+ * @param {number} seconds
+ * @returns {{value: number, unit: string}}
+ */
+export function timeUnitOf(seconds) {
+  const s = Math.max(0, Number(seconds) || 0);
+  for ( const [unit, size] of [["day", 86400], ["hour", 3600], ["minute", 60]] ) {
+    if ( (s >= size) && (s % size === 0) ) return { value: s / size, unit };
+  }
+  return { value: s, unit: "second" };
+}

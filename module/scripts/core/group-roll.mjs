@@ -72,7 +72,7 @@ export function tally(request, entries) {
   const out = entries.map(e => {
     const rolled = Number.isFinite(e.total) && (e.total !== null);
     // Issue #32 : une ligne acceptée en succès à un prix (`atCost`) compte comme réussie, son total restant celui du jet.
-    return { ...e, status: rolled ? "rolled" : "waiting", success: rolled ? ((e.atCost && (dc !== null)) ? true : outcomeOf(e.total, dc)) : null };
+    return { ...e, status: rolled ? "rolled" : "waiting", success: rolled ? ((e.atCost && (dc !== null)) ? true : (((typeof e.verdict === "boolean") && (dc !== null)) ? e.verdict : outcomeOf(e.total, dc))) : null };
   });
   const rolled = out.filter(e => e.status === "rolled").length;
   const waiting = out.length - rolled;
@@ -104,7 +104,7 @@ export function visibleTo(view, { gm }) {
   return {
     ...view,
     request: { ...view.request, dc: null },
-    entries: view.entries.map(e => ({ ...e, success: null })),
+    entries: view.entries.map(e => ({ ...e, success: null, verdict: null })),
     successes: null, failures: null, success: null
   };
 }

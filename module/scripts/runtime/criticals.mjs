@@ -94,9 +94,44 @@ function averageNpcDamage(rolls, config) {
   }
 }
 
+function configureD20Thresholds(config, rollConfig) {
+  const subject = config.subject;
+  const activity = subject?.item ? subject : null;
+  const actor = activity?.actor ?? (subject?.documentName === "Actor" ? subject : null);
+  if (!actor) return;
+  const options = rollConfig.options ??= {};
+  const high = options.criticalSuccess ?? 20;
+  const low = options.criticalFailure ?? 1;
+  const request = { actor, item: activity?.item ?? null, activity,
+    kind: config.hookNames?.[0] ?? "d20Test", high, low };
+  // Before a d20 roll: an extension can change `request.high` / `request.low`, and the critical success and failure thresholds.
+  Hooks.callAll(`${MODULE_ID}.criticalThresholds`, request);
+  if (!Number.isInteger(request.high) || !Number.isInteger(request.low)
+    || request.low < 1 || request.high > 20 || request.low >= request.high) return;
+  if (request.high !== high) options.criticalSuccess = request.high;
+  if (request.low !== low) options.criticalFailure = request.low;
+}
+
+function publishCriticalRoll(message, _options, userId) {
+  if (userId !== game.user.id) return;
+  const activity = message.getAssociatedActivity?.() ?? null;
+  const actor = activity?.actor ?? message.getAssociatedActor?.() ?? null;
+  if (!actor) return;
+  for (const roll of message.rolls ?? []) {
+    if (!(roll instanceof CONFIG.Dice.D20Roll)) continue;
+    const outcome = roll.isFumble === true ? "failure" : roll.isCritical === true ? "success" : null;
+    // A critical success or critical failure d20 posted by this client: `outcome` is “success” or “failure”.
+    if (outcome) Hooks.callAll(`${MODULE_ID}.criticalRoll`, {
+      actor, item: activity?.item ?? null, activity, message, roll, outcome, natural: roll.d20?.total
+    });
+  }
+}
+
 export function registerCriticals() {
   game.settings.register(MODULE_ID, "npcAverageDamage", { name: "DND5ECOMBAT.Setting.npcAverageDamage.Name",
     scope: "world", config: true, default: false, type: Boolean });
+  route("dnd5e.postBuildD20TestRollConfig", configureD20Thresholds, { label: "critical thresholds for extensions" });
+  route("createChatMessage", publishCriticalRoll, { label: "critical d20 result for extensions" });
   game.settings.register(MODULE_ID, CRIT_MARGIN_SETTING, {
     name: key(CRIT_MARGIN_SETTING, "Nom"), hint: key(CRIT_MARGIN_SETTING, "Aide"), scope: "world", config: true,
     type: Number, range: { min: 0, max: 20, step: 1 }, default: 0

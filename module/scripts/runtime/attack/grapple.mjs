@@ -39,6 +39,7 @@ import { alertGM } from "../table/gm-alert.mjs";
 import { route } from "../router.mjs";
 import { log, loc, notice, rolledAndShown, tokenOfActor } from "../shared.mjs";
 import { shownName } from "../table/shown-name.mjs";
+import { registerPunchAndGrab } from "../punch-and-grab.mjs";
 
 /* -------------------------------------------- */
 /*  Tient-elle encore ?                         */
@@ -367,6 +368,7 @@ async function onPostUse(activity) {
 }
 
 export function registerGrapple() {
+  registerPunchAndGrab();
   const check = { executor: true, label: "grapple: does it still hold?" };
   route("updateToken", (token, changes) => {
     if ( ["x", "y", "elevation", "level"].some(k => k in changes) ) scheduleCheck([token.parent]);

@@ -252,10 +252,12 @@ export async function rollDamageForAttack(attackMessage, { critical, variant=nul
   let criticalTable = null;
   // #269 (§545): only some hit targets are Critical Hits — the roll is normal, the critical dice are added apart for them.
   let criticalExtra = null;
+  let maximizeCriticalDice = false;
   if ( isCritical ) {
     const target = fromUuidSync(criticalFor[0] ?? attackMessage.system?.targets?.[0]?.token ?? "", { strict: false });
     const choice = await criticalChoice(used, target);
-    if ( choice !== "standard" ) {
+    maximizeCriticalDice = choice === "maxDice";
+    if ( choice !== "standard" && !maximizeCriticalDice ) {
       isCritical = false;
       criticalTable = choice;
       if ( choice === "table" ) await drawCriticalTable({ speaker: ChatMessage.implementation.getSpeaker({ actor: used.actor }) });
@@ -283,7 +285,7 @@ export async function rollDamageForAttack(attackMessage, { critical, variant=nul
   const targets = attackMessage?.system?.targets?.length ? attackMessage.system.targets : null;
   const system = { ...(origin ? { origin } : {}), ...(targets ? { targets } : {}) };
   return activity.rollDamage(
-    { ability, ammunition, attackMode, isCritical, ...(Object.keys(ours).length ? { [MODULE_ID]: ours } : {}) },
+    { ability, ammunition, attackMode, isCritical, ...(maximizeCriticalDice ? { critical: { powerfulCritical: true, multiplyNumeric: false } } : {}), ...(Object.keys(ours).length ? { [MODULE_ID]: ours } : {}) },
     damageDialogConfig(dialog),
     Object.keys(system).length ? { data: { system } } : {}
   );

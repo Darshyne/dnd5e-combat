@@ -243,8 +243,8 @@ export async function chooseEscapeSkill(actor, dc) {
 
   const options = ["ath", "acr"];
   const choice = await timedWait({
-    window: { title: loc("Empoignade.ChoixCompetence.Titre", { name: actor.name }) },
-    content: `<p>${loc("Empoignade.ChoixCompetence.Texte", { dc })}</p>`,
+    window: { title: loc("Grapple.EscapeSkill.Title", { name: actor.name }) },
+    content: `<p>${loc("Grapple.EscapeSkill.Prompt", { dc })}</p>`,
     buttons: options.map(skill => {
       const label = game.i18n.localize(CONFIG.DND5E.skills[skill]?.label ?? skill);
       const bonus = skills[skill]?.total ?? 0;

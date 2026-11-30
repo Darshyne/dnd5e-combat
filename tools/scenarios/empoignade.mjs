@@ -6,6 +6,9 @@
  *  3. le Magicien s'éloigne de trois cases : l'empoignade cesse d'elle-même (hors de portée) ;
  *  4. le Paladin agrippe le Magicien, qui tente S'échapper jusqu'à réussir : l'état Agrippé tombe.
  * Manual player check: choose the lower skill first, then retry and let the window time out (best skill).
+ * Punch and Grab: give a player character the Grappler feat. Hit with an Unarmed Strike as part of the Attack action,
+ * accept the additional grapple and verify the damage, the same target's save and the condition on a failure.
+ * Repeat on the same turn, on a Bonus Action strike, and outside the character's turn: no second prompt.
  * Remet tokens, états, PV et items en place.
  */
 const MODULE_ID = "dnd5e-combat";

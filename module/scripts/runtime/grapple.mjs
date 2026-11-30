@@ -35,6 +35,7 @@ import { dragDestination } from "../adapter/movement.mjs";
 import { combatantFor, readBudget, writeBudget, isOwnTurn, committedPosition } from "../adapter/turn.mjs";
 import { readUnitFactors } from "../adapter/units.mjs";
 import { route } from "./router.mjs";
+import { registerPunchAndGrab } from "./punch-and-grab.mjs";
 import { log, loc, notice, rolledAndShown, tokenOfActor } from "./shared.mjs";
 
 /* -------------------------------------------- */
@@ -328,6 +329,7 @@ async function onPostUse(activity) {
 }
 
 export function registerGrapple() {
+  registerPunchAndGrab();
   const check = { executor: true, label: "grapple: does it still hold?" };
   route("updateToken", (token, changes) => {
     if ( ["x", "y", "elevation", "level"].some(k => k in changes) ) scheduleCheck([token.parent]);

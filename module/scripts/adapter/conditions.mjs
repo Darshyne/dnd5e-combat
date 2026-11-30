@@ -18,7 +18,7 @@ import { visionFacts, isVisionAvailable, canSee, tokenOnViewedScene } from "./vi
 import { originItemOf, revealedInvisible, seesInvisible, swornEnemyOf } from "./facts.mjs";
 import { grappledElsewhere } from "./grapple.mjs";
 import { helpedAgainst } from "./help.mjs";
-import { flankingAlly } from "./flanking.mjs";
+import { flankingAlly, flankingMode } from "./flanking.mjs";
 import { spellCommandOf } from "./pilot.mjs";
 import { declaredAttackModifiers } from "./triggers.mjs";
 import { isDeadActor } from "./death.mjs";
@@ -284,6 +284,7 @@ export function heavyTooWeak(actor, activity) {
  */
 export function attackContext(origin, target, activity, attackMode, factors, { posA }={}) {
   const ranged = isRangedAttack(activity, attackMode);
+  const flankMode = flankingMode();
   const feats = rangedFeatsOf(origin?.actor, activity, attackMode);   // §131
   return {
     attacker: statusesOf(origin, target),
@@ -302,7 +303,8 @@ export function attackContext(origin, target, activity, attackMode, factors, { p
     // Soutien (2024) : un allié de l'attaquant a distrait la cible (adapter/help.mjs).
     helped: helpedAgainst(origin, target),
     // §369 : prise en tenaille (règle optionnelle, réglage `flanking`, désactivée par défaut) — le nom de l'allié de l'autre côté.
-    flankedWith: flankingAlly(origin, target, { ranged, factors, posA }),
+    flankedWith: flankingAlly(origin, target, { ranged, factors, posA, mode: flankMode }),
+    flankingMode: flankMode,
     // Ce que le contenu déclare (§16, B6) : Lueurs féeriques, Tactique de meute, Protection contre le mal et le bien.
     declared: declaredAttackModifiers(origin, target, activity),
     // §20 : Insaisissable — aucun Avantage contre la cible.

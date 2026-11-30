@@ -42,7 +42,7 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `criticalTable` | Table de critiques | world | String | `""` |  | `runtime/criticals.mjs` |
 | `critMargin` | Critique en dépassant la CA | world | Number | `0` |  | `runtime/criticals.mjs` |
 | `endUnaffected` | Fin de concentration quand personne n'est affecté | world | Boolean | `true` |  | `runtime/endings.mjs` |
-| `flanking` | Prise en tenaille (règle maison) | world | String | `"off"` | off, advantage | `runtime/flanking.mjs` |
+| `flanking` | Prise en tenaille (règle maison) | world | String | `"off"` | off, advantage, bonus | `runtime/flanking.mjs` |
 | `flankingConga` | Prise en tenaille : pas de tenaille en chaîne | world | Boolean | `false` |  | `runtime/flanking.mjs` |
 | `flankingSide` | Prise en tenaille : qui en profite | world | String | `"all"` | all, pc, npc | `runtime/flanking.mjs` |
 | `fumbleMode` | Échecs critiques (1 naturel) | world | String | `"off"` | off, choice, table | `runtime/criticals.mjs` |

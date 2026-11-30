@@ -52,7 +52,7 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `legendaryResistance` | Résistance légendaire (PNJ) | world | String | `"ask"` | ask, always, never | `runtime/basics.mjs` |
 | `masteryRules` | Bottes d'arme : nombre et changements | world | Boolean | `true` |  | `runtime/mastery-choices.mjs` |
 | `nonLethalMenu` | Coups non létaux dans le menu contextuel | world | Boolean | `false` |  | `ui/pointer.mjs` |
-| `npcSaveChoice` | Sauvegarde au choix de la cible (PNJ) | world | String | `"ask"` | ask, best | `runtime/basics.mjs` |
+| `npcSaveChoice` | Choix de sauvegarde ou d’évasion (créatures jouées par le MJ) | world | String | `"ask"` | ask, best | `runtime/basics.mjs` |
 | `portent` | Présage du Devin | world | Boolean | `true` |  | `runtime/portent.mjs` |
 | `potionHealing` | Potions de soins : action Bonus ou action (règle maison) | world | Boolean | `false` |  | `runtime/potion-choice.mjs` |
 | `savageAttackerMode` | Sauvagerie martiale | world | String | `"ask"` | ask, auto | `runtime/feats.mjs` |

@@ -14,6 +14,7 @@
  */
 import { MODULE_ID } from "../constants.mjs";
 import { SETTINGS_TABS, placeSettings, matchesQuery, validateWindow, isSuiteTitle, shortTitle, orderModules, groupSettings, subState } from "../core/settings-layout.mjs";
+import { buildSettingsExport, planSettingsImport } from "../core/settings-transfer.mjs";
 import { route } from "../runtime/router.mjs";
 import { loc, esc } from "../runtime/shared.mjs";
 import { openWelcome } from "./welcome.mjs";
@@ -189,6 +190,8 @@ const appClass = () => AppClass ??= class DasSettingsApp extends foundry.applica
       <div class="das-settings__main${single ? " single" : ""}">${single ? "" : `<nav>${nav}</nav>`}<div class="das-settings__content">${content}</div></div>
       <footer class="das-settings__footer">
         <button type="button" class="das-button ghost" data-action="defaults" ${searching ? "disabled" : ""}><i class="fa-solid fa-rotate-left"></i> ${esc(loc("Reglages.Defauts"))}</button>
+        <button type="button" class="das-button ghost" data-action="export"><i class="fa-solid fa-file-export"></i> ${esc(loc("SettingsTransfer.Export"))}</button>
+        <button type="button" class="das-button ghost" data-action="import"><i class="fa-solid fa-file-import"></i> ${esc(loc("SettingsTransfer.Import"))}</button>
         <span class="spacer"></span>
         <button type="button" class="das-button ghost" data-action="cancel">${esc(loc("Reglages.Annuler"))}</button>
         <button type="button" class="das-button" data-action="save"><i class="fa-solid fa-floppy-disk"></i> ${esc(loc("Reglages.Enregistrer"))}</button>
@@ -329,6 +332,8 @@ const appClass = () => AppClass ??= class DasSettingsApp extends foundry.applica
       input.addEventListener("change", () => { this.#take(input); this.render(); });
     }
     el.querySelector("[data-action=defaults]")?.addEventListener("click", () => this.#defaults());
+    el.querySelector("[data-action=export]")?.addEventListener("click", () => this.#export());
+    el.querySelector("[data-action=import]")?.addEventListener("click", () => this.#import());
     el.querySelector("[data-action=cancel]")?.addEventListener("click", () => this.close());
     el.querySelector("[data-action=save]")?.addEventListener("click", () => this.#save());
   }
@@ -356,6 +361,94 @@ const appClass = () => AppClass ??= class DasSettingsApp extends foundry.applica
     for ( const key of tab?.keys ?? [] ) this.#pending.set(`${ns}.${key}`, settingOf(ns, key).default);
     this.render();
     ui.notifications.info(loc("Reglages.DefautsRemis"));
+  }
+
+  /** Issue #176: the settings of one scope shown by the window, by module then key (saved values, not pending ones). `client` covers this
+   * computer's and this player's (`user`) settings, as in the window's « for this machine / player » section. */
+  #transferSettings(scope) {
+    const result = new Map();
+    for ( const win of windows.values() ) {
+      if ( !game.modules.get(win.namespace)?.active && (win.namespace !== MODULE_ID) ) continue;
+      const settings = new Map();
+      for ( const key of win.shown ) {
+        const s = settingOf(win.namespace, key);
+        if ( !s || (sectionOf(s) !== scope) ) continue;
+        settings.set(key, { kind: kindOf(s), choices: s.choices ?? null, range: rangeOf(s), default: s.default,
+          value: game.settings.get(win.namespace, key) });
+      }
+      if ( settings.size ) result.set(win.namespace, settings);
+    }
+    return result;
+  }
+
+  /** The GM chooses the table's or this computer's settings; a player exports their own. */
+  async #exportScope() {
+    if ( !canEditWorld() ) return "client";
+    return foundry.applications.api.DialogV2.wait({ classes: ["das-themed"], rejectClose: false,
+      window: { title: loc("SettingsTransfer.Export") }, content: `<p>${esc(loc("SettingsTransfer.ChooseScope"))}</p>`,
+      buttons: [{ action: "world", label: loc("SettingsTransfer.Scope.world"), icon: "fa-solid fa-users", default: true },
+        { action: "client", label: loc("SettingsTransfer.Scope.client"), icon: "fa-solid fa-desktop" }] });
+  }
+
+  async #export() {
+    const scope = await this.#exportScope();
+    if ( !["world", "client"].includes(scope) ) return;
+    const modules = [...this.#transferSettings(scope)].map(([namespace, settings]) => ({ namespace,
+      version: game.modules.get(namespace)?.version ?? null, settings }));
+    const data = buildSettingsExport(modules, { scope, world: game.world.id, system: game.system.id, systemVersion: game.system.version,
+      foundry: game.version, exportedAt: new Date().toISOString() }, foundry.utils.equals);
+    const name = (scope === "world") ? game.world.id : `${game.world.id}-${game.user.name}`.replace(/[^\w.-]+/g, "-");
+    foundry.utils.saveDataToFile(JSON.stringify(data, null, 2), "application/json", `das-settings-${scope}-${name}.json`);
+    if ( this.#pending.size ) ui.notifications.warn(loc("SettingsTransfer.PendingNotExported"));
+  }
+
+  #import() {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".json,application/json";
+    input.addEventListener("change", async () => {
+      const file = input.files?.[0];
+      if ( !file ) return;
+      let data;
+      try { data = JSON.parse(await file.text()); }
+      catch { return ui.notifications.error(loc("SettingsTransfer.InvalidFile")); }
+      // A player may import only a computer's settings; a table file needs someone who may change the world's settings.
+      const scope = canEditWorld() ? data?.scope : "client";
+      const plan = planSettingsImport(data, this.#transferSettings(scope), foundry.utils.equals, scope);
+      if ( plan.error === "scope" ) return ui.notifications.error(loc("SettingsTransfer.WorldNeedsGM"));
+      await this.#preview(plan);
+    }, { once: true });
+    input.click();
+  }
+
+  #display(namespace, key, value) {
+    const label = settingOf(namespace, key)?.choices?.[value];
+    if ( label ) return tr(label);
+    return (typeof value === "string") ? value : JSON.stringify(value);
+  }
+
+  async #preview(plan) {
+    if ( !plan.ok ) return ui.notifications.error(loc("SettingsTransfer.InvalidFile"));
+    const list = (title, items) => (items.length ? `<h4>${esc(title)}</h4><ul>${items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : "");
+    const changes = plan.changes.map(c => `${moduleTitle(c.namespace)} · ${tr(settingOf(c.namespace, c.key)?.name) || c.key}: `
+      + `${this.#display(c.namespace, c.key, c.from)} → ${this.#display(c.namespace, c.key, c.to)}`);
+    const content = `<div class="das-settings-import">
+      <p>${esc(loc("SettingsTransfer.Summary", { changes: plan.changes.length, unchanged: plan.unchanged }))}</p>
+      ${list(loc("SettingsTransfer.Changes"), changes)}
+      ${list(loc("SettingsTransfer.Unknown"), plan.unknown)}
+      ${list(loc("SettingsTransfer.Invalid"), plan.invalid)}
+      ${list(loc("SettingsTransfer.MissingModules"), plan.missingModules)}</div>`;
+    if ( !plan.changes.length ) {
+      return foundry.applications.api.DialogV2.prompt({ classes: ["das-themed"], content, rejectClose: false,
+        window: { title: loc("SettingsTransfer.Title") } });
+    }
+    const yes = await foundry.applications.api.DialogV2.confirm({ classes: ["das-themed"], content, rejectClose: false,
+      window: { title: loc("SettingsTransfer.Title") } });
+    if ( !yes ) return;
+    for ( const change of plan.changes ) this.#pending.set(change.id, foundry.utils.deepClone(change.to));
+    this.#query = "";
+    await this.render();
+    ui.notifications.info(loc("SettingsTransfer.Staged", { count: plan.changes.length }));
   }
 
   async #save() {

@@ -122,7 +122,7 @@ const isObject = v => (typeof v === "object") && (v !== null) && !Array.isArray(
 const filled = v => (v !== undefined) && (v !== null) && (v !== "");
 
 /** Les codes de problème (`issue`) : chacun a son libellé `DND5ECOMBAT.Recette.Erreur.<code>` (test). */
-export const ISSUE_CODES = Object.freeze(["required", "unknownRecipe", "unique", "needsIdentifier", "atLeastOneLimit", "unknownFact",
+export const ISSUE_CODES = Object.freeze(["required", "unknownRecipe", "unique", "needsIdentifier", "atLeastOneLimit", "atLeastOneRule", "unknownFact",
   "expectNumber", "expectRange", "expectClassLevel", "expectDamageType", "expectValue", "atLeastOne", "conflict", "expectPercent", "needsRadius"]);
 
 /**
@@ -469,6 +469,50 @@ export const RECIPES = Object.freeze({
       return { usageLimits: { [v.activity]: rule } };
     },
     example: { activity: "7nAgPNN2dth7SR0D", oncePerTurn: true }
+  },
+
+  // Special ammunition (Walloping, Slaying, Healing, Void, Sonar, Bloodseeker Arrow): on the ammunition item.
+  specialAmmunition: {
+    category: "outcome",
+    keys: ["ammunition"],
+    unique: true,
+    fields: [
+      { key: "activity", kind: "activity" },
+      { key: "ifDamaged", kind: "boolean", default: false },
+      { key: "versus", kind: "multi", options: CREATURE_TYPES },
+      { key: "exclude", kind: "multi", options: CREATURE_TYPES },
+      { key: "damageType", kind: "damageType" },
+      { key: "noDamage", kind: "boolean", default: false },
+      { key: "advantage", kind: "choice", options: ["", "friendly", "wounded"], default: "" },
+      { key: "extraFormula", kind: "formula" },
+      { key: "extraType", kind: "damageType" },
+      { key: "extraVersus", kind: "multi", options: CREATURE_TYPES },
+      { key: "beforeShot", kind: "activity" },
+      { key: "ignoresCover", kind: "choice", options: ["", "halfCover", "anyCover"], default: "" },
+      { key: "longRange", kind: "boolean", default: false }
+    ],
+    build(v, ctx, errors) {
+      const ammunition = {};
+      if ( filled(v.activity) ) ammunition.onHit = [v.activity];
+      if ( v.ifDamaged ) ammunition.ifDamaged = true;
+      for ( const key of ["versus", "exclude"] ) if ( [v[key] ?? []].flat().length ) ammunition[key] = [v[key]].flat();
+      if ( filled(v.damageType) ) ammunition.damageType = v.damageType;
+      if ( v.noDamage ) ammunition.noDamage = true;
+      if ( filled(v.advantage) ) ammunition.advantage = v.advantage;
+      if ( filled(v.extraFormula) ) {
+        if ( !filled(v.extraType) ) errors.push(issue("extraType", "required", { field: "extraType" }, "required"));
+        const extra = { formula: v.extraFormula, damageType: v.extraType };
+        if ( [v.extraVersus ?? []].flat().length ) extra.versus = [v.extraVersus].flat();
+        ammunition.extraDamage = [extra];
+      }
+      if ( filled(v.beforeShot) ) ammunition.beforeShot = v.beforeShot;
+      if ( v.ignoresCover === "anyCover" ) ammunition.ignoresCover = true;
+      else if ( v.ignoresCover === "halfCover" ) ammunition.ignoresCover = "half";
+      if ( v.longRange ) ammunition.longRange = true;
+      if ( !Object.keys(ammunition).length ) errors.push(issue("specialAmmunition", "atLeastOneRule", {}, "at least one rule"));
+      return { ammunition };
+    },
+    example: { activity: "wallopingImpact0" }
   },
 
   // Effets de l'objet qui tombent au repos (Armure de mage : repos long).

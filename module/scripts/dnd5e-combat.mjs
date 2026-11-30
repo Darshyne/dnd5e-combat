@@ -93,9 +93,11 @@ import { registerActivityChoice } from "./runtime/activity-choice.mjs";
 import { registerMonk } from "./runtime/monk.mjs";
 import { registerSmite } from "./runtime/smite.mjs";
 import { registerFollowUps } from "./runtime/follow-ups.mjs";
+import { registerAmmunition } from "./runtime/ammunition.mjs";
 import { registerManeuverDice } from "./runtime/maneuver-dice.mjs";
 import { registerRollBonus } from "./runtime/roll-bonus.mjs";
 import { registerHeroic, setHeroic } from "./runtime/heroic.mjs";
+import { registerHeroicUI } from "./ui/heroic-prompt.mjs";
 import { registerSuccessAtCost, atCostApi } from "./runtime/success-at-cost.mjs";
 import { registerSuccessAtCostUI } from "./ui/success-at-cost.mjs";
 import { hasHeroic, heroicMode } from "./adapter/heroic.mjs";
@@ -530,6 +532,7 @@ Hooks.once("init", () => {
   gated(registerEffectWhile);   // §130 : effets de don conditionnels (Défense, Duel…)
   gated(registerMonk);   // §24 : Frappe étourdissante, Technique de la main ouverte
   gated(registerSmite);   // §25 : sorts de châtiment (après registerSneak : les dés du châtiment suivent ceux de l'Attaque sournoise)
+  gated(registerAmmunition);   // Special ammunition: activities on a hit, damage conversion, public hook `ammunitionHit`
   gated(registerFollowUps);   // §373 : activités proposées après un coup (après registerSmite : la faveur d'abord, puis la prise)
   gated(registerManeuverDice);   // §89, §90 : dés de manœuvre (Fente, Feinte, Jeu de jambes évasif, Balayage, Chassé-croisé, Frappe commandée)
   gated(registerSuccessAtCost);   // issue #32 : succès à un prix (réglages, question au joueur)
@@ -622,6 +625,7 @@ Hooks.once("init", () => {
   gated(registerSkillAidUi);   // §113 : section « Aides » de la fenêtre de jet d'un test
   gated(registerGroupRollUI);   // §242 : fenêtre de demande, dé de la barre d'outils, HUD du token, carte
   gated(registerSuccessAtCostUI);   // issue #32 : pastille du MJ, boutons et marques des cartes
+  gated(registerHeroicUI);
   gated(registerPlayerWaitsUI);   // §290 : fenêtre de suivi du MJ (qui il attend, forcer)
   gated(registerCombatLaunchUI);   // §397 : fenêtre « Lancer un combat » et son bouton
   gated(registerCorrectionUi);   // §395 / §396 : « Lancer sans DAS » et « Correction du MJ » dans le menu d'un objet de la fiche

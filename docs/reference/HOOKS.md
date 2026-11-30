@@ -4,13 +4,15 @@
 
 ## Hooks émis par le moteur
 
-56 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
+58 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
 `Hooks.call` — un écouteur qui rend `false` arrête la suite. La description est le commentaire placé juste avant la constante
 qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a un) ; les § renvoient au journal.
 
 | Hook | Annulable | Arguments | Émis dans | § | Description |
 |---|---|---|---|---|---|
 | `dnd5e-combat.ammunition` |  | `item, ammoState(item)?.current ?? null` | `adapter/ammo.mjs` | §274 | §274 : sur chaque client, quand la munition retenue d'une arme change (DAS, ou la fenêtre de dnd5e après le jet) : `(item, ammoId)`, l'id de la munition que tirera le prochain jet, ou null. Lecture seule. |
+| `dnd5e-combat.ammunitionHit` |  | `{ ammunition: ammo, identifier: identifierOf(ammo).id ?? null, activity, actor, sourceTok…` | `runtime/ammunition.mjs` |  | Public hook `dnd5e-combat.ammunitionHit(context)`, active GM, once per creature hit by an attack that fired an ammunition item: `{ ammunition, identifier, activity, actor, sourceToken, targetToken, critical, damaged, re… |
+| `dnd5e-combat.ammunitionShot` |  | `{ ammunition: ammo, identifier: identifierOf(ammo).id ?? null, activity, actor, sourceTok…` | `runtime/ammunition.mjs` |  | Public hook `dnd5e-combat.ammunitionShot(context)`, active GM, once per attack that fired an ammunition item, hit or miss, after the `ammunitionHit` calls: `{ ammunition, identifier, activity, actor, sourceToken, target… |
 | `dnd5e-combat.attackModifiers` |  | `context` | `adapter/triggers.mjs` |  | Public hook `dnd5e-combat.attackModifiers(context)`: neighbours push the name of a reason into `advantage` or `disadvantage` (a homebrew condition such as Exposed: attack rolls against the creature have Advantage). |
 | `dnd5e-combat.attackTargetRules` |  | `attackTarget` | `runtime/engine.mjs` |  | Public hook `dnd5e-combat.attackTargetRules(context)`, on the active GM: neighbours adjust this target for this attack — an AC bonus or penalty (`acBonus`), or every hit becoming a Critical Hit (`criticalOnHit`), whatev… |
 | `dnd5e-combat.awaiting` |  | `awaitingList()` | `adapter/awaiting.mjs` | §381 | §381 : sur chaque client, à chaque changement du tableau des attentes qu'il connaît (une fenêtre de réaction, de choix ou de jet ouverte ou fermée quelque part, une attente oubliée) : `(entries)`, les attentes en cours,… |
@@ -129,7 +131,7 @@ contexte du moment) et sert de clé `on` aux déclarations de contenu.
 
 ## Hooks écoutés, dans l'ordre d'appel
 
-160 hooks, relevés par `api.routes()` sur le module chargé au niveau d'automatisation « full ». Un seul écouteur par hook
+161 hooks, relevés par `api.routes()` sur le module chargé au niveau d'automatisation « full ». Un seul écouteur par hook
 (`runtime/router.mjs`) appelle les inscrits dans cet ordre, qui est celui des `register…()` de `dnd5e-combat.mjs`. **MJ** : l'inscrit
 ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendant `false`.
 
@@ -627,17 +629,18 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 20. Quivering Palm: vibrations not ended _(MJ)_
 21. Monk: Stunning Strike or Open Hand Technique not offered _(MJ)_
 22. smite: saving throw not played _(MJ)_
-23. hit follow-up not offered _(MJ)_
-24. maneuver: promised die not cleared _(MJ)_
-25. Wails from the Grave not offered _(MJ)_
-26. ammunition rule not played _(MJ)_
-27. attack enchantment not removed _(MJ)_
-28. concentration end when nobody is affected: not played _(MJ)_
-29. Brutal Strike: effects not applied _(MJ)_
-30. swallow: the frog doesn't spit out _(MJ)_
-31. Skulker: hiding not kept _(MJ)_
-32. imposed command: effect not placed _(MJ)_
-33. control spells: dropped items not handled _(MJ)_
+23. special ammunition: hit not resolved _(MJ)_
+24. hit follow-up not offered _(MJ)_
+25. maneuver: promised die not cleared _(MJ)_
+26. Wails from the Grave not offered _(MJ)_
+27. ammunition rule not played _(MJ)_
+28. attack enchantment not removed _(MJ)_
+29. concentration end when nobody is affected: not played _(MJ)_
+30. Brutal Strike: effects not applied _(MJ)_
+31. swallow: the frog doesn't spit out _(MJ)_
+32. Skulker: hiding not kept _(MJ)_
+33. imposed command: effect not placed _(MJ)_
+34. control spells: dropped items not handled _(MJ)_
 
 ### `dnd5e-combat.sneak`
 
@@ -859,10 +862,15 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 5. advantage and disadvantage given per target _(stop)_
 6. standing mastery not applied _(stop)_
 7. Martial Arts: Dexterity with a Monk weapon (attack) _(stop)_
+8. special ammunition: activity before the shot _(stop)_
 
 ### `dnd5e.preRollConcentrationV2`
 
 1. Mage Slayer: concentration _(stop)_
+
+### `dnd5e.preRollD20TestV2`
+
+1. Heroic Inspiration: pill not closed
 
 ### `dnd5e.preRollDamageV2`
 
@@ -883,10 +891,12 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 15. origin feats (damage) _(stop)_
 16. Martial Arts: Dexterity with a Monk weapon (damage) _(stop)_
 17. smite _(stop)_
-18. maneuver: promised die _(stop)_
-19. weapon damage not added to the shot _(stop)_
-20. Toll the Dead: target's dice _(stop)_
-21. off hand: Two-Weapon Fighting _(stop)_
+18. special ammunition: damage not changed _(stop)_
+19. maneuver: promised die _(stop)_
+20. weapon damage not added to the shot _(stop)_
+21. Toll the Dead: target's dice _(stop)_
+22. off hand: Two-Weapon Fighting _(stop)_
+23. Heroic Inspiration: pill not closed
 
 ### `dnd5e.preRollDeathSaveV2`
 
@@ -943,6 +953,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 24. ground item: area placed on use, copy kept
 25. light object: placed on cast _(stop)_
 26. light source: dnd5e consumption not skipped
+27. Heroic Inspiration: pill not closed
 
 ### `dnd5e.preUseLinkedSpell`
 

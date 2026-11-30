@@ -314,7 +314,8 @@ export const uiApi = {
    */
   setDamageTypePicker,
   /**
-   * `setChoicePicker(fn|null)`: on this client, replaces the window of the questions asked with a drawer (`api.choose`) with `fn(actor, { title, prompt, options, signal })`; `options`: `[{ id, label, img?, cost?, hint? }]`.
+   * `setChoicePicker(fn|null)`: on this client, replaces the window of the questions asked with a drawer (`api.choose`, special
+   * ammunition before the shot) with `fn(actor, { title, prompt, options, signal })`; `options`: `[{ id, label, img?, cost?, hint? }]`.
    * `fn` returns the chosen id, or null to give up; `signal` (AbortSignal) warns when the window timeout passes. Null removes it.
    */
   setChoicePicker,

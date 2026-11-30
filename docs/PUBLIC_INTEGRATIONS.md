@@ -300,6 +300,40 @@ A homebrew condition (DAS Homebrew, a house module) uses them to act without pat
   verdict: null }`, where `natural` is the kept die. Set `verdict` to `true` (success) or `false`
   (failure): the outcome changes, the die and the total do not. Left `null`, the total against
   the DC decides. A `false` verdict skips the help offered after a failed save.
+- `dnd5e-combat.ammunitionHit(context)`: active GM, once per creature hit by an attack that fired
+  an ammunition item, after the resolution (and after the activities of its `ammunition` content
+  key). `context`: `{ ammunition, identifier, activity, actor, sourceToken, targetToken, critical,
+  damaged, resolution }`. `ammunition` is the round recorded by the attack message (rebuilt by
+  dnd5e when the last one was spent). Rare rounds the content key does not describe (Phoenix,
+  Deathbomb Arrow) are handled here; act through Foundry's documents.
+- `dnd5e-combat.ammunitionShot(context)`: active GM, once per attack that fired an ammunition item,
+  hit or miss, after the `ammunitionHit` calls. `context`: `{ ammunition, identifier, activity,
+  actor, sourceToken, targets: [{ token, hit, critical, damaged }], resolution }` — rounds that act
+  on a miss too (Arrow of Expulsion) or after the shot (Phoenix Arrow back in its quiver).
+
+## Special ammunition
+
+The content key `ammunition`, set on an ammunition item (DAS Homebrew: the Special ammunition
+recipe), describes what an attack fired with it adds:
+
+```json
+{ "onHit": ["activityId000000"], "ifDamaged": true, "versus": ["dragon"], "exclude": ["undead"],
+  "damageType": "psychic", "noDamage": true, "advantage": "friendly", "beforeShot": "activityId000001",
+  "ignoresCover": true, "longRange": true,
+  "extraDamage": [{ "formula": "1d6", "damageType": "poison", "versus": ["plant"] }] }
+```
+
+- `onHit`: activities of the ammunition used against each creature hit (a save and its effects,
+  healing), only if the hit dealt damage (`ifDamaged`), against `versus`, never against `exclude`.
+- `damageType` turns the attack's physical damage into this type; `noDamage` cancels it.
+- `advantage`: Advantage against a `friendly` or a `wounded` creature.
+- `extraDamage`: dice added to the damage roll, optionally only against some creature types.
+- `beforeShot`: an activity of the ammunition offered before the attack roll, while its cost is
+  available (Phoenix Arrow: command word, Bonus Action). The roll waits for the choice, made in
+  the drawer of `api.ui.setChoicePicker` when one is registered; the rerolled attack carries
+  `config["dnd5e-combat"].beforeShot` (`true` if the activity was used).
+- `ignoresCover`: the attack ignores half and three-quarters cover (`"half"`: half cover only),
+  like the item key `attackIgnoresCover`; `longRange`: no Disadvantage at long range (Winged Arrow).
 
 ## Asking a choice
 
@@ -316,6 +350,22 @@ window.
 When a creature with Heroic Inspiration rolls (attack, saving throw, ability check, Initiative,
 damage or healing), the engine asks its player whether to spend it on a reroll.
 
+In **DAS Core settings → Combat → Roll aids**, each answering client chooses:
+
+- `heroicInspiration`: the default timing, retaining its existing saved value.
+- `heroicAttack`, `heroicSave`, `heroicCheck` (ability, skill and tool checks),
+  `heroicInitiative`, `heroicDamage`, `heroicHealing`: use that default (initial value),
+  always offer, only on failure, or never. An explicit category overrides the default,
+  even if the default is "Never". Unknown outcomes, including Initiative, are still
+  offered in failure-only mode; damage/healing use the existing low-die test
+  (at least one die at half its maximum or less).
+- `heroicPresentation`: classic foreground window (default) or discreet pill above
+  the token, at the bottom of the screen if no token is visible. The pill does not
+  take focus when it opens; click Reroll, then choose a die if there is more than one.
+  Escape, closing it, a new action/roll, or the 20-second deadline keeps the roll
+  without spending Inspiration. The engine still waits for the decision before resolving
+  the roll. These are presentation preferences, not changes to reroll eligibility.
+
 - `dnd5e-combat.heroicPrompt(prompt)`: on the answering client, before the question.
   `prompt`: `{ actor, kind, failed, prompt, options }`, `kind` one of `"attack"`, `"save"`,
   `"check"`, `"initiative"`, `"damage"`, `"healing"`; `failed` is true, false or null (unknown).
@@ -324,7 +374,10 @@ damage or healing), the engine asks its player whether to spend it on a reroll.
 - `api.ui.setHeroicPicker(fn)`: on this client, replaces the window with
   `fn(actor, { kind, prompt, failed, options, signal })`. `options`: `[{ id, label, caption?,
   tooltip? }]`, `"keep"` first. Return the chosen id, or null to keep the roll; `signal` aborts when
-  the answer is no longer awaited. A failing picker falls back to the window; null removes it.
+  the answer is no longer awaited. A failing picker falls back to the window.
+  A registered picker overrides either built-in presentation. Pass `null` to restore the
+  client's selected presentation; modules need not implement their own per-category filtering
+  or pill.
 
 ## Validation and limits
 

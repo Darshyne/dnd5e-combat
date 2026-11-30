@@ -13,7 +13,7 @@
  *  - initiative (carte du cœur, MJ actif) : ici, l'Hypervigilance attend (`heroicAfter`) ;
  *  - dégâts et soins (runtime/engine-messages.mjs, `onDamageMessage`) : le joueur choisit LE dé à relancer (choix de l'utilisateur).
  *
- * Le réglage de client `heroicInspiration` filtre chez celui qui répond (adapter/heroic.mjs) : à chaque jet, seulement sur un échec (un
+ * Les réglages de client par catégorie remplacent, au choix, `heroicInspiration` chez celui qui répond (adapter/heroic.mjs) : à chaque jet, seulement sur un échec (un
  * jet de dégâts : un dé à la moitié de son maximum ou moins), jamais. Le jet d'origine n'est pas réécrit : la relance part en clair sur
  * sa propre carte, attend la fin de Dice So Nice, puis le résultat compte. Retour à toute la table : texte au-dessus du token et son.
  *
@@ -23,7 +23,7 @@
 
 import { MODULE_ID } from "../constants.mjs";
 import { rerolledD20, damageDiceLow, keptOf } from "../core/heroic.mjs";
-import { HEROIC_QUERY, HEROIC_SETTING, askHeroic, d20Facts, damageDice, hasHeroic, handleHeroicQuery, spendHeroic } from "../adapter/heroic.mjs";
+import { HEROIC_QUERY, HEROIC_SETTING, HEROIC_KIND_SETTINGS, askHeroic, d20Facts, damageDice, hasHeroic, handleHeroicQuery, spendHeroic } from "../adapter/heroic.mjs";
 import { route } from "./router.mjs";
 import { loc, log, notice, tokenOfActor, waitForDice } from "./shared.mjs";
 import { contentOf } from "../adapter/content.mjs";
@@ -234,6 +234,19 @@ export function registerHeroic() {
     choices: { on: `DND5ECOMBAT.Reglage.${HEROIC_SETTING}.on`, failure: `DND5ECOMBAT.Reglage.${HEROIC_SETTING}.failure`,
       off: `DND5ECOMBAT.Reglage.${HEROIC_SETTING}.off` }
   });
+  game.settings.register(MODULE_ID, "heroicPresentation", {
+    name: "DND5ECOMBAT.Setting.heroicPresentation.Name", hint: "DND5ECOMBAT.Setting.heroicPresentation.Hint",
+    scope: "client", config: true, type: String, default: "window",
+    choices: { window: "DND5ECOMBAT.Setting.heroicPresentation.window", pill: "DND5ECOMBAT.Setting.heroicPresentation.pill" }
+  });
+  for ( const key of Object.values(HEROIC_KIND_SETTINGS) ) {
+    game.settings.register(MODULE_ID, key, {
+      name: `DND5ECOMBAT.Setting.${key}.Name`, hint: "DND5ECOMBAT.Heroic.RollModeHint",
+      scope: "client", config: true, type: String, default: "inherit",
+      choices: { inherit: "DND5ECOMBAT.Heroic.Inherit", on: "DND5ECOMBAT.Heroic.Always",
+        failure: "DND5ECOMBAT.Heroic.Failure", off: "DND5ECOMBAT.Heroic.Never" }
+    });
+  }
   CONFIG.queries[HEROIC_QUERY] = handleHeroicQuery;   // sur tous les clients : c'est le joueur qui répond
   // dnd5e 6.0 : documents/actor/actor.mjs — `dnd5e.roll${name}` après un test, sur le client qui l'a lancé (`subject` = l'acteur).
   for ( const hook of ["dnd5e.rollAbilityCheck", "dnd5e.rollSkill", "dnd5e.rollToolCheck"] ) {

@@ -42,7 +42,7 @@ export const FEATURE_LEVELS = Object.freeze({
 
   // Assisté : la résolution, et les règles générales qui valent pour toute créature.
   registerEngine: A, registerHeroic: A, registerSuccessAtCost: A, registerSuccessAtCostUI: A, registerConcentration: A, registerSpellWeapons: A, registerSpellWeaponsUI: A, registerDeath: A, registerUsage: A, registerReactions: A, registerReady: A, registerBurning: A, registerImprovised: A, registerArmorTraining: A, registerMasteryChoices: A, registerMasteryUI: A, registerTriggers: A, registerWillingMove: A, registerOncePerCast: A,
-  registerConditions: A, registerAreas: A, registerLingering: A, registerPassengers: A, registerBanish: F, registerSelfAreas: A, registerZones: A, registerGrapple: A, registerProne: A,
+  registerHeroicUI: A, registerConditions: A, registerAreas: A, registerLingering: A, registerPassengers: A, registerBanish: F, registerSelfAreas: A, registerZones: A, registerGrapple: A, registerProne: A,
   registerStabilize: A, registerHelp: A, registerHide: A, registerSearch: A, registerPassivePerception: A, registerEffects: A, registerAntimagic: A,
   registerAnimations: A, registerActivityChoice: A, registerCompact: A, registerChat: A,
 
@@ -51,7 +51,7 @@ export const FEATURE_LEVELS = Object.freeze({
   registerGates: F, registerPortent: F, registerDispel: F, registerContest: F, registerStorm: F, registerBursts: F, registerCoatings: F, registerGrants: F,
   registerFelled: F, registerWeaponFeed: F, registerWrath: F, registerBackfire: F, registerSpentEnchantments: F, registerProtection: F, registerAuras: F, registerEmanations: F, registerRegeneration: F, registerFortitude: F, registerDamageTraits: F, registerExtraTurns: F, registerDamageByCount: F, registerDrain: F,
   registerSpaceSharing: F, registerObjectPassage: E, registerEmpower: F, registerLifesteal: F, registerHpCost: F, registerDischarge: F, registerMastery: F, registerSneak: F, registerFighter: F, registerFeats: F, registerEffectWhile: F, registerSpeedGrants: F, registerPackOrigins: F, registerGrimoire: F, registerLeaves: F, registerUsesSpent: F, registerFlee: F, registerReactionLoss: F,
-  registerMonk: F, registerSmite: F, registerFollowUps: F, registerManeuverDice: F, registerRollBonus: F, registerNaturalOne: F, registerRise: F,
+  registerMonk: F, registerSmite: F, registerFollowUps: F, registerAmmunition: F, registerManeuverDice: F, registerRollBonus: F, registerNaturalOne: F, registerRise: F,
   registerAfterSneak: F, registerAfterCast: F, registerOnSummon: F, registerAmmunitionHit: F, registerHpMoments: F, registerCantrips: F, registerEndings: F, registerActionEnd: F, registerBarbarian: F,
   registerSwallow: F, registerMount: F, registerFamiliars: F, registerBreaks: F, registerChosenOrigin: F, registerCure: F, registerBlink: F, registerWalls: F, registerWallSide: F, registerElevationSpells: F, registerPotions: F, registerPotionChoice: A, registerOil: F, registerScatter: F, registerFlammable: F,
   registerSkillAid: F, registerLights: F, registerWildShape: F, registerEnchant: F, registerTether: F, registerDefenses: F,

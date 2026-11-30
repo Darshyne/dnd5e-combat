@@ -129,16 +129,16 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.content.readStatBlock` | `(raw, { language=null }={})` | `core/text/statblock.mjs` | Reads a pasted stat block. @param {string} raw the pasted text (plain, Markdown or HTML) @param {{language?: string\|null}} [options] a hint ("en", "fr") used only when the text does not decide @returns {object} see the… |
 | `api.content.readsText` | `({ html="", identifier=null, name="", activities=[], effects=[] }={})` | `core/text/npc-feature.mjs` | @param {object} input @param {string} input.html the feature's description, as it will be on the item (its ENGLISH text: the layer reads English only) @param {string\|null} [input.identifier] the feature's identifier @pa… |
 | `api.content.readText` | `({ html=null, text=null, language=null, header=null, activities=[], effects=[], range=null, entry=null, recipes=RECIPES }={})` | `core/spell-text.mjs` | Read a text. @param {object} input @param {string} [input.html] an item's description (HTML, enrichers and all) — or @param {string} [input.text] a pasted text, with or without its header. @param {string} [input.languag… |
-| `api.content.recipes.all` | _données (39 clés)_ |  |  |
+| `api.content.recipes.all` | _données (40 clés)_ |  |  |
 | `api.content.recipes.build` | `(recipes=[], ctx={})` | `core/recipes.mjs` | L'entrée du schéma tirée d'une liste de recettes. Les déclencheurs s'ajoutent, `usageLimits` se fusionne par activité, une clé `unique` ne vient qu'une fois. `base` : une entrée existante sur laquelle construire (repris… |
 | `api.content.recipes.condition` | `(clauses=[], { at="condition", errors=[] }={})` | `core/recipes.mjs` | Une condition du moteur (core/triggers.mjs, `holds`) à partir de clauses `{ fact, arg?, not? }`, toutes requises. Aucune clause : `null` (pas de condition). Les problèmes vont dans `errors` (voir `issue`). |
 | `api.content.recipes.factOptions` | _données (4 clés)_ |  |  |
 | `api.content.recipes.facts` | _données (40 clés)_ |  |  |
 | `api.content.recipes.fieldKinds` | _liste (15)_ |  |  |
 | `api.content.recipes.firstFieldKinds` | _liste (11)_ |  |  |
-| `api.content.recipes.list` | _données (32 clés)_ |  |  |
+| `api.content.recipes.list` | _données (33 clés)_ |  |  |
 | `api.content.recipes.listFor` | `(kinds)` | `core/recipes.mjs` | The recipes whose every field is of a kind the caller can draw. @param {string[]} kinds the field kinds the tool draws @returns {Readonly<Record<string, object>>} |
-| `api.content.recipes.publicKeys` | _liste (37)_ |  |  |
+| `api.content.recipes.publicKeys` | _liste (38)_ |  |  |
 | `api.content.recipes.version` | _number_ |  |  |
 | `api.content.register` | `(source, table, { sources={}, aliases={} }={})` | `runtime/content.mjs` | Enregistre la table de contenu d'un autre module (voir l'en-tête). Validée entrée par entrée comme le contenu livré. @param {string} source L'id du module qui l'apporte. @param {Record<string, object>} table `{ identifi… |
 | `api.content.registered` | `()` | `content/index.mjs` | Ce qui est enregistré : `{ source: [identifiants] }`. |
@@ -249,7 +249,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | Chemin | Signature | Fichier | Description |
 |---|---|---|---|
 | `api.heroic.has` | `(actor)` | `adapter/heroic.mjs` | Le personnage joueur a-t-il l'Inspiration héroïque ? |
-| `api.heroic.mode` | `()` | `adapter/heroic.mjs` | Le réglage de ce client : « on », « failure » ou « off » (« on » s'il n'est pas lisible). |
+| `api.heroic.mode` | `(kind=null)` | `adapter/heroic.mjs` | This client's category override, otherwise the existing default timing (also used for unknown kinds). |
 | `api.heroic.set` | `(actor, on)` | `dnd5e-combat.mjs` | MJ : donne (`on` vrai) ou retire l'Inspiration héroïque d'un personnage joueur, avec une carte de chat → vrai si elle a changé. |
 
 ## `api.mastery`

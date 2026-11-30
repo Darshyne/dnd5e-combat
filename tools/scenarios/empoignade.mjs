@@ -5,6 +5,7 @@
  *     son agrippeur : pas ce désavantage ;
  *  3. le Magicien s'éloigne de trois cases : l'empoignade cesse d'elle-même (hors de portée) ;
  *  4. le Paladin agrippe le Magicien, qui tente S'échapper jusqu'à réussir : l'état Agrippé tombe.
+ * Manual player check: choose the lower skill first, then retry and let the window time out (best skill).
  * Remet tokens, états, PV et items en place.
  */
 const MODULE_ID = "dnd5e-combat";

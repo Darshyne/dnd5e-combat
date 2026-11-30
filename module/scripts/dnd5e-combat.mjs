@@ -89,6 +89,7 @@ import { registerActivityChoice } from "./runtime/activity-choice.mjs";
 import { registerMonk } from "./runtime/monk.mjs";
 import { registerSmite } from "./runtime/smite.mjs";
 import { registerFollowUps } from "./runtime/follow-ups.mjs";
+import { registerAmmunition } from "./runtime/ammunition.mjs";
 import { registerManeuverDice } from "./runtime/maneuver-dice.mjs";
 import { registerRollBonus } from "./runtime/roll-bonus.mjs";
 import { registerHeroic, setHeroic } from "./runtime/heroic.mjs";
@@ -503,6 +504,7 @@ Hooks.once("init", () => {
   gated(registerEffectWhile);   // §130 : effets de don conditionnels (Défense, Duel…)
   gated(registerMonk);   // §24 : Frappe étourdissante, Technique de la main ouverte
   gated(registerSmite);   // §25 : sorts de châtiment (après registerSneak : les dés du châtiment suivent ceux de l'Attaque sournoise)
+  gated(registerAmmunition);   // Special ammunition: activities on a hit, damage conversion, public hook `ammunitionHit`
   gated(registerFollowUps);   // §373 : activités proposées après un coup (après registerSmite : la faveur d'abord, puis la prise)
   gated(registerManeuverDice);   // §89, §90 : dés de manœuvre (Fente, Feinte, Jeu de jambes évasif, Balayage, Chassé-croisé, Frappe commandée)
   gated(registerSuccessAtCost);   // issue #32 : succès à un prix (réglages, question au joueur)

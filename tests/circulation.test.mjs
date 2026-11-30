@@ -114,7 +114,8 @@ describe("circulation 1 bis — une activité réutilisée d'après un message d
  */
 const ORIGIN_EXCEPTIONS = {
   "adapter/messages.mjs#rollDamageForAttack": "`system` bâti plus haut avec `origin: originOf(attackMessage)` (et les cibles, §373)",
-  "runtime/ammo.mjs#onPreRollAttack": "relance le même jet après le choix de la munition, avec la configuration de message d'origine (`message`)"
+  "runtime/ammo.mjs#onPreRollAttack": "relance le même jet après le choix de la munition, avec la configuration de message d'origine (`message`)",
+  "runtime/ammunition.mjs#onPreRollAttack": "relance le même jet après l'activité avant le tir (`beforeShot`), avec la configuration de message d'origine (`message`)"
 };
 
 describe("circulation 2 — jets rattachés à leur carte d'origine", () => {

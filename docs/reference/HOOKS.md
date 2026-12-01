@@ -4,7 +4,7 @@
 
 ## Hooks émis par le moteur
 
-46 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
+48 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
 `Hooks.call` — un écouteur qui rend `false` arrête la suite. La description est le commentaire placé juste avant la constante
 qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a un) ; les § renvoient au journal.
 
@@ -13,6 +13,7 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 | `dnd5e-combat.ammunition` |  | `item, ammoState(item)?.current ?? null` | `adapter/ammo.mjs` | §274 | §274 : sur chaque client, quand la munition retenue d'une arme change (DAS, ou la fenêtre de dnd5e après le jet) : `(item, ammoId)`, l'id de la munition que tirera le prochain jet, ou null. Lecture seule. |
 | `dnd5e-combat.awaiting` |  | `awaitingList()` | `adapter/awaiting.mjs` | §381 | §381 : sur chaque client, à chaque changement du tableau des attentes qu'il connaît (une fenêtre de réaction, de choix ou de jet ouverte ou fermée quelque part, une attente oubliée) : `(entries)`, les attentes en cours,… |
 | `dnd5e-combat.awaitingSettings` |  |  | `runtime/awaiting.mjs` |  | Un réglage d'affichage a changé, sur ce client (le dessin se refait). |
+| `dnd5e-combat.carriedLightChanged` |  | `{ item, action, result }` | `runtime/lights.mjs` |  | Sur le client qui a exécuté la commande, après mise à jour de la lumière et de l'équipement. |
 | `dnd5e-combat.claimClick` | oui | `event` | `ui/pointer-mouse.mjs` | §39.3 | §39.3 : sur ce client, à l'appui d'un clic gauche sur le plateau, avant que le moteur ne le traite : `(event)`. Annulable : un module voisin qui réclame le clic (fouiller un coffre, un cadavre, un tas au sol — Darsh Loo… |
 | `dnd5e-combat.climbSystem` |  | `!!on` | `runtime/climb-system.mjs` | §224 | §224 : sur chaque client, quand le MJ bascule l'interrupteur de l'escalade et des chutes (réglage de monde `climbSystem`) : `(enabled)`, booléen. Lecture seule. |
 | `dnd5e-combat.combatEnded` |  | `{ combat, scene, round: combat.round ?? 0, combatants, defeated }` | `runtime/combat-outcome.mjs` | §555 | §555: on the active GM, when a combat that was played (begun) is deleted: `({ combat, scene, round, combatants, defeated })` — `combatants` `[{ combatant, token, actor, defeated }]` (initiative events left out), `defeat… |
@@ -36,6 +37,7 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 | `dnd5e-combat.groupRollPrompt` |  | `prompt` | `runtime/group-roll.mjs` | §242 | §242 : chez le joueur qui doit lancer, avant d'ouvrir la fenêtre de jet : `(prompt)` (champs décrits plus haut). Une interface qui prend la demande met dans `prompt.result` la promesse de son issue ; sans preneur, la fe… |
 | `dnd5e-combat.hit` |  | `decision` | `adapter/criticals.mjs` | §207 | §207: on the attacker's client, on a critical hit, before the damage: `(decision)`, `{ actor, activity, target, mode }`. A listener may change `decision.mode`: "standard" (doubled dice), "choice", "table" or "plain" (no… |
 | `dnd5e-combat.hpCost` |  | `{ actor, item, activity, total: roll.total, applied: before - after }` | `runtime/hp-cost.mjs` |  | Public hook, on the executor, once the cost is paid: `({ actor, item, activity, total, applied })`. |
+| `dnd5e-combat.lightProviders` |  | `lightsApi` | `runtime/lights.mjs` |  | Au setup, les modules voisins peuvent enregistrer leur fournisseur avec l'API publiée en argument. |
 | `dnd5e-combat.localPrompts` |  | `localPrompts()` | `adapter/dialogs.mjs` | §422 | §422 : sur ce client, quand une fenêtre du moteur s'y ouvre ou s'y ferme : `(prompts)`, `[{ id, awaitingId, actor, title, text, buttons: [{ action, label, icon }], since }]`. Local : rien n'est diffusé (le texte d'une f… |
 | `dnd5e-combat.lockAttempt` |  | `{ door: wall, token, ...attemptReport(method, outcome, total) }` | `runtime/doors.mjs` | §247 | §247 : chez le MJ actif, après chaque essai jugé sur une serrure (crocheter, forcer, clé) : `({ door, token, method, outcome, total })`, `outcome` « success », « failure » ou « gm » (pas de DD : le MJ tranche). Lecture… |
 | `dnd5e-combat.masteryRest` |  | `actor` | `runtime/mastery-choices.mjs` | §222 | §222 : sur chaque client propriétaire de l'acteur, après un Repos long qui lui laisse changer des bottes d'arme : `(actor)`. Lecture seule. |
@@ -108,7 +110,7 @@ contexte du moment) et sert de clé `on` aux déclarations de contenu.
 
 ## Hooks écoutés, dans l'ordre d'appel
 
-152 hooks, relevés par `api.routes()` sur le module chargé au niveau d'automatisation « full ». Un seul écouteur par hook
+153 hooks, relevés par `api.routes()` sur le module chargé au niveau d'automatisation « full ». Un seul écouteur par hook
 (`runtime/router.mjs`) appelle les inscrits dans cet ordre, qui est celui des `register…()` de `dnd5e-combat.mjs`. **MJ** : l'inscrit
 ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendant `false`.
 
@@ -380,35 +382,35 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 ### `deleteActiveEffect`
 
-1. stealth: detection not scheduled
+1. light source: remaining time not kept _(MJ)_
 2. stealth: detection not scheduled
-3. concentration: areas not removed _(MJ)_
-4. spell weapon: neighbours not told
-5. spell weapon: favorite not removed _(MJ)_
-6. spell weapon: object put away not brought back _(MJ)_
-7. creatureDefeated: return not noted _(MJ)_
-8. cover preview: not refreshed after a cover status
-9. vision: sources to rebuild
-10. vision: declared senses to read again
-11. banishment: target not returned _(MJ)_
-12. granted activity not removed _(MJ)_
-13. auras: recalculation requested
-14. feat effect not synced _(MJ)_
-15. effect end: next effect not applied _(MJ)_
-16. features held by Rage not synced _(MJ)_
-17. swallow: the swallowed creature doesn't leave _(MJ)_
-18. grapple: does it still hold? _(MJ)_
-19. grapple: grappler's mark _(MJ)_
-20. Prone: crawl mode not set or not removed _(MJ)_
-21. climbing: fall not triggered _(MJ)_
-22. fall: not triggered automatically _(MJ)_
-23. Ready: broken concentration not noted _(MJ)_
-24. Levitate: not brought down _(MJ)_
-25. passive perception _(MJ)_
-26. hearing: ranges to read again
-27. enchanted weapon: light not updated _(MJ)_
-28. invisibility: not restored _(MJ)_
-29. light source: remaining time not kept _(MJ)_
+3. stealth: detection not scheduled
+4. concentration: areas not removed _(MJ)_
+5. spell weapon: neighbours not told
+6. spell weapon: favorite not removed _(MJ)_
+7. spell weapon: object put away not brought back _(MJ)_
+8. creatureDefeated: return not noted _(MJ)_
+9. cover preview: not refreshed after a cover status
+10. vision: sources to rebuild
+11. vision: declared senses to read again
+12. banishment: target not returned _(MJ)_
+13. granted activity not removed _(MJ)_
+14. auras: recalculation requested
+15. feat effect not synced _(MJ)_
+16. effect end: next effect not applied _(MJ)_
+17. features held by Rage not synced _(MJ)_
+18. swallow: the swallowed creature doesn't leave _(MJ)_
+19. grapple: does it still hold? _(MJ)_
+20. grapple: grappler's mark _(MJ)_
+21. Prone: crawl mode not set or not removed _(MJ)_
+22. climbing: fall not triggered _(MJ)_
+23. fall: not triggered automatically _(MJ)_
+24. Ready: broken concentration not noted _(MJ)_
+25. Levitate: not brought down _(MJ)_
+26. passive perception _(MJ)_
+27. hearing: ranges to read again
+28. enchanted weapon: light not updated _(MJ)_
+29. invisibility: not restored _(MJ)_
 30. tether: not forgotten _(MJ)_
 31. floating texts: effect
 32. perception: Devil's Sight or blind hearing not granted after an update
@@ -464,15 +466,15 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 ### `deleteItem`
 
-1. effect left by a removed item not applied _(MJ)_
-2. vision: declared senses to read again
-3. auras: recalculation requested
-4. feat effect not synced _(MJ)_
-5. features held by Rage not synced _(MJ)_
-6. armor training: shield AC not updated _(MJ)_
-7. granted speed not synced _(MJ)_
-8. hearing: ranges to read again
-9. light source: not extinguished _(MJ)_
+1. light source: not extinguished _(MJ)_
+2. effect left by a removed item not applied _(MJ)_
+3. vision: declared senses to read again
+4. auras: recalculation requested
+5. feat effect not synced _(MJ)_
+6. features held by Rage not synced _(MJ)_
+7. armor training: shield AC not updated _(MJ)_
+8. granted speed not synced _(MJ)_
+9. hearing: ranges to read again
 10. perception: Devil's Sight or blind hearing not granted after an update
 11. perception: hearing mark not drawn
 
@@ -1041,6 +1043,10 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 1. factions: disposition from faction
 
+### `preDeleteActiveEffect`
+
+1. remove a temporary effect privately
+
 ### `preMoveToken`
 
 1. hidden: half speed
@@ -1163,12 +1169,13 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 ### `setup`
 
 1. debug: neighbours
-2. theatre of the mind: state not read
-3. climbing switch: state not read
-4. content: other modules' tables
-5. perception: detection modes not installed
-6. ethereal switch: state not read
-7. settings window: settings taken from Foundry's list
+2. publish light provider API
+3. theatre of the mind: state not read
+4. climbing switch: state not read
+5. content: other modules' tables
+6. perception: detection modes not installed
+7. ethereal switch: state not read
+8. settings window: settings taken from Foundry's list
 
 ### `sightRefresh`
 
@@ -1182,23 +1189,23 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 ### `updateActiveEffect`
 
-1. concentration disabled: not ended _(MJ)_
-2. spell weapon: expired trace not removed _(MJ)_
-3. summon: ends on Incapacitated _(MJ)_
-4. Warding Bond: foreign damage sharing not disarmed _(MJ)_
-5. vision: sources to rebuild
-6. vision: declared senses to read again
-7. feat effect not synced _(MJ)_
-8. features held by Rage not synced _(MJ)_
-9. grapple: does it still hold? _(MJ)_
-10. grapple: grappler's mark _(MJ)_
-11. Prone: crawl mode not set or not removed _(MJ)_
-12. climbing: fall not triggered _(MJ)_
-13. fall: not triggered automatically _(MJ)_
-14. hearing: ranges to read again
-15. enchanted weapon: light not updated _(MJ)_
-16. invisibility: not restored _(MJ)_
-17. light source: not burnt out _(MJ)_
+1. light source: not burnt out _(MJ)_
+2. concentration disabled: not ended _(MJ)_
+3. spell weapon: expired trace not removed _(MJ)_
+4. summon: ends on Incapacitated _(MJ)_
+5. Warding Bond: foreign damage sharing not disarmed _(MJ)_
+6. vision: sources to rebuild
+7. vision: declared senses to read again
+8. feat effect not synced _(MJ)_
+9. features held by Rage not synced _(MJ)_
+10. grapple: does it still hold? _(MJ)_
+11. grapple: grappler's mark _(MJ)_
+12. Prone: crawl mode not set or not removed _(MJ)_
+13. climbing: fall not triggered _(MJ)_
+14. fall: not triggered automatically _(MJ)_
+15. hearing: ranges to read again
+16. enchanted weapon: light not updated _(MJ)_
+17. invisibility: not restored _(MJ)_
 18. floating texts: effect
 19. perception: Devil's Sight or blind hearing not granted after an update
 20. perception: hearing mark not drawn

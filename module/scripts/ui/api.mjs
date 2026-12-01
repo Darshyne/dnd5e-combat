@@ -17,9 +17,8 @@ import { lightState, globalLightState } from "./illumination.mjs";
 import { menuEntriesFor, doorMenuFor, groundMenuFor, pendingTargeting } from "./pointer.mjs";
 import { poolsOf } from "../adapter/absorb.mjs";
 import { movableZoneOf } from "../runtime/zones.mjs";
-import { carriedLightsOf, carriedLightState } from "../adapter/lights.mjs";
 import { spellWeapons } from "../adapter/traces.mjs";
-import { toggleCarriedLight } from "../runtime/lights.mjs";
+import { actorLights, lightOfItem, toggleCarriedLight } from "../runtime/lights.mjs";
 import { ritualModeOf } from "../adapter/grimoire.mjs";
 import { potionOptions } from "../runtime/potion-choice.mjs";
 import { identifierOf } from "../adapter/content.mjs";
@@ -252,7 +251,7 @@ export const uiApi = {
    * `full` en secondes ou null ; `fuel` : `{ identifier, name, quantity }` ou null). `toggleLight(item, on?)` — allumer ou éteindre
    * (item ou uuid ; `on` absent : l'inverse), sur le client du porteur ; rend `{ changed, lit?, left?, refilled?, reason? }`.
    */
-  carriedLights: actor => carriedLightsOf(actor).map(carriedLightState),
+  carriedLights: actor => actorLights(actor),
   /**
    * §554: the actor's active spell weapons (a spell that puts an attack in hand while it lasts: Flame Blade, Produce Flame) —
    * `[{ uuid, item, itemId, activityId, effect, name, img, level, favorite }]`, `uuid` the attack activity. Hook
@@ -270,7 +269,7 @@ export const uiApi = {
    * L'état d'une source de lumière portée (item ou uuid) : `{ uuid, name, img, lit, left, full, fuel }`, ou null si l'item n'en est pas
    * une.
    */
-  carriedLight: item => carriedLightState(typeof item === "string" ? fromUuidSync(item, { strict: false }) : item),
+  carriedLight: item => lightOfItem(typeof item === "string" ? fromUuidSync(item, { strict: false }) : item),
   /**
    * §121 : allume ou éteint une source portée (item ou uuid ; `on` absent : l'inverse), sur le client du porteur → `{ changed, lit?, left?,
    * refilled?, reason? }`.

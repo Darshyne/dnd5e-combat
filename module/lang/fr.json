@@ -3101,5 +3101,12 @@
   "DND5ECOMBAT.Reglage.uiThemeUser.Aide": "Votre propre choix d'habillage pour les fenêtres, dialogues et menus DAS. « Comme la table » suit le choix du MJ. Il vous suit d'un ordinateur à l'autre.",
   "DND5ECOMBAT.SpellWeaponHand.Question": "{weapon} apparaît dans une main libre, et vos deux mains sont prises. Que rangez-vous ? L'objet revient en main à la fin du sort.",
   "DND5ECOMBAT.SpellWeaponHand.PutAway": "Ranger {name}",
-  "DND5ECOMBAT.SpellWeaponHand.Cancel": "Ne pas lancer"
+  "DND5ECOMBAT.SpellWeaponHand.Cancel": "Ne pas lancer",
+  "DND5ECOMBAT.LightProvider.Name": "Fournisseur d’éclairage porté",
+  "DND5ECOMBAT.LightProvider.Hint": "Choisissez le module qui gère les lumières portées.",
+  "DND5ECOMBAT.LightProvider.Auto": "Automatique",
+  "DND5ECOMBAT.LightProvider.Core": "DAS Core",
+  "DND5ECOMBAT.ConsumeTorches.Name": "Supprimer les torches consumées",
+  "DND5ECOMBAT.ConsumeTorches.Hint": "Retire une torche de l’inventaire à la fin de sa combustion. Désactivé, la torche reste dans l’inventaire et peut être rallumée.",
+  "DND5ECOMBAT.Menu.EffetRetire": "Effet retiré"
 }

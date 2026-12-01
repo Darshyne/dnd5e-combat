@@ -3101,5 +3101,12 @@
   "DND5ECOMBAT.Reglage.uiThemeUser.Aide": "Your own choice of look for the DAS windows, dialogs and menus. « Same as the table » follows the GM's choice. It follows you from one computer to another.",
   "DND5ECOMBAT.SpellWeaponHand.Question": "{weapon} appears in a free hand, and both of yours are full. What do you put away? It comes back in hand when the spell ends.",
   "DND5ECOMBAT.SpellWeaponHand.PutAway": "Put away {name}",
-  "DND5ECOMBAT.SpellWeaponHand.Cancel": "Do not cast"
+  "DND5ECOMBAT.SpellWeaponHand.Cancel": "Do not cast",
+  "DND5ECOMBAT.LightProvider.Name": "Carried light provider",
+  "DND5ECOMBAT.LightProvider.Hint": "Choose the module that handles carried lights.",
+  "DND5ECOMBAT.LightProvider.Auto": "Automatic",
+  "DND5ECOMBAT.LightProvider.Core": "DAS Core",
+  "DND5ECOMBAT.ConsumeTorches.Name": "Remove burnt-out torches",
+  "DND5ECOMBAT.ConsumeTorches.Hint": "Removes one torch from the inventory when it burns out. When disabled, the torch stays in the inventory and can be lit again.",
+  "DND5ECOMBAT.Menu.EffetRetire": "Effect removed"
 }

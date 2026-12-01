@@ -2959,5 +2959,12 @@
   "DND5ECOMBAT.Reglage.uiThemeUser.Aide": "Sua própria escolha de aparência para as janelas, diálogos e menus do DAS. « Igual à mesa » segue a escolha do Mestre. Ela acompanha você de um computador para outro.",
   "DND5ECOMBAT.SpellWeaponHand.Question": "{weapon} surge em uma mão livre, e suas duas mãos estão ocupadas. O que você guarda? O objeto volta à mão quando a magia termina.",
   "DND5ECOMBAT.SpellWeaponHand.PutAway": "Guardar {name}",
-  "DND5ECOMBAT.SpellWeaponHand.Cancel": "Não conjurar"
+  "DND5ECOMBAT.SpellWeaponHand.Cancel": "Não conjurar",
+  "DND5ECOMBAT.LightProvider.Name": "Provedor de luz carregada",
+  "DND5ECOMBAT.LightProvider.Hint": "Escolha o módulo que gerencia as luzes carregadas.",
+  "DND5ECOMBAT.LightProvider.Auto": "Automático",
+  "DND5ECOMBAT.LightProvider.Core": "DAS Core",
+  "DND5ECOMBAT.ConsumeTorches.Name": "Remover tochas consumidas",
+  "DND5ECOMBAT.ConsumeTorches.Hint": "Remove uma tocha do inventário quando ela se consome. Se desativado, a tocha permanece no inventário e pode ser acesa de novo.",
+  "DND5ECOMBAT.Menu.EffetRetire": "Efeito removido"
 }

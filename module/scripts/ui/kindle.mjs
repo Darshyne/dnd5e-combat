@@ -9,8 +9,7 @@
  */
 
 import { contentOf } from "../adapter/content.mjs";
-import { carriedLightsOf, carriedLightEffect, carriedLightOf, burnLeftOf, hoodedDown } from "../adapter/lights.mjs";
-import { toggleCarriedLight, toggleHood, burnLabel } from "../runtime/lights.mjs";
+import { lightOfItem, executeLight, toggleCarriedLight, burnLabel } from "../runtime/lights.mjs";
 import { tokenOf } from "../adapter/facts.mjs";
 import { route } from "../runtime/router.mjs";
 import { log, loc, notice } from "../runtime/shared.mjs";
@@ -19,10 +18,13 @@ async function onPostUse(activity) {
   const actor = activity?.actor;
   if ( !contentOf(activity?.item).entry?.kindles || !actor?.isOwner ) return;
   // §346 : une lumière qui suit un enchantement (Langue de feu) ne s'allume pas à l'amadou.
-  const sources = carriedLightsOf(actor).filter(i => !carriedLightOf(i).whileEnchanted);
+  const sources = actor.items.filter(item => {
+    const state = lightOfItem(item);
+    return state && !state.enchanted;
+  });
   const token = tokenOf(actor);
   if ( !sources.length ) return notice(token, loc("Amadou.Rien"));
-  const label = item => loc(carriedLightEffect(item) ? "Amadou.Eteindre" : "Amadou.Allumer", { item: item.name });
+  const label = item => loc(lightOfItem(item)?.lit ? "Amadou.Eteindre" : "Amadou.Allumer", { item: item.name });
   let chosen = sources[0];
   if ( sources.length > 1 ) {
     const id = await foundry.applications.api.DialogV2.wait({
@@ -41,21 +43,20 @@ async function onPostUse(activity) {
 
 /** §121 : « Allumer » / « Éteindre » dans le menu d'une source portée de l'inventaire. */
 function onItemContext(item, options) {
-  const rule = carriedLightOf(item);
-  if ( !rule || rule.whileEnchanted || !item.actor?.isOwner || !Array.isArray(options) ) return;
-  const lit = !!carriedLightEffect(item);
+  const state = lightOfItem(item);
+  if ( !state || !item.actor?.isOwner || !Array.isArray(options) ) return;
+  const { lit, hood } = state;
   // §346 : le capuchon d'une source allumée (Lanterne à capuchon).
-  if ( lit && rule.hooded ) {
-    const down = hoodedDown(item);
-    options.push({ label: loc(down ? "Lumiere.MenuLeverCapuchon" : "Lumiere.MenuBaisserCapuchon"), icon: down ? "fa-solid fa-sun" : "fa-solid fa-moon",
-      group: "action", onClick: () => toggleHood(item) });
+  if ( lit && typeof hood === "boolean" ) {
+    options.push({ label: loc(hood ? "Lumiere.MenuLeverCapuchon" : "Lumiere.MenuBaisserCapuchon"), icon: hood ? "fa-solid fa-sun" : "fa-solid fa-moon",
+      group: "action", onClick: () => executeLight(item, hood ? "raise" : "lower") });
   }
-  const left = burnLabel(burnLeftOf(item));
+  const left = burnLabel(state.left);
   options.push({
     label: loc(lit ? "Lumiere.MenuEteindre" : "Lumiere.MenuAllumer", { left }),
     icon: lit ? "fa-solid fa-fire-flame-simple" : "fa-solid fa-fire",
     group: "action",
-    onClick: () => toggleCarriedLight(item)
+    onClick: () => executeLight(item, lit ? "off" : "on")
   });
 }
 

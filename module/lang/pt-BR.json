@@ -1219,7 +1219,7 @@
   "DND5ECOMBAT.Recette.Champ.damageType": "Tipo de dano",
   "DND5ECOMBAT.Recette.Champ.scope": "Aplica-se a",
   "DND5ECOMBAT.Recette.Champ.oncePerTurn": "Uma vez por turno",
-  "DND5ECOMBAT.Recette.Champ.condition": "Condição",
+  "DND5ECOMBAT.Recette.Champ.condition": "Somente quando",
   "DND5ECOMBAT.Recette.Champ.mode": "Modo",
   "DND5ECOMBAT.Recette.Champ.carrier": "Portador",
   "DND5ECOMBAT.Recette.Champ.on": "Momento",
@@ -3101,5 +3101,15 @@
   "DND5ECOMBAT.Recette.Erreur.atLeastOne": "escolha pelo menos uma opção",
   "DND5ECOMBAT.Recette.Erreur.conflict": "outra automação deste item já define a mesma regra",
   "DND5ECOMBAT.Recette.Erreur.expectPercent": "é preciso indicar uma parte entre 1 e 100",
-  "DND5ECOMBAT.CoutPV.Carte": "{item}: {name} paga em Pontos de Vida"
+  "DND5ECOMBAT.CoutPV.Carte": "{item}: {name} paga em Pontos de Vida",
+  "DND5ECOMBAT.Verdict.Gere.multiattack": "Ataques Múltiplos: o DAS · Core executa os ataques listados no texto",
+  "DND5ECOMBAT.Verdict.Gere.extraAttack": "Ataque Extra: o DAS · Core concede os ataques extras da ação Atacar",
+  "DND5ECOMBAT.Verdict.Gere.unarmedStrike": "Ataque Desarmado: o DAS · Core o trata como um ataque sempre que um ataque é exigido",
+  "DND5ECOMBAT.Verdict.Gere.twoWeaponFighting": "Combate com Duas Armas: o DAS · Core soma o modificador de atributo ao dano da arma secundária",
+  "DND5ECOMBAT.Verdict.Gere.basicAction": "Uma das ações básicas do DAS · Core",
+  "DND5ECOMBAT.Verdict.Gere.legendaryResistance": "Resistência Lendária: o DAS · Core a oferece após uma salvaguarda malsucedida e contabiliza os usos",
+  "DND5ECOMBAT.Verdict.Gere.attackVariants": "Variantes de ataque lidas no texto da criatura",
+  "DND5ECOMBAT.Verdict.Gere.escape": "Escapar: o DAS · Core lê o teste e a CD no texto",
+  "DND5ECOMBAT.Verdict.Gere.castSpells": "Conjura magias: cada magia traz sua própria automação",
+  "DND5ECOMBAT.Verdict.Gere.inCode": "Tratado pelo nome no código do DAS · Core"
 }

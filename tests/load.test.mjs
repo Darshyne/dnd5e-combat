@@ -36,7 +36,7 @@ describe("chargement du module", () => {
 
   it("expose ses fonctions de test au connecteur sous api.mcp (call-module-api), et elles seules", () => {
     expect(Object.keys(api.api.mcp).sort()).toEqual(["actionEnd", "advanceTime", "animations", "atCost", "attackReasons", "attacksThisTurn", "awaiting", "barrier", "budget", "burning", "castFromBar", "castPicked", "catalyst",
-      "chainCheck", "chatCards", "clickCard", "climb", "climbCeiling", "climbDown", "climbHolds", "climbState", "climbToward", "clock", "closeWindow", "combatOutcome", "concentrate", "connectionTest", "controlToken", "controls",
+      "chainCheck", "chatCards", "clickCard", "climb", "climbCeiling", "climbDown", "climbHolds", "climbState", "climbToward", "clock", "closeWindow", "combatOutcome", "concentrate", "connectionTest", "contentTable", "controlToken", "controls",
       "cover", "coverPreview", "damageTypes", "dash", "debugClear", "debugReport", "debugThrow", "debugVerbose", "diagnosticBackups", "diagnosticForget", "diagnosticRepair", "diagnosticRestore", "diagnosticScan",
       "door", "dropDown", "effectOrigins", "enchant", "endings", "etherealWalls", "factions", "familiar", "familiarPocket", "familiarRecall",
       "flammable", "flight", "follow", "followState", "forcePlayerWait", "foreignSetting", "fortified", "gmAlerts", "gmQueue", "gmQueueAnswer", "gmQueueForce", "gmQueueRoll", "grab", "grappleState", "groupRoll", "groupRollBreakdown", "groupRollForce", "groupRollMode", "groupRollState", "hampered", "heal", "hoist", "hood", "hurt", "identify", "inventory", "issues", "itemData", "jump",
@@ -44,7 +44,7 @@ describe("chargement du module", () => {
       "plan", "planning", "portent", "potionOptions", "range", "rangeCheck", "rangedPlacement", "rawMove", "reachCheck", "ready", "reload", "removeItemEffect", "reports", "restoreItem", "rollCard",
       "rollCheck", "rollSave", "runMacro", "saveChance", "scatter", "sceneBright", "screenAfterUpdate", "screenHere", "scrollReading", "sees", "sequencer", "setOwners", "setting", "settingsChanged", "sheetUse", "shortRest", "sightIssues", "skillAid", "skillAids",
       "stairs", "stairsAt", "stand", "stats", "status", "stealth", "storm", "stormStrike", "summonAlert", "summonAt", "summonBlocked", "summonCaptured", "takeStairs", "teleport",
-      "teleportPick", "threats", "timer", "toggleLight", "tokenLight", "transpose", "unfollow", "upkeep", "use", "view", "viewScene", "visionMatrix", "waits", "wall", "wallSide", "windows"]);
+      "teleportPick", "threats", "timer", "toggleLight", "tokenLight", "transpose", "unfollow", "upkeep", "use", "verdict", "view", "viewScene", "visionMatrix", "waits", "wall", "wallSide", "windows"]);
     expect(Object.isFrozen(api.api.mcp)).toBe(true);
   });
 
@@ -68,7 +68,7 @@ describe("chargement du module", () => {
   it("appelle les inscrits de createChatMessage dans l'ordre voulu : résolution d'abord", () => {
     expect(api.api.routes().createChatMessage.map(r => r.label)).toEqual([
       "resolution interrupted", "concentration: processing interrupted", "pool: recharge not written", "targets released", "Flurry of Blows: targeting not opened",
-      "budget: spending not recorded", "Dispel Magic: nothing dispelled", "trace or mark not handled", "manual roll mode: GM not told", "granted activity not given", "backfire: explosion chance not rolled", "weapon mastery: mark not used up", "maneuver: Bait and Switch or Commander's Strike not played", "Heroic Inspiration not offered on Initiative", "Initiative d20 not rerolled", "effect end when the caster targets another creature: not judged", "Rage: upkeep not recorded", "swallow / engulf: action not tracked", "GM queue: not refreshed (new message)", "fall damage not applied", "Ready: \"attacks / casts a spell\" trigger not checked", "effect ending on the caster's action not removed", "help", "group roll: result not processed", "tether: not recorded", "single card: roll not folded", "GM alert: not posted", "GM alert: banner not shown", "chat log purge", "visual feedback: effect ending", "group roll: tracker not opened"
+      "budget: spending not recorded", "Dispel Magic: nothing dispelled", "trace or mark not handled", "manual roll mode: GM not told", "granted activity not given", "backfire: explosion chance not rolled", "weapon mastery: mark not used up", "maneuver: Bait and Switch or Commander's Strike not played", "Heroic Inspiration not offered on Initiative", "Initiative d20 not rerolled", "effect end when the caster targets another creature: not judged", "Rage: upkeep not recorded", "swallow / engulf: action not tracked", "GM queue: not refreshed (new message)", "fall damage not applied", "Ready: \"attacks / casts a spell\" trigger not checked", "effect ending on the caster's action not removed", "help", "group roll: result not processed", "tether: not recorded", "single card: roll not folded", "GM alert: not posted", "HP cost: not paid", "GM alert: banner not shown", "chat log purge", "visual feedback: effect ending", "group roll: tracker not opened"
     ]);
   });
 

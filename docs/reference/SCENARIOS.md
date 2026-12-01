@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-447 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
+453 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
 tools/scenario.mjs <noms>`. **Scène** : vide = l'« Arène de test » ; sinon la scène que le scénario demande (sauté si elle manque).
 Les scénarios d'un sous-dossier ne font pas partie de la passe complète : `node tools/scenario.mjs tools/scenarios/<dossier>`. Les
 `balayage-*` ne se jouent que nommés. Choisir sans connaître les noms : `--grep <mot>`, `--section <§>`, `--scene <nom>` ; `--list` montre
@@ -21,6 +21,7 @@ la sélection sans rien jouer.
 | `activite-sous-effet` |  | §486 | §486 (brique B07) — `usageLimits.<activité>.whileEffect` / `unlessEffect` : une activité permise seulement sous un effet, ou seulement hors de lui (« Griffes (requiert Modificatio… |
 | `agrandissement` |  | §16.58 | Agrandissement (token 2×2), Rapetissement, retour à la taille d'origine |
 | `alerte-mj` |  | §364 §366 §365 | bandeau, carte chuchotée, filtre d'activité, réglage |
+| `alias-selecteurs` |  | §579 §580 | an imported copy recognized through an alias, a rule that cites its attack by role |
 | `anneau-etoiles-filantes` |  | §550 | a lightning sphere's damage by the number created (4d12 for 1, 2d6 for 3) |
 | `antimagie-cone` |  | §436 | Cône antimagie du tyrannœil, en combat jusqu'au début de son tour suivant |
 | `antimagie-diagnostic` |  | §436 | diagnostic des effets magiques non marqués |
@@ -83,6 +84,7 @@ la sélection sans rien jouer.
 | `cones` |  | §182 | hors combat, une créature du MJ ne voit que devant elle |
 | `contresort` |  | §16 | un hostile contre le Rayon de givre du Magicien |
 | `cordon-de-fleches` |  | §75 | une sauvegarde à chaque entrée, quatre projectiles puis la fin |
+| `cout-pv` |  |  | hpCost (#276) |
 | `crapaud` |  | §45 | Engloutissement posé par le moteur, acide en fin de tour, libéré à la mort |
 | `critique-par-cible` |  | §545 | deux cibles touchées, une seule Paralysée : seule elle prend les dés du critique |
 | `critiques` |  | §207 | écart à la CA, table de critiques, choix de l'attaquant |
@@ -190,8 +192,11 @@ la sélection sans rien jouer.
 | `invocations-duree` |  | §198 | la Main du mage disparaît à la fin de sa durée, la monture reste |
 | `invocations-forme` |  | §383 | la forme se choisit quand la barre saute la fenêtre de dnd5e (Céleste, Élémentaire) |
 | `invocations-zero` |  | §259 | une monture d'Appel de destrier disparaît à 0 PV |
+| `issue-287-se-relever` |  |  | standing up names the creature (no « undefined ») |
 | `issue-288-abri-monture` |  |  | a rider and its mount never cover each other |
+| `issue-297-phb3-sort-lance` |  |  | the Handbook 3.0.0 diagnostic keeps the Spell Changes of a spell cast by a feature |
 | `issue-47-mode-du-jet` |  |  | mode du jet d'attaque : décidé, lancé, affiché |
+| `item-verdict` |  |  | what the engine reads for an item, layer by layer; a registered table, a redundant one |
 | `jets-de-journal` | Arène des refus | §536 | inline journal checks → engine's requested roll (§536) |
 | `jets-demandes` |  | §242 | test de groupe, DD caché, un jet par ligne, mode du système |
 | `lame-assoiffee` |  | §16.25 | Lame assoiffée |
@@ -429,6 +434,7 @@ la sélection sans rien jouer.
 | `theme-carte` |  |  | hit chance pill and GM alert stay dark in the light theme, BG3 ink |
 | `theme-fenetres` |  |  | big DAS windows (settings, masteries) follow the theme instead of the site's dark palette |
 | `theme-interface` |  |  | table and player choices, themed dialog, repaint, on the map, Combat UI follows |
+| `theme-theatre` |  |  | a themed window keeps its theme while Theater of the Mind is on (release notes) |
 | `theme-tour` |  |  | right-click menu (on the map), timed and untimed engine windows, countdown bar |
 | `tours-de-magie` |  | §23 | Rayon de givre, Contact glacial, Éclat mental, Poigne électrique, Glas, Amitié, Frappe assurée |
 | `traction` |  |  | Fouet d'épines attire le Zombi de 10 ft au toucher |

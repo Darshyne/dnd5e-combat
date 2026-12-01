@@ -19,14 +19,28 @@
  * d'identifiant utilisable (un item premium sans identifiant, un item importé dont dnd5e a tiré l'identifiant du nom), reconnus par
  * l'id de leur source de compendium ou leur propre id, comme content/sources.mjs. Une paire fausse est écartée et dite ; les sources
  * suivent la table : réenregistrer la source les remplace, `unregister` les retire.
+ *
+ * §579: `register(source, table, { aliases })` — `aliases`: `{ foreign identifier: engine identifier }`, for items that are the same
+ * spell or feature under another identifier (an importer naming it differently, a homebrew copy): they are read under the engine
+ * identifier, with its rules. Validated like `sources` (a wrong pair is left out and said), they follow the table. Two tables
+ * giving one foreign identifier two targets: the table registered last wins, and the result says so (`aliasConflicts`). An alias
+ * whose target nobody has content for yet is kept — the content may come later, or the engine may handle that identifier in
+ * code — and said (`aliasesWithoutContent`).
+ *
+ * §580: an entry may cite an activity or an effect by role (`@save`, `@attack:2`, `@effect:1`) instead of by id — see
+ * core/content/selectors.mjs.
  */
 
 import { MODULE_ID } from "../constants.mjs";
-import { validateEntry, validateTable, validateSources, CONTENT_VERSION, ENTRY_KEYS } from "../core/content.mjs";
+import { validateEntry, validateTable, validateSources, validateAliases, aliasConflicts, CONTENT_VERSION, ENTRY_KEYS } from "../core/content.mjs";
 import { RECIPES, RECIPES_VERSION, FACTS, FACT_ARG_OPTIONS, FIELD_KINDS, PUBLIC_KEYS, buildEntry, buildCondition } from "../core/recipes.mjs";
-import { CONTENT, SHIPPED, registerTable, unregisterTable, registeredTables, registerSources, registeredSources } from "../content/index.mjs";
+import { CONTENT, SHIPPED, registerTable, unregisterTable, registeredTables, registerSources, registeredSources,
+  registerAliases, registeredAliases } from "../content/index.mjs";
 import { OVERRIDES_SETTING, KNOWN_FACTS, worldOverrides, forgetWorldOverrides, setWorldOverride, contentOf, inspect,
   identifierOf } from "../adapter/content.mjs";
+import { verdictOf } from "../adapter/verdict.mjs";
+import { readText } from "../core/spell-text.mjs";
+import { readingOf, textFingerprintOf } from "../adapter/reading.mjs";
 import { buildSpellIndex, stampScroll } from "../adapter/scrolls.mjs";
 import { route } from "./router.mjs";
 import { log, loc } from "./shared.mjs";
@@ -51,10 +65,13 @@ function checkItemFlags(item, data) {
  * Enregistre la table de contenu d'un autre module (voir l'en-tête). Validée entrée par entrée comme le contenu livré.
  * @param {string} source                    L'id du module qui l'apporte.
  * @param {Record<string, object>} table     `{ identifiant dnd5e: entrée }`.
- * @param {{sources?: Record<string, string>}} [options]  §277 : `{ id de document: identifiant }`.
- * @returns {{source: string, accepted: string[], rejected: Record<string, string[]>, sources: string[], rejectedSources: string[]}}
+ * @param {{sources?: Record<string, string>, aliases?: Record<string, string>}} [options]
+ *        §277 : `sources`, `{ id de document: identifiant }` ; §579: `aliases`, `{ foreign identifier: engine identifier }`.
+ * @returns {{source: string, accepted: string[], rejected: Record<string, string[]>, sources: string[], rejectedSources: string[],
+ *   aliases: string[], rejectedAliases: string[], aliasConflicts: Array<{alias: string, target: string, source: string, other: string}>,
+ *   aliasesWithoutContent: string[]}}
  */
-export function registerExternal(source, table, { sources={} }={}) {
+export function registerExternal(source, table, { sources={}, aliases={} }={}) {
   if ( (typeof source !== "string") || !source ) throw new Error(`${MODULE_ID} | content.register: the source module id is required`);
   if ( !table || (typeof table !== "object") || Array.isArray(table) ) {
     throw new Error(`${MODULE_ID} | content.register(${source}): the table is an object { identifier: entry }`);
@@ -71,13 +88,32 @@ export function registerExternal(source, table, { sources={} }={}) {
   if ( sources && (typeof sources === "object") && !Array.isArray(sources) ) {
     for ( const [docId, identifier] of Object.entries(sources) ) if ( !validateSources({ [docId]: identifier }).length ) goodSources[docId] = identifier;
   }
+  // §579: aliases, pair by pair like the sources. A foreign identifier the engine ships content for is never redirected.
+  const goodAliases = {};
+  const rejectedAliases = checkAliases(aliases ?? {});
+  if ( aliases && (typeof aliases === "object") && !Array.isArray(aliases) ) {
+    for ( const [alias, target] of Object.entries(aliases) ) {
+      if ( !rejectedAliases.some(e => e.startsWith(`aliases.${alias}:`)) ) goodAliases[alias] = target;
+    }
+  }
+  const others = registeredAliases();
+  delete others[source];
+  const conflicts = aliasConflicts(goodAliases, others);
   registerSources(source, goodSources);
+  registerAliases(source, goodAliases);
   registerTable(source, accepted);
+  const aliasesWithoutContent = Object.entries(goodAliases).filter(([, target]) => !(target in CONTENT)).map(([alias]) => alias);
+  if ( rejectedAliases.length ) console.error(`${MODULE_ID} | content from ${source}: aliases rejected`, rejectedAliases);
+  if ( conflicts.length ) console.warn(`${MODULE_ID} | content from ${source}: aliases also given by another table (the last registered wins)`, conflicts);
   if ( Object.keys(rejected).length ) console.error(`${MODULE_ID} | content from ${source}: entries rejected`, rejected);
   if ( rejectedSources.length ) console.error(`${MODULE_ID} | content from ${source}: sources rejected`, rejectedSources);
   log(`content: ${Object.keys(accepted).length} entry(ies)${Object.keys(goodSources).length ? `, ${Object.keys(goodSources).length} source(s)` : ""} registered by ${source}`);
-  return { source, accepted: Object.keys(accepted), rejected, sources: Object.keys(goodSources), rejectedSources };
+  return { source, accepted: Object.keys(accepted), rejected, sources: Object.keys(goodSources), rejectedSources,
+    aliases: Object.keys(goodAliases), rejectedAliases, aliasConflicts: conflicts, aliasesWithoutContent };
 }
+
+/** §579: the errors of an alias table, the engine's own identifiers included: one it ships content for cannot be an alias. */
+const checkAliases = aliases => validateAliases(aliases, { reserved: id => id in SHIPPED });
 
 /** À `setup` : les autres modules donnent leur contenu par le hook, s'ils ne l'ont pas déjà fait par l'API. */
 function collectExternal() {
@@ -112,11 +148,39 @@ export const contentApi = Object.freeze({
   of: contentOf,
   identifierOf,
   inspect,
+  /**
+   * `verdict(item)`: what the engine reads for an item, layer by layer, and who brings each rule (adapter/verdict.mjs). It says
+   * what is declared, never that it was played.
+   */
+  verdict: verdictOf,
+  /**
+   * `readText({ html | text, language?, header?, activities?, effects?, entry?, recipes? })`: the on-demand text reader
+   * (core/spell-text.mjs) — the mechanics a description asks for, each with the fragment it was read from, how sure the reading
+   * is and what the engine has for it (a recipe, a key no recipe writes yet, dnd5e's data, nothing). Pure: it reads, it proposes,
+   * it changes nothing. Rules are read in English only; the result says which language and markup it read.
+   */
+  readText,
+  /**
+   * `reading(item, { language? })`: `readText` on a living item (its untranslated text when a translation module kept it), beside
+   * its verdict: `{ reading, verdict, view, source }` — `view.status` is "automated", "partial", "notAutomated" or "nothingRead".
+   * Computed when called, never in play, never cached.
+   */
+  reading: readingOf,
+  /**
+   * `textFingerprint(item)`: the fingerprint of the text a reading of this item would be made from (the same as
+   * `reading(item).reading.fingerprint`), without reading it — to tell that the text a stored draft came from has changed.
+   */
+  textFingerprint: textFingerprintOf,
   /** Les erreurs d'une entrée de contenu (`string[]`, vide = valide), contre le schéma `core/content/entry.mjs`. Ne change rien. */
   validate: entry => validateEntry(entry, { facts: KNOWN_FACTS }),
   /** §277 : les erreurs d'une table de sources `{ id de document: identifiant }` (vide = valide). */
   validateSources,
-  /** `register(source, table, { sources? })` : le contenu d'un autre module (voir l'en-tête de runtime/content.mjs). */
+  /**
+   * §579: the errors of an alias table `{ foreign identifier: engine identifier }` (empty = valid) — shape, chains, and a foreign
+   * identifier the engine ships content for.
+   */
+  validateAliases: checkAliases,
+  /** `register(source, table, { sources?, aliases? })` : le contenu d'un autre module (voir l'en-tête de runtime/content.mjs). */
   register: registerExternal,
   /** `unregister(source)` : retire la table d'un module, et ses sources. */
   unregister: unregisterTable,
@@ -124,6 +188,8 @@ export const contentApi = Object.freeze({
   registered: registeredTables,
   /** §277 : `{ source: { id de document: identifiant } }` : les sources que d'autres modules ont enregistrées. */
   sources: registeredSources,
+  /** §579: `{ source: { foreign identifier: engine identifier } }`: the aliases other modules registered. */
+  aliases: registeredAliases,
   /**
    * §114 : les recettes — les briques du schéma dites pour un outil sans code (core/recipes.mjs). `build(recettes, { identifier,
    * base })` rend `{ entry, errors }` ; l'entrée se valide ensuite par `validate`, comme tout contenu.

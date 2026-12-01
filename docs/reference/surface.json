@@ -136,6 +136,7 @@
     "lights.execute",
     "lights.item",
     "lights.list",
+    "lights.native.appearance",
     "lights.native.canReach",
     "lights.native.config",
     "lights.native.execute",

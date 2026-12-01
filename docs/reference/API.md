@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-384 fonctions dans 36 groupes, relevées sur l'objet réel du module chargé. La description est le
+385 fonctions dans 36 groupes, relevées sur l'objet réel du module chargé. La description est le
 commentaire de la fonction dans le code (début seulement) ; le fichier est relatif à `module/scripts/`. Les valeurs non
 fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de test du connecteur, MJ seulement.
 
@@ -243,13 +243,14 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.lights.execute` | `(item, action, { token=null, privateName=false }={})` | `runtime/lights.mjs` | Exécute une action chez un seul fournisseur après vérification des droits et de l'état. |
 | `api.lights.item` | `(item)` | `runtime/lights.mjs` | Lit une source selon son fournisseur, avec la même forme pour la barre et l'inventaire. |
 | `api.lights.list` | `(actor)` | `runtime/lights.mjs` | Liste les sources d'un acteur par leur identifiant d'objet embarqué. |
+| `api.lights.native.appearance` | `(actor)` | `adapter/carried-lights.mjs` | Apparence de la source portée active, sans parcourir le contenu de l'inventaire. |
 | `api.lights.native.canReach` | `(token, source)` | `runtime/lights.mjs` | Vérifie la distance de ramassage et le niveau des deux tokens. |
 | `api.lights.native.config` | `(profile, down, scene)` | `adapter/carried-lights.mjs` | Un profil reste dans son unité de référence jusqu'à la création de la source dans une scène. |
 | `api.lights.native.execute` | `(item, action, { token=null, privateName=false, profile }={})` | `runtime/lights.mjs` | Applique la commande à l'effet natif Foundry, avec un éventuel profil fourni par une extension. |
 | `api.lights.native.freeHands` | `(actor, except=null)` | `runtime/lights.mjs` | Compte les mains réellement libres, en ignorant l'objet que le porteur veut prendre. |
 | `api.lights.native.profile` | `(item)` | `adapter/carried-lights.mjs` | La lumière d'une source portée (lampe, lanterne, torche, bougie), ou null. |
 | `api.lights.native.read` | `(item, profile=carriedLightOf(item))` | `adapter/carried-lights.mjs` | L'état d'une source pour l'interface : allumée ou non, temps restant, combustible. |
-| `api.lights.native.receive` | `(item, token, { profile, down, left })` | `adapter/carried-lights.mjs` | Reprend une unité dont le combustible est déjà chargé, sans chercher de flasque. |
+| `api.lights.native.receive` | `(item, token, { profile, down, left, lit=true })` | `adapter/carried-lights.mjs` | Reprend une unité dont le combustible est déjà chargé, sans chercher de flasque. |
 | `api.lights.native.release` | `(item, token, snapshot)` | `adapter/carried-lights.mjs` | Retire une unité allumée de l'inventaire après création de sa source au sol. |
 | `api.lights.native.snapshot` | `(item)` | `adapter/carried-lights.mjs` | Source et combustible d'une seule unité allumée, prêts à être déposés. |
 | `api.lights.provider` | `(item)` | `runtime/lights.mjs` | Identifiant du fournisseur responsable d'un objet. |

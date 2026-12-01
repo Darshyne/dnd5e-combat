@@ -168,7 +168,7 @@ export function menuEntriesFor(target) {
   const doc = target?.document ?? target;
   if ( !doc?.parent || (me && doc.parent !== me.parent) ) return [];
   const hostile = !!(me && doc !== me && hostileTo(me, doc));
-  const raw = !me ? (doc.actor?.isOwner ? withNeighbourEntries([], doc, doc, false) : [])
+  const raw = !me ? (doc.actor?.isOwner || (!doc.actor && game.user.isGM) ? withNeighbourEntries([], doc, doc, false) : [])
     : (doc === me) ? selfEntries(me) : withNeighbourEntries(tokenEntries(me, doc, { aggressive: hostile }), me, doc, hostile);
   // §411 : `refused` — la raison d'une attaque que la fenêtre de légalité dira (l'entrée reste cliquable : on peut forcer).
   return raw.filter(e => !e.hint).map(e => {

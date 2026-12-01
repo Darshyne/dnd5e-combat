@@ -11,6 +11,7 @@ import { lightUpRegion, followRegion, extinguishRegion, addEffectLight, placeLig
   carriedLightSnapshot, heldItems, lightEnchantmentActivity, receiveCarriedLight, releaseCarriedLight,
   replaceableLights } from "../adapter/lights.mjs";
 import { areAdjacent } from "../adapter/conditions.mjs";
+import { carriedAppearanceOf } from "../adapter/carried-lights.mjs";
 import { readUnitFactors } from "../adapter/units.mjs";
 import { burnParts, handsOf } from "../core/light.mjs";
 import { concentrationEffectOf } from "../adapter/concentration.mjs";
@@ -19,7 +20,7 @@ import { invalidateVision } from "../adapter/vision.mjs";
 import { veilOnCreate, veilExisting, unveil, isRevealEffect } from "../adapter/reveal.mjs";
 import { route } from "./router.mjs";
 import { enqueue } from "./queue.mjs";
-import { log, loc, notice, viaActiveGM, say, locEsc } from "./shared.mjs";
+import { log, loc, notice, viaActiveGM, say, locEsc, esc } from "./shared.mjs";
 import { relaunchUse } from "./relaunch.mjs";
 
 export const EXTINGUISH_QUERY = `${MODULE_ID}.extinguish`;
@@ -75,13 +76,45 @@ export function burnLabel(seconds) {
   return h ? loc("Lumiere.DureeH", { h, m: String(m).padStart(2, "0") }) : loc("Lumiere.DureeM", { m });
 }
 
+function carriedLightCard(token, actor, key, data, flags) {
+  const whisper = game.users.filter(user => user.isGM || (!token?.hidden && actor?.testUserPermission(user, "OWNER"))).map(user => user.id);
+  return say(token ? { token } : { actor }, locEsc(`Lumiere.Chat.${key}`, { tokenName: token?.name ?? actor?.name, ...data }), flags, { whisper })
+    .catch(error => log(`light chat: ${error}`));
+}
+
+function carriedExtinguished(item, token, left) {
+  if ( Number.isFinite(left) ) return carriedLightCard(token, item.actor, "Extinguished",
+    { sourceName: item.name, remainingMinutes: Math.ceil(left / 60) });
+}
+
+async function chooseLightFuel(item, choices) {
+  const rows = choices.map(({ item: fuel, seconds }, index) => {
+    const { h, m } = burnParts(seconds);
+    const time = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    return `<label class="flexrow"><input type="radio" name="fuel" value="${index}">
+      <img src="${esc(fuel.img)}" alt="" width="26" height="26" style="flex:none">
+      <span>${esc(fuel.name)} ×${Number(fuel.system.quantity ?? 1)}</span><time style="flex:none">${time}</time></label>`;
+  });
+  const index = await foundry.applications.api.DialogV2.wait({
+    classes: ["das-themed"],
+    window: { title: loc("Lumiere.Fuel.Choose", { item: item.name }) },
+    content: `<div>${rows.join("")}</div>`,
+    buttons: [
+      { action: "cancel", label: loc("Lumiere.Fuel.LeaveOff"), default: true, callback: () => null },
+      { action: "refill", label: loc("Lumiere.Fuel.Use"), callback: (_event, button) => new FormData(button.form).get("fuel") }
+    ],
+    rejectClose: false
+  });
+  return index == null ? null : choices[index];
+}
+
 /**
  * §121 : allumer ou éteindre une source portée (`on` absent : l'inverse de son état), sur le client du porteur — activité de
  * la source, boîte à amadou, menu de l'inventaire, HUD. Le porteur voit ce qui s'est passé au-dessus de son token.
  * @returns {Promise<{changed: boolean, lit?: boolean, left?: number|null, refilled?: string|null, reason?: string}>}
  */
 async function toggleNative(item, on, given, { privateName=false, profile }={}) {
-  const result = await setCarriedLight(item, on, given, profile);
+  const result = await setCarriedLight(item, on, given, profile, { chooseFuel: choices => chooseLightFuel(item, choices) });
   const token = tokenOf(item.actor, given);
   if ( result.reason === "noFuel" ) {
     notice(token, loc("Lumiere.PasDeCombustible", { item: item.name }));
@@ -97,6 +130,12 @@ async function toggleNative(item, on, given, { privateName=false, profile }={}) 
   if ( result.refilled ) notice(token, loc("Lumiere.Recharge", { item: item.name, fuel: result.refilled }), "gain");
   if ( privateName ) lightFeedback(token, "Menu.EffetRetire", {}, "ended");
   else lightFeedback(token, result.lit ? "Lumiere.Allumee" : "Lumiere.Eteinte", { item: item.name, left }, result.lit ? "gain" : "ended");
+  if ( result.refilled ) await carriedLightCard(token, item.actor, "Refilled", { sourceName: item.name, fuelName: result.refilled });
+  if ( !result.lit ) await carriedExtinguished(item, token, result.left);
+  for ( const id of result.replaced ?? [] ) {
+    const previous = item.actor.items.get(id);
+    if ( previous ) await carriedExtinguished(previous, token, carriedLightState(previous)?.left);
+  }
   log(`${item.actor.name}: ${item.name} ${result.lit ? "lit" : "put out"}${Number.isFinite(result.left) ? ` (${Math.round(result.left / 60)} min left)` : ""}${result.refilled ? `, refilled with ${result.refilled}` : ""}`);
   return result;
 }
@@ -251,7 +290,11 @@ export function registerLightProviders() {
     const left = remainingOf(effect);
     if ( Number.isFinite(left) && (left <= 0) ) return onBurnOut(effect);
     const kept = await rememberBurn(effect);
-    if ( kept !== null ) log(`${effect.parent?.name}: ${effect.name} put out by hand, ${Math.round(kept / 60)} min left`);
+    if ( kept !== null ) {
+      const actor = effect.parent;
+      await carriedLightCard(tokenOf(actor), actor, "Extinguished", { sourceName: effect.name, remainingMinutes: Math.ceil(kept / 60) });
+      log(`${actor?.name}: ${effect.name} put out by hand, ${Math.round(kept / 60)} min left`);
+    }
   }, { executor: true, label: "light source: remaining time not kept" });
   route("deleteItem", async item => {
     const n = await dropCarriedLight(item);
@@ -289,6 +332,7 @@ export const lightsApi = Object.freeze({ registerProvider, provider: lightProvid
     profile: carriedLightOf,
     /** Renvoie l'état de la source Foundry avec le profil de référence fourni. */
     read: carriedLightState,
+    appearance: carriedAppearanceOf,
     execute: executeNativeLight,
     config: carriedLightConfig,
     snapshot: carriedLightSnapshot,
@@ -329,9 +373,8 @@ async function onBurnOut(effect) {
   const key = done.empty ? "Lumiere.Vide" : done.consumed ? "Lumiere.Consumee" : "Lumiere.Eteinte";
   const data = { item: done.item, name: actor?.name ?? "", left: "" };
   notice(tokenOf(actor), loc(key, data), "ended");
-  const owners = game.users.filter(u => u.isGM || (actor && actor.testUserPermission(u, "OWNER"))).map(u => u.id);
-  await say({ actor }, locEsc(key, data),
-    { burnOut: { item: done.item, consumed: done.consumed } }, { whisper: owners });
+  await carriedLightCard(tokenOf(actor), actor, done.empty ? "Empty" : done.consumed ? "BurnedOut" : "FuelSpent",
+    { sourceName: done.item }, { burnOut: { item: done.item, consumed: done.consumed } });
   log(`${actor?.name}: ${done.item} burnt out${done.consumed ? (done.gone ? " (last one, removed)" : " (one fewer)") : done.empty ? " (empty)" : " (kept)"}`);
 }
 

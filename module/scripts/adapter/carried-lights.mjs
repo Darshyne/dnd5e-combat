@@ -15,6 +15,7 @@ import { toGridUnits } from "./lights.mjs";
 const CARRIED_FLAG = "carriedLightOf";
 /** §121 : sur l'item, le temps qui restait (secondes) quand on l'a éteinte ; absent : neuve (torche) ou remplie (lampe). */
 const BURN_FLAG = "burnLeft";
+const CAPACITY_FLAG = "burnCapacity";
 /** §346 : sur l'effet de lumière, le capuchon baissé. */
 const HOOD_FLAG = "hooded";
 const PROFILE_FLAG = "carriedLightProfile";
@@ -40,6 +41,17 @@ export const carriedLightsOf = actor => (actor?.items ?? []).filter(i => carried
 
 /** Est-ce l'effet d'une source portée ? Rend l'uuid de la source, ou null. */
 export const carriedSourceOf = effect => effect?.getFlag?.(MODULE_ID, CARRIED_FLAG) ?? null;
+
+/** Apparence de la source portée active, sans parcourir le contenu de l'inventaire. */
+export function carriedAppearanceOf(actor) {
+  for ( const effect of actor?.effects ?? [] ) {
+    if ( effect.active && carriedSourceOf(effect) ) {
+      const style = effect.getFlag(MODULE_ID, PROFILE_FLAG)?.appearance;
+      if ( style ) return style;
+    }
+  }
+  return null;
+}
 
 /** Le temps qu'il reste à l'effet allumé (secondes), d'après la durée que le cœur V14 tient à jour ; null sans durée. */
 export function remainingOf(effect) {
@@ -92,6 +104,26 @@ export function fuelOf(actor, identifier) {
   return (actor?.items ?? []).find(i => (identifierOf(i).id === identifier) && ((i.system.quantity ?? 1) > 0)) ?? null;
 }
 
+function fuelChoices(actor, sourceItem, rule, seconds) {
+  const fuels = rule.fuels ?? [{ identifier: rule.fuel, seconds }];
+  const choices = [];
+  for ( const item of actor.items ) {
+    if ( item === sourceItem || !(Number(item.system.quantity ?? 1) > 0) ) continue;
+    const identifier = identifierOf(item).id;
+    const source = item._stats?.compendiumSource ?? item.flags?.dnd5e?.sourceId;
+    for ( const fuel of fuels ) {
+      if ( Number.isFinite(fuel.seconds) && fuel.seconds > 0 && (fuel.identifier === identifier || (source && fuel.uuid === source))
+        && !choices.some(choice => choice.item === item && choice.seconds === fuel.seconds) ) choices.push({ item, seconds: fuel.seconds });
+    }
+  }
+  return choices;
+}
+
+async function saveReserve(item, left, profile) {
+  await item.setFlag(MODULE_ID, BURN_FLAG, left);
+  if ( profile?.fuels ) await item.setFlag(MODULE_ID, CAPACITY_FLAG, burnSeconds(profile.burn));
+}
+
 /** Une unité de moins : la quantité baisse, l'item part à la dernière. Rend true s'il a été retiré. */
 async function spendOne(item) {
   const quantity = Number(item.system.quantity ?? 1);
@@ -107,11 +139,13 @@ export function carriedLightState(item, profile=carriedLightOf(item)) {
   if ( !rule ) return null;
   const fuel = rule.fuel ? fuelOf(item.actor, rule.fuel) : null;
   const stored = item.getFlag(MODULE_ID, BURN_FLAG);
-  const left = effect ? remainingOf(effect) : Number.isFinite(stored) ? stored : burnSeconds(rule.burn);
+  const full = effect ? burnSeconds(rule.burn) : item.getFlag(MODULE_ID, CAPACITY_FLAG) ?? burnSeconds(rule.burn);
+  const left = effect ? remainingOf(effect) : Number.isFinite(stored) ? stored : full;
   return { uuid: item.uuid, name: item.name, img: item.img, lit: !!effect, left, effect: effect?.uuid,
     hood: rule.hooded ? hoodedDown(item) : null, enchanted: !!rule.whileEnchanted,
     canIgnite: !rule.whileEnchanted || !!lightEnchantmentActivity(item, rule.whileEnchanted),
-    full: burnSeconds(rule.burn), fuel: rule.fuel ? { identifier: rule.fuel, name: fuel?.name ?? null, quantity: Number(fuel?.system.quantity ?? 0) } : null };
+    full, appearance: rule.appearance ?? null,
+    fuel: rule.fuel ? { identifier: rule.fuel, name: fuel?.name ?? null, quantity: Number(fuel?.system.quantity ?? 0) } : null };
 }
 
 /**
@@ -121,15 +155,15 @@ export function carriedLightState(item, profile=carriedLightOf(item)) {
  * d'huile au porteur. Éteindre note sur l'item le temps restant, que le rallumage reprend.
  * @returns {Promise<{changed: boolean, lit?: boolean, left?: number|null, refilled?: string|null, reason?: string}>}
  */
-export async function setCarriedLight(item, on, token=null, profile=carriedLightOf(item)) {
-  const rule = carriedLightEffect(item)?.getFlag(MODULE_ID, PROFILE_FLAG) ?? profile;
+export async function setCarriedLight(item, on, token=null, profile=carriedLightOf(item), { chooseFuel }={}) {
+  let rule = carriedLightEffect(item)?.getFlag(MODULE_ID, PROFILE_FLAG) ?? profile;
   const actor = item?.actor;
   if ( !rule || !actor?.items.has(item.id) ) return { changed: false, reason: "notLight" };
   const lit = carriedLightEffect(item);
   if ( !on ) {
     if ( !lit ) return { changed: false, reason: "alreadyOut" };
     const left = remainingOf(lit);
-    if ( Number.isFinite(left) ) await item.setFlag(MODULE_ID, BURN_FLAG, left);
+    if ( Number.isFinite(left) ) await saveReserve(item, left, rule);
     await lit.delete({ animate: false, [MODULE_ID]: { putOut: true } });
     if ( actor.effects.has(lit.id) ) return { changed: false, reason: "stillLit" };
     await stowIfLit(item);
@@ -143,9 +177,24 @@ export async function setCarriedLight(item, on, token=null, profile=carriedLight
     const held = heldItems(actor, item, replacing);
     if ( handsOf(held).free < 1 ) return { changed: false, reason: "noHand", held: held.map(h => h.name) };
   }
-  const full = burnSeconds(rule.burn);
-  const fuel = rule.fuel ? fuelOf(actor, rule.fuel) : null;
-  const plan = lightPlan({ stored: item.getFlag(MODULE_ID, BURN_FLAG), full, fuel: !!rule.fuel, hasFuel: !!fuel });
+  let full = burnSeconds(rule.burn);
+  const stored = item.getFlag(MODULE_ID, BURN_FLAG);
+  const capacity = item.getFlag(MODULE_ID, CAPACITY_FLAG);
+  let fuel = null;
+  if ( rule.fuel && (stored === 0) ) {
+    const choices = fuelChoices(actor, item, rule, full);
+    if ( !choices.length ) return { changed: false, reason: "noFuel", fuel: rule.fuel };
+    const chosen = chooseFuel ? await chooseFuel(choices) : choices[0];
+    if ( !chosen ) return { changed: false, reason: "cancelled" };
+    if ( !actor.items.has(item.id) || carriedLightEffect(item) ) return { changed: false, reason: "unavailable" };
+    if ( !choices.includes(chosen) || !actor.items.has(chosen.item.id) || !(Number(chosen.item.system.quantity ?? 1) > 0) ) {
+      return { changed: false, reason: "noFuel", fuel: rule.fuel };
+    }
+    fuel = chosen.item;
+    full = chosen.seconds;
+  } else if ( stored > 0 && Number.isFinite(capacity) ) full = capacity;
+  if ( rule.fuels && Number.isFinite(full) ) rule = { ...rule, burn: { value: full, units: "second" } };
+  const plan = lightPlan({ stored, full, fuel: !!rule.fuel, hasFuel: !!fuel });
   if ( !plan.ok ) return { changed: false, reason: plan.reason, fuel: rule.fuel };
   const snapshots = replacing.map(previous => {
     const effect = carriedLightEffect(previous);
@@ -165,7 +214,10 @@ export async function setCarriedLight(item, on, token=null, profile=carriedLight
       if ( !off.changed ) throw new Error("The previous light could not be put out");
       if ( previous.system.equipped ) await previous.update({ "system.equipped": false });
     }
-    if ( plan.refill ) await spendOne(fuel);
+    if ( plan.refill ) {
+      if ( !actor.items.has(fuel.id) || !(Number(fuel.system.quantity ?? 1) > 0) ) throw new Error("The selected fuel is no longer available");
+      await spendOne(fuel);
+    }
     if ( item.getFlag(MODULE_ID, BURN_FLAG) !== undefined ) await item.unsetFlag(MODULE_ID, BURN_FLAG);
   } catch ( error ) {
     if ( newEffect ) await newEffect.delete({ animate: false, [MODULE_ID]: { putOut: true } });
@@ -245,6 +297,7 @@ export function carriedLightSnapshot(item) {
   data.system.equipped = false;
   data.system.container = null;
   delete data.flags?.[MODULE_ID]?.[BURN_FLAG];
+  delete data.flags?.[MODULE_ID]?.[CAPACITY_FLAG];
   delete data.flags?.[MODULE_ID]?.[EQUIPPED_FLAG];
   return { item: data, profile, down: hoodedDown(item), left, full: burnSeconds(profile.burn) };
 }
@@ -261,7 +314,8 @@ export async function releaseCarriedLight(item, token, snapshot) {
   try {
     if ( quantity === 1 ) await item.delete();
     else {
-      const patch = { "system.quantity": quantity - 1, [`flags.${MODULE_ID}.-=${BURN_FLAG}`]: null };
+      const patch = { "system.quantity": quantity - 1, [`flags.${MODULE_ID}.-=${BURN_FLAG}`]: null,
+        [`flags.${MODULE_ID}.-=${CAPACITY_FLAG}`]: null };
       if ( item.getFlag(MODULE_ID, EQUIPPED_FLAG) ) {
         patch["system.equipped"] = false;
         patch[`flags.${MODULE_ID}.-=${EQUIPPED_FLAG}`] = null;
@@ -279,10 +333,10 @@ export async function releaseCarriedLight(item, token, snapshot) {
 }
 
 /** Reprend une unité dont le combustible est déjà chargé, sans chercher de flasque. */
-export async function receiveCarriedLight(item, token, { profile, down, left }) {
+export async function receiveCarriedLight(item, token, { profile, down, left, lit=true }) {
   if ( !item.actor?.isOwner ) throw new Error("Cannot receive carried light");
-  if ( left === 0 || handsOf(heldItems(item.actor, item)).free < 1 ) {
-    if ( Number.isFinite(left) ) await item.setFlag(MODULE_ID, BURN_FLAG, left);
+  if ( !lit || left === 0 || handsOf(heldItems(item.actor, item)).free < 1 ) {
+    if ( Number.isFinite(left) ) await saveReserve(item, left, profile);
     return false;
   }
   await item.update({ "system.equipped": true, [`flags.${MODULE_ID}.${EQUIPPED_FLAG}`]: true });
@@ -329,7 +383,7 @@ export async function rememberBurn(effect) {
   const item = fromUuidSync(carriedSourceOf(effect) ?? "", { strict: false });
   const left = remainingOf(effect);
   if ( !item || !Number.isFinite(left) ) return null;
-  await item.setFlag(MODULE_ID, BURN_FLAG, left);
+  await saveReserve(item, left, effect.getFlag(MODULE_ID, PROFILE_FLAG));
   await stowIfLit(item);
   return left;
 }

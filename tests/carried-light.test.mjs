@@ -3,7 +3,7 @@ import { burnSeconds, lightPlan, burnoutPlan, burnParts, handsOf } from "../modu
 import { validateEntry } from "../module/scripts/core/content.mjs";
 import { GEAR } from "../module/scripts/content/gear.mjs";
 import { burnOut, carriedLightConfig, receiveCarriedLight, remainingOf, setCarriedLight } from "../module/scripts/adapter/carried-lights.mjs";
-import { lightsApi } from "../module/scripts/runtime/lights.mjs";
+import { executeNativeLight, lightsApi } from "../module/scripts/runtime/lights.mjs";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -173,6 +173,56 @@ describe("profils et transfert de lumières portées", () => {
     expect(item.update).not.toHaveBeenCalled();
     expect(await burnOut(effect)).toMatchObject({ consumed: true, gone: false });
     expect(item.update).toHaveBeenCalledWith({ "system.quantity": 1 });
+  });
+
+  it("avertit si la lanterne est vide et annonce la recharge et l’extinction dans le chat", async () => {
+    const format = (key, data) => `${key} ${data.sourceName ?? data.item} ${data.fuelName ?? ""}`;
+    const warn = vi.fn();
+    const create = vi.fn(async () => {});
+    vi.stubGlobal("game", { time: { worldTime: 50 }, i18n: { format, localize: key => key },
+      users: [{ isGM: true, id: "gm" }] });
+    vi.stubGlobal("ui", { notifications: { warn } });
+    vi.stubGlobal("foundry", { utils: { escapeHTML: value => value } });
+    vi.stubGlobal("CONFIG", { DND5E: { movementUnits: {} } });
+    vi.stubGlobal("canvas", { scene: { grid: { units: "ft" } } });
+    vi.stubGlobal("ChatMessage", { implementation: { create, getSpeaker: () => ({}) } });
+    const effects = [];
+    effects.has = id => effects.some(effect => effect.id === id);
+    const actor = { name: "Séra", isOwner: true, effects, items: [],
+      async createEmbeddedDocuments(_type, [source]) {
+        const effect = { id: "glow", duration: source.duration, start: { time: 50 },
+          getFlag: (scope, key) => source.flags[scope]?.[key],
+          async delete() { effects.splice(effects.indexOf(effect), 1); } };
+        effects.push(effect);
+        return [effect];
+      }
+    };
+    const flags = new Map([["burnLeft", 0]]);
+    const item = { id: "lantern", uuid: "Actor.a.Item.lantern", name: "Lanterne", actor,
+      system: { identifier: "lantern-hooded", quantity: 1, equipped: true }, getFlag: (_scope, key) => flags.get(key),
+      setFlag: async (_scope, key, value) => flags.set(key, value), unsetFlag: async (_scope, key) => flags.delete(key) };
+    actor.items.push(item);
+    actor.items.has = id => actor.items.some(entry => entry.id === id);
+    const profile = { ...GEAR["lantern-hooded"].carriedLight,
+      fuels: [{ identifier: "oil", seconds: 21600 }, { identifier: "oil", seconds: 28800 }] };
+    expect(await executeNativeLight(item, "on", { profile })).toMatchObject({ changed: false, reason: "noFuel" });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("Lumiere.PasDeCombustible"));
+    const oil = { id: "oil", name: "Huile", system: { identifier: "oil", quantity: 1 }, delete: vi.fn() };
+    actor.items.push(oil);
+    const wait = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce("1");
+    foundry.applications = { api: { DialogV2: { wait } } };
+    expect(await executeNativeLight(item, "on", { profile })).toMatchObject({ changed: false, reason: "cancelled" });
+    expect(oil.delete).not.toHaveBeenCalled();
+    expect(await executeNativeLight(item, "on", { profile })).toMatchObject({ changed: true, refilled: "Huile", left: 28800 });
+    expect(wait.mock.calls[0][0].content).toContain("06:00");
+    expect(wait.mock.calls[0][0].content).toContain("08:00");
+    expect(oil.delete).toHaveBeenCalledOnce();
+    expect(await executeNativeLight(item, "off", { profile })).toMatchObject({ changed: true, lit: false });
+    expect(create.mock.calls.map(([message]) => message.content)).toEqual([
+      expect.stringContaining("Chat.Refilled Lanterne Huile"), expect.stringContaining("Chat.Extinguished Lanterne")
+    ]);
+    expect(await executeNativeLight(item, "on", { profile })).toMatchObject({ changed: true, left: 28800, refilled: null });
+    expect(wait).toHaveBeenCalledTimes(2);
   });
 
   it("reprend une lanterne allumée sans chercher d'huile et la range si les mains sont prises", async () => {

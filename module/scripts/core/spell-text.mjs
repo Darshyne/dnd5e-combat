@@ -17,7 +17,7 @@
 import { readEndings, monsterPushes } from "./monster-text.mjs";
 import { RECIPES } from "./recipes.mjs";
 import { normalizeText, detectLanguage, detectDamage, fingerprint, sentencesOf } from "./text/normalize.mjs";
-import { alternation, keyOf } from "./text/lexicon.mjs";
+import { alternation, keyOf, tidyFormula as tidy } from "./text/lexicon.mjs";
 import { readHeader } from "./text/header.mjs";
 import { readSaves, readAttacks, readDamage, readAreas, readHalf, readHealing, readUpcast, readCantripScaling } from "./text/statements.mjs";
 import { brickFor, declaredIn } from "./text/bricks.mjs";
@@ -40,7 +40,6 @@ const CUES = /\bsav(?:e|es|ing throw)\b|\bdamage\b|\bcondition\b|\bAdvantage\b|\
 /** Sentences that only finish a rule read in the sentence before: never reported as not understood. */
 const TAILS = /^On a successful save, the spell ends(?: on (?:that|the) (?:creature|target))?\.?$|^On a failed save, the spell continues\.?$|\bmakes this save only once per turn\b/i;
 
-const tidy = formula => String(formula).replace(/\s+/g, "").replace(/([+-])/g, " $1 ");
 
 /**
  * The rule readers. Each takes a sentence and its context and returns mechanics `{ kind, values, confidence, fragment? }`
@@ -167,7 +166,11 @@ const RULE_READERS = [
   // Whoever hits the bearer takes damage.
   function retaliation(s) {
     const m = new RegExp(String.raw`\bcreature (?:that |who )?(?:hits|strikes) you with a melee attack(?: roll)?[^.]*?\btakes (${DICE}) (${TYPE}) damage\b`, "i").exec(s);
-    return m ? [{ kind: "retaliation", values: { formula: tidy(m[1]).trim(), damageType: m[2].toLowerCase(), carrier: "effect", meleeOnly: true }, confidence: "guess" }] : [];
+    if ( m ) return [{ kind: "retaliation", values: { formula: tidy(m[1]).trim(), damageType: m[2].toLowerCase(), carrier: "effect", meleeOnly: true }, confidence: "guess" }];
+    // A creature's trait, said in the third person: "A creature that touches the hound or hits it with a melee attack while
+    // within 5 feet of it takes 3 (1d6) Fire damage." The feature itself carries it (the touch is left to the text).
+    const npc = new RegExp(String.raw`\b(?:a|any) creature (?:that |who )?(?:touches (?:it|the [a-z]+(?: [a-z]+)?) or )?(?:hits|strikes) (?:it|the [a-z]+(?: [a-z]+)?) with a melee attack(?: roll)?[^.]*?\btakes (?:\d+ \()?(${DICE})\)? (${TYPE}) damage\b`, "i").exec(s);
+    return npc ? [{ kind: "retaliation", values: { formula: tidy(npc[1]).trim(), damageType: npc[2].toLowerCase(), carrier: "item", meleeOnly: true }, confidence: "guess" }] : [];
   },
 
   // Only some creature types can be targeted.

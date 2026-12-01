@@ -13,8 +13,9 @@ import { contentOf, identifierOf } from "./content.mjs";
 import { carriedLightOf, carriedLightEffect } from "./carried-lights.mjs";
 import { pendingMetamagic } from "./metamagic.mjs";
 import { isSpellCast } from "./scrolls.mjs";
-import { somaticBlocked, handsCheckedFor, spellWeaponGrip } from "../core/hands.mjs";
-import { traceRuleOf } from "./traces.mjs";
+import { somaticBlocked, handsCheckedFor, spellWeaponGrip, stackHands } from "../core/hands.mjs";
+import { traceRuleOf, spellWeapons } from "./traces.mjs";
+import { grapplingMarksOf, grapplesByHand } from "./grapple.mjs";
 
 /** Réglage de monde : à qui s'applique le contrôle des mains — "pc" (défaut), "all", "off". */
 export const SOMATIC_HANDS_SETTING = "somaticHands";
@@ -40,22 +41,51 @@ function sourceId(item) {
 }
 
 /**
- * Ce que l'acteur tient en main, pour incanter (core/hands.mjs `Held`).
+ * §592: the item ids in the hands of Combat UI's weapon set in hand (`[mainId, offId]`, its api `heldHands`), or null without it.
+ * @param {Actor5e} actor
+ */
+function uiHands(actor) {
+  try { return game.modules.get("darsh-dnd-ui")?.api?.heldHands?.(actor) ?? null; } catch { return null; }
+}
+
+/**
+ * Ce que l'acteur tient en main, pour incanter (core/hands.mjs `Held`). §592: a stack of two or more that Combat UI holds in both hands
+ * takes both (`stackHands`).
  * @param {Actor5e} actor
  */
 export function castingHands(actor) {
   const foci = heldFocusIds();
   const held = [];
+  let inSet;   // read once, when a stack is met
   for ( const item of actor?.items ?? [] ) {
     if ( !item.system?.equipped ) continue;
     if ( item.type === "weapon" ) {
       if ( (item.system.type?.value === "natural") || (identifierOf(item).id === "unarmed-strike") ) continue;
       const props = item.system.properties;
-      held.push({ id: item.id, name: item.name, hands: props?.has?.("two") ? 2 : 1, twoHanded: !!props?.has?.("two"), focus: !!props?.has?.("foc"), armament: true });
+      const twoHanded = !!props?.has?.("two");
+      let hands = twoHanded ? 2 : 1;
+      if ( !twoHanded && ((Number(item.system.quantity) || 0) >= 2) ) hands = stackHands(item.id, item.system.quantity, inSet ??= uiHands(actor));
+      held.push({ id: item.id, name: item.name, hands, twoHanded, focus: !!props?.has?.("foc"), armament: true });
     }
     else if ( (item.type === "equipment") && (item.system.type?.value === "shield") ) held.push({ id: item.id, name: item.name, hands: 1, armament: true });
     else if ( carriedLightOf(item) && carriedLightEffect(item) ) held.push({ id: item.id, name: item.name, hands: 1 });
     else if ( foci.has(sourceId(item)) ) held.push({ id: item.id, name: item.name, hands: 1, focus: true });
+  }
+  return held;
+}
+
+/**
+ * §149, §584: everything that takes a hand, for the grip of a Versatile weapon — what is held for casting (`castingHands`: weapons,
+ * shield, lit light, held focus), plus a spell weapon in hand (Flame Blade, Produce Flame: its trace) and a creature grappled by hand.
+ * The casting check keeps `castingHands` alone: a spell weapon recast takes no new hand (§567), and the casting rules were not asked to
+ * change.
+ * @param {Actor5e} actor
+ */
+export function handsHeld(actor) {
+  const held = castingHands(actor);
+  for ( const w of spellWeapons(actor) ) held.push({ id: w.itemId, name: w.name, hands: 1 });
+  for ( const mark of grapplingMarksOf(actor) ) {
+    if ( grapplesByHand(mark) ) held.push({ id: mark.id, name: mark.name, hands: 1 });
   }
   return held;
 }

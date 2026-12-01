@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-366 fonctions dans 35 groupes, relevées sur l'objet réel du module chargé. La description est le
+371 fonctions dans 35 groupes, relevées sur l'objet réel du module chargé. La description est le
 commentaire de la fonction dans le code (début seulement) ; le fichier est relatif à `module/scripts/`. Les valeurs non
 fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de test du connecteur, MJ seulement.
 
@@ -115,13 +115,18 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.content.inspect` | `(actor)` | `adapter/content.mjs` | Pour l'inspection en jeu : ce que chaque item d'un acteur déclare, et d'où. |
 | `api.content.of` | `(item)` | `adapter/content.mjs` | L'entrée effective d'un item, couches combinées. `null` si rien n'est déclaré nulle part. @returns {{entry: object\|null, identifier: string\|null, layers: {module: boolean, world: boolean, item: boolean}}} |
 | `api.content.reading` | `(item, { language=null }={})` | `adapter/reading.mjs` | What an item's text asks for, read now: the description (the original English a translation module kept, when there is one), the mechanics understood in it, and for each whether the item's data or a rule the engine alre… |
+| `api.content.readStatBlock` | `(raw, { language=null }={})` | `core/text/statblock.mjs` | Reads a pasted stat block. @param {string} raw the pasted text (plain, Markdown or HTML) @param {{language?: string\|null}} [options] a hint ("en", "fr") used only when the text does not decide @returns {object} see the… |
+| `api.content.readsText` | `({ html="", identifier=null, name="", activities=[], effects=[] }={})` | `core/text/npc-feature.mjs` | @param {object} input @param {string} input.html the feature's description, as it will be on the item (its ENGLISH text: the layer reads English only) @param {string\|null} [input.identifier] the feature's identifier @pa… |
 | `api.content.readText` | `({ html=null, text=null, language=null, header=null, activities=[], effects=[], entry=null, recipes=RECIPES }={})` | `core/spell-text.mjs` | Read a text. @param {object} input @param {string} [input.html] an item's description (HTML, enrichers and all) — or @param {string} [input.text] a pasted text, with or without its header. @param {string} [input.languag… |
+| `api.content.recipes.all` | _données (31 clés)_ |  |  |
 | `api.content.recipes.build` | `(recipes=[], ctx={})` | `core/recipes.mjs` | L'entrée du schéma tirée d'une liste de recettes. Les déclencheurs s'ajoutent, `usageLimits` se fusionne par activité, une clé `unique` ne vient qu'une fois. `base` : une entrée existante sur laquelle construire (repris… |
 | `api.content.recipes.condition` | `(clauses=[], { at="condition", errors=[] }={})` | `core/recipes.mjs` | Une condition du moteur (core/triggers.mjs, `holds`) à partir de clauses `{ fact, arg?, not? }`, toutes requises. Aucune clause : `null` (pas de condition). Les problèmes vont dans `errors` (voir `issue`). |
 | `api.content.recipes.factOptions` | _données (4 clés)_ |  |  |
 | `api.content.recipes.facts` | _données (40 clés)_ |  |  |
 | `api.content.recipes.fieldKinds` | _liste (15)_ |  |  |
-| `api.content.recipes.list` | _données (31 clés)_ |  |  |
+| `api.content.recipes.firstFieldKinds` | _liste (11)_ |  |  |
+| `api.content.recipes.list` | _données (25 clés)_ |  |  |
+| `api.content.recipes.listFor` | `(kinds)` | `core/recipes.mjs` | The recipes whose every field is of a kind the caller can draw. @param {string[]} kinds the field kinds the tool draws @returns {Readonly<Record<string, object>>} |
 | `api.content.recipes.publicKeys` | _liste (32)_ |  |  |
 | `api.content.recipes.version` | _number_ |  |  |
 | `api.content.register` | `(source, table, { sources={}, aliases={} }={})` | `runtime/content.mjs` | Enregistre la table de contenu d'un autre module (voir l'en-tête). Validée entrée par entrée comme le contenu livré. @param {string} source L'id du module qui l'apporte. @param {Record<string, object>} table `{ identifi… |
@@ -134,7 +139,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.content.validate` | `(entry)` | `runtime/content.mjs` | Les erreurs d'une entrée de contenu (`string[]`, vide = valide), contre le schéma `core/content/entry.mjs`. Ne change rien. |
 | `api.content.validateAliases` | `(aliases)` | `runtime/content.mjs` | §579: the errors of an alias table, the engine's own identifiers included: one it ships content for cannot be an alias. |
 | `api.content.validateSources` | `(sources)` | `core/content/entry.mjs` | §277 : les erreurs d'une table de sources `{ id de document: identifiant }` — les correspondances qu'un module enregistre avec sa table (`api.content.register(source, table, { sources })`) pour des items qui n'ont pas d… |
-| `api.content.verdict` | `(item)` | `adapter/verdict.mjs` | What the engine reads for an item, layer by layer: NPC feature text, enchantment, shipped content, each table another module registered, world override, the item's own flags — and, with no rule at all, what its dnd5e da… |
+| `api.content.verdict` | `(item)` | `adapter/verdict.mjs` | What the engine reads for an item, layer by layer: NPC feature text, enchantment, shipped content, each table another module registered, world override, the item's own flags — what the engine handles for it in its own c… |
 | `api.content.version` | _number_ |  |  |
 | `api.content.world` | `()` | `adapter/content.mjs` | La surcouche du monde : `{ identifiant: entrée }`, tenue par le MJ. Ne pas modifier l'objet rendu : il est partagé. |
 
@@ -363,6 +368,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.mcp.removeItemEffect` | `({ actorId, itemId, effectId })` | `runtime/testing.mjs` | §346 : retire un effet d'un item de l'acteur (un enchantement appliqué). |
 | `api.mcp.reports` | `()` | `runtime/testing.mjs` | Les items signalés en partie par le MJ (SPEC §9.2), pour le bilan relu par Claude. |
 | `api.mcp.restoreItem` | `({ actorId, itemData })` | `runtime/testing.mjs` | Rend un item à un acteur sous son identifiant d'origine (`keepId`), pour un scénario qui le lui a fait perdre (Lâche d'Injonction posée en tas par un module voisin) : le connecteur crée toujours un nouvel identifiant, e… |
+| `api.mcp.rigD20` | `({ face=1, count=1, ms=20000 }={})` | `runtime/testing.mjs` | Core#26 (test only): the next `count` dice rolled on the GM client show `face` — a d20 attack roll that must be a natural 1 (or a 20), instead of trying until chance gives it. Through the core's own PRNG hook (`CONFIG.D… |
 | `api.mcp.rollCard` | `({ messageId })` | `runtime/testing.mjs` | Le clic sur « Dégâts » ou « Soins » d'une carte d'utilisation dont le moteur attend le jet de l'auteur (soins, dégâts laissés au système) : ce que le connecteur ne fait pas seul (il ne lance que les attaques). Même chem… |
 | `api.mcp.rollCheck` | `({ tokenId, skill=null, ability=null })` | `runtime/testing-rules.mjs` | §90 : un test de compétence (`skill`) ou de caractéristique (`ability`), sans fenêtre ; ce qui suit le jet (dé ajouté) n'est pas attendu. |
 | `api.mcp.rollSave` | `({ tokenId, ability })` | `runtime/testing-rules.mjs` | §23 : un jet de sauvegarde du token, sans fenêtre ; rend sa formule et son total. |
@@ -515,6 +521,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.ui.cover` | `(attacker, target, activity, options={})` | `ui/api.mjs` | #33 : l'abri qu'aurait `target` contre une attaque de `attacker` avec `activity`, tel que CE client peut le montrer — le calcul du verdict, mais un joueur ne compte que les créatures qu'il voit (l'invisible ne se trahit… |
 | `api.ui.doorMenu` | `(wall)` | `ui/pointer-menu.mjs` | Le menu d'une porte (`wall` : Wall, WallDocument ou id) et celui d'une case (`point` : `{ x, y }` de la scène) pour le token en main, comme `menuEntriesFor` : les mêmes entrées que le clic droit, celles des voisins comp… |
 | `api.ui.globalLight` | `()` | `ui/illumination.mjs` | Ce que donne la lumière globale de la scène affichée, selon les règles du moteur (§16.52 : plage d'obscurité, « vive », crépuscule) — pour un module d'affichage qui veut le même « plein jour » que les règles (`api.ui.gl… |
+| `api.ui.grip` | `(item)` | `ui/api.mjs` | §588: `grip(item)` — the grip the next attack with this weapon (item or uuid) will take: `{ hands, mode, versatile }`, `hands` 2 for a Two-Handed weapon or a Versatile one held with both hands (the engine's choice at Fu… |
 | `api.ui.groundMenu` | `(point)` | `ui/pointer-menu.mjs` | Le menu d'une case (`point` : `{ x, y }` de la scène) pour le token en main : `[{ icon, label, run }]`, voisins compris ; vide sans token en main. |
 | `api.ui.issues` | `(activity, options={})` | `ui/api.mjs` | Ce qui cloche si cette activité était utilisée maintenant, avant de savoir qui elle vise (budget et tour, emplacement déjà lancé ce tour, Silence, limites d'usage, états qui empêchent d'agir, Rage) : les raisons, tradui… |
 | `api.ui.light` | `(token)` | `ui/illumination.mjs` | La lumière où se tient un token, pour une interface (`api.light`, demandée par Darsh UI DnD5 le 2026-09-27). @param {Token\|TokenDocument} token @returns {{key: "bright"\|"dim"\|"dark"\|"magical", icon: string, name: string… |

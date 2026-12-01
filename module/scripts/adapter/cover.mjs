@@ -4,6 +4,8 @@
  * une fenêtre bloque le déplacement, pas la vue ; un brouillard, l'inverse ; une porte ouverte ne
  * bloque rien : c'est le polygone du cœur qui le sait, `source-polygon.mjs:326`), corps des
  * autres créatures dessinées, non cachées — un mort ne couvre que s'il est Grand ou plus (core/cover.mjs, `bodyGivesCover`).
+ * §586: a body covers only where the line passes through its height slice, feet to head (`bodySpaceOf`, `lineHeights`): a creature
+ * flying over the line, or a target flying over a creature on the ground, gives no cover.
  *
  * P2 (§14.2) : les rayons sont tirés **dans le niveau de l'attaquant** (`level` du polygone —
  * sans lui le cœur prend le niveau affiché, source-polygon.mjs:187) et, en plus des murs, contre
@@ -18,8 +20,9 @@
  */
 
 import { MODULE_ID } from "../constants.mjs";
-import { coverBetween, bodyGivesCover, strongerCover, pullBack, COVER, GRATE_MODES, grateOf, windowOpen } from "../core/cover.mjs";
+import { coverBetween, bodyGivesCover, bodyLevelCounts, isBuriedBody, earthBetween, strongerCover, pullBack, COVER, GRATE_MODES, grateOf, windowOpen } from "../core/cover.mjs";
 import { crossesWall } from "../core/wall.mjs";
+import { verticalExtent } from "../core/space.mjs";
 import { contentOf } from "./content.mjs";
 import { grappleRulesOf } from "./grapple-rules.mjs";
 import { victimsOf } from "./grapple.mjs";
@@ -29,6 +32,8 @@ import { isDeadActor } from "./death.mjs";
 import { isObjectToken } from "./bodies.mjs";
 import { mountGroup } from "../core/mount.mjs";
 import { mountOf, riderOf } from "./mount.mjs";
+import { groundUnder } from "./altitude.mjs";
+import { placementOf } from "../core/altitude.mjs";
 
 const COVER_STATUSES = ["coverHalf", "coverThreeQuarters", "coverTotal"];
 /** Retrait des coins, en fraction d'une case : une ligne qui longe un mur ne compte pas. */
@@ -58,6 +63,36 @@ export function canJudgeCover(scene) {
 export function rectOf(doc, pos=committedPosition(doc)) {
   const grid = doc.parent.grid;
   return { x: pos.x, y: pos.y, width: Math.max(pos.width ?? 1, 0.5) * grid.sizeX, height: Math.max(pos.height ?? 1, 0.5) * grid.sizeY };
+}
+
+/**
+ * A token's space with its height slice, for the bodies that may stand between an attacker and a target: its plan rectangle plus
+ * `bottom` (feet) and `top` (head), in grid units (`depth` of the V14 core, filled by dnd5e from the size).
+ */
+export function bodySpaceOf(doc, pos=committedPosition(doc)) {
+  return { ...rectOf(doc, pos), ...verticalExtent(pos, doc.parent.grid.distance) };
+}
+
+/**
+ * §589: is this token buried in the ground (burrowing, head at or below the ground under it)? See `isBuriedBody`.
+ * @param {TokenDocument} doc
+ * @param {object} [pos]  A position (default: the committed one); its `movementAction` wins over the token's.
+ */
+export function isBuried(doc, pos) {
+  if ( !doc?.parent ) return false;
+  const p = pos ? { ...committedPosition(doc), ...pos } : committedPosition(doc);
+  const action = pos?.movementAction ?? doc._source?.movementAction ?? doc.movementAction;
+  const status = CONFIG.specialStatusEffects?.BURROW;
+  const burrowing = (placementOf(action) === "under") || (!!status && (doc.hasStatusEffect?.(status) === true));
+  if ( !burrowing ) return false;
+  return isBuriedBody({ burrowing, top: verticalExtent(p, doc.parent.grid.distance).top }, groundUnder(doc, p));
+}
+
+/** The elevation of the lines from `from` to `to` at both ends: the eyes of each (see `eyeElevation`). */
+export function lineHeights(from, to, { posA, posB }={}) {
+  const pa = posA ? { ...committedPosition(from), ...posA } : committedPosition(from);
+  const pb = posB ? { ...committedPosition(to), ...posB } : committedPosition(to);
+  return { from: eyeElevation(from, pa), to: eyeElevation(to, pb) };
 }
 
 /** Hauteur des yeux d'un token à une position : pieds + moitié de sa hauteur (comme `getMovementOrigin` du cœur). */
@@ -185,17 +220,27 @@ export function spaceClipper(doc, pos, margin) {
  * @param {boolean} [seenOnly]  #33 : seulement celles que ce client voit (aperçu d'un joueur : une créature invisible ou cachée
  *                              ne doit pas se trahir par l'abri qu'elle donne).
  */
-function bodiesAround(attacker, target, seenOnly=false) {
-  return coverBodies(attacker, target, seenOnly).map(t => rectOf(t));
+function bodiesAround(attacker, target, seenOnly=false, posA) {
+  return coverBodies(attacker, target, seenOnly, { posA }).map(t => bodySpaceOf(t));
 }
 
-/** #33 : les tokens des créatures qui peuvent s'interposer entre l'attaquant et la cible (voir `bodiesAround`). */
-export function coverBodies(attacker, target, seenOnly=false) {
+/**
+ * #33 : les tokens des créatures qui peuvent s'interposer entre l'attaquant et la cible (voir `bodiesAround`).
+ * §587: bodies are taken on the attacker's and the target's V14 levels (`bodyLevelCounts`), whatever level this client shows. They
+ * used to be the tokens drawn on the canvas (`t.object`), and the core only draws the tokens included in the viewed level
+ * (client/documents/abstract/canvas-document.mjs:86, documents/token.mjs:398): a GM looking at another floor changed the cover.
+ * @param {object} [options]
+ * @param {object} [options.posA]  The attacker's hypothetical position (its `level` counts).
+ */
+export function coverBodies(attacker, target, seenOnly=false, { posA }={}) {
   // #288: a rider and its mount (and any creature stacked on them) never cover each other, on either side of the attack.
   const own = new Set([...mountGroup(attacker, mountOf, riderOf), ...mountGroup(target, mountOf, riderOf)]);
+  const attackerLevel = posA?.level ?? attacker._source?.level ?? null;
+  const targetLevel = target._source?.level ?? null;
   return attacker.parent.tokens
-    .filter(t => !own.has(t) && (t !== attacker) && (t !== target) && t.actor && !t.hidden && t.object && !isObjectToken(t)
-      && (!seenOnly || (t.object.isVisible === true))
+    .filter(t => !own.has(t) && (t !== attacker) && (t !== target) && t.actor && !t.hidden && !isObjectToken(t)
+      && bodyLevelCounts(t._source?.level ?? null, attackerLevel, targetLevel)
+      && (!seenOnly || (t.object?.isVisible === true))
       && bodyGivesCover({ dead: isDeadActor(t.actor), size: t.actor.system?.traits?.size }));
 }
 
@@ -244,18 +289,25 @@ function zoneCoverDetail(attacker, target, posA, activity=null, attackMode=null)
  * @param {string} [options.attackMode]
  * @param {boolean} [options.seenOnly]  #33 : ne compter que les créatures que ce client voit (aperçu côté joueur).
  * @returns {{degree: string, bonus: number|null, byCreature: boolean, sources: string[], zone: string|null}|null}
- *          #33 : `sources` — « wall », « surface », « creature », « zone » (`zone` : le nom du sort), « grapple ».
+ *          #33 : `sources` — « wall », « surface », « creature », « zone » (`zone` : le nom du sort), « grapple », « earth » (§589).
  */
 export function coverFor(attacker, target, { posA, quiet=false, activity=null, attackMode=null, seenOnly=false }={}) {
   if ( !attacker?.parent || (attacker.parent !== target?.parent) || !canJudgeCover(attacker.parent) ) return null;
   if ( COVER_STATUSES.some(s => target.actor?.statuses.has(s)) ) return null;
+  // §589: one of them buried in the ground, the other not: the earth is a total cover.
+  if ( earthBetween(isBuried(attacker, posA), isBuried(target)) ) {
+    if ( !quiet ) console.log(`${MODULE_ID} | cover: ${target.name} against ${attacker.name} — total (earth: one of them is buried)`);
+    return { degree: "total", bonus: COVER.total.bonus, byCreature: false, sources: ["earth"], zone: null };
+  }
   const grid = attacker.parent.grid;
   const inset = grid.size * INSET_FRACTION;
   const pa = posA ? { ...committedPosition(attacker), ...posA } : undefined;
   const cover = coverBetween({
-    attacker: rectOf(attacker, pa), target: rectOf(target), bodies: bodiesAround(attacker, target, seenOnly),
+    attacker: rectOf(attacker, pa), target: rectOf(target), bodies: bodiesAround(attacker, target, seenOnly, posA),
     blocked: rayBlocker(attacker, target, { posA, windows: true }), inset,
-    clipAttacker: spaceClipper(attacker, pa, inset), clipTarget: spaceClipper(target, undefined, inset)
+    clipAttacker: spaceClipper(attacker, pa, inset), clipTarget: spaceClipper(target, undefined, inset),
+    // A body only blocks a line that passes through its height: a creature flying above the line, or below it, gives no cover.
+    heights: lineHeights(attacker, target, { posA })
   });
   // §172 : une zone qui donne un abri à qui est derrière (Barrière de lames) — la ligne entre les deux la traverse.
   let zone = null;
@@ -333,6 +385,8 @@ export function hasLineOfEffect(from, to, positions={}) {
   const grid = from.parent.grid;
   const posA = positions.posA;
   const posB = positions.posB;
+  // §589: the earth between a buried creature and one that is not.
+  if ( earthBetween(isBuried(from, posA), isBuried(to, posB)) ) return false;
   const inset = grid.size * INSET_FRACTION;
   const pa = posA ? { ...committedPosition(from), ...posA } : undefined;
   const pb = posB ? { ...committedPosition(to), ...posB } : undefined;

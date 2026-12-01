@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-453 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
+461 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
 tools/scenario.mjs <noms>`. **Scène** : vide = l'« Arène de test » ; sinon la scène que le scénario demande (sauté si elle manque).
 Les scénarios d'un sous-dossier ne font pas partie de la passe complète : `node tools/scenario.mjs tools/scenarios/<dossier>`. Les
 `balayage-*` ne se jouent que nommés. Choisir sans connaître les noms : `--grep <mot>`, `--section <§>`, `--scene <nom>` ; `--list` montre
@@ -16,6 +16,8 @@ la sélection sans rien jouer.
 | `abri-grille` |  | §468 §200 §476 | un sort et une attaque passent à travers des barreaux (§468, §476) |
 | `abri-grotte` |  | §239 | case coupée par un mur de grotte : pas d'abri derrière soi |
 | `abri-ignore-objet` |  | §521 | attackIgnoresCover (#245) |
+| `abri-niveaux` | keep | §587 | creature cover is judged on the fighters' levels, not on the level shown |
+| `abri-vol` |  | §586 | an interposed creature covers only at its height (flying above the line, or under a flying target) |
 | `abri` |  |  | créature interposée, abri partiel +2 |
 | `actions-tour` |  | §15.2 | Pointe, Dague, Dague en main secondaire |
 | `activite-sous-effet` |  | §486 | §486 (brique B07) — `usageLimits.<activité>.whileEffect` / `unlessEffect` : une activité permise seulement sous un effet, ou seulement hors de lui (« Griffes (requiert Modificatio… |
@@ -60,6 +62,8 @@ la sélection sans rien jouer.
 | `bannissement` |  | §265 | la cible disparaît, puis revient (au plus proche si sa case est prise) |
 | `barbare` |  | §22 | Rage (entretien, fin), Bond instinctif, Témérité, Frénésie, Fureur divine, Rage implacable |
 | `barde` |  | §33 | Inspiration bardique (attaque, sauvegarde), Mots cinglants |
+| `barre-infobulle-alt` |  | §80 | Combat UI Bar: slots hovered with Alt held go back to the short tooltip on Alt release or focus loss (Combat UI §80) |
+| `barre-jeux-armes-partages` |  | §81 §82 §592 | Combat UI weapon sets: the same object in several sets, slot-to-slot moves, shared objects stay equipped, a stack of two in both hands (Combat UI §81, §82) |
 | `bottes-places` |  | §222 §510 | places selon la classe d'origine de l'aptitude (dnd5e 6.1, PHB 3.0) |
 | `bottes` |  | §21 | Écorchure, Sape, Ouverture, Ralentissement, Renversement, Poussée, Enchaînement |
 | `bouclier-de-feu` |  | §266 | l'effet fait briller le lanceur |
@@ -76,6 +80,7 @@ la sélection sans rien jouer.
 | `choix-sorts` |  | §401 | choix laissés au lanceur par le texte des sorts (§401) |
 | `chute-niveaux` | keep | §218 | après un saut, ou en bougeant un token en chute |
 | `cible-armure-metal` |  | §491 | fait target.wearsArmor, Avantage déclaré |
+| `cible-enfouie` |  | §589 | a burrowed creature is behind total cover: no attack, no area from above |
 | `clerc` |  | §27 | Impact divin, Incantation puissante, Prêtre de guerre, Disciple de la Vie, Guérisseur béni, Guérison suprême |
 | `college-esprits` |  | §96 | Esprits vengeur, brute, couard, diseur de bonne aventure, prêtre, de l'ombre ; Canalisation renforcée |
 | `compteur-action-fin` |  | §43 | Pétrification, Danse irrésistible d'Otto, Sommeil |
@@ -123,6 +128,7 @@ la sélection sans rien jouer.
 | `duree` |  | §16.37 | Lumière du jour prend fin avec l'heure du monde |
 | `ecarts-sorts-2` |  | §403 | écarts moyens des sorts, second lot (§403) |
 | `ecarts-sorts` |  | §402 | écarts moyens des sorts corrigés (§402) |
+| `echecs-critiques` |  | §207 | table sur un 1 naturel (Core#26), PJ et PNJ, par nom et par UUID |
 | `echelle-etats` |  | §495 | Essai : empoisonné |
 | `egide-abjurateur` | Arène de l'abjuration | §414 §16.11 §38 §156 | création, absorption, recharge, Lien protecteur, Égide projetée |
 | `egide-projetee` |  | §38 | l'égide du Magicien absorbe les dégâts du Guerrier |
@@ -195,6 +201,7 @@ la sélection sans rien jouer.
 | `issue-287-se-relever` |  |  | standing up names the creature (no « undefined ») |
 | `issue-288-abri-monture` |  |  | a rider and its mount never cover each other |
 | `issue-297-phb3-sort-lance` |  |  | the Handbook 3.0.0 diagnostic keeps the Spell Changes of a spell cast by a feature |
+| `issue-306-glas` | Arène des refus | §23 | Toll the Dead: d12 against a wounded target |
 | `issue-47-mode-du-jet` |  |  | mode du jet d'attaque : décidé, lancé, affiché |
 | `item-verdict` |  |  | what the engine reads for an item, layer by layer; a registered table, a redundant one |
 | `jets-de-journal` | Arène des refus | §536 | inline journal checks → engine's requested roll (§536) |
@@ -270,6 +277,7 @@ la sélection sans rien jouer.
 | `poussee` |  | §16 | Vague tonnante repousse le Zombi de 10 ft sur un échec |
 | `presage` |  | §36 §38.4 | jets notés, attaque, sauvegarde, une fois par tour |
 | `pret` |  | §211 | arrive à portée, attaque, sort préparé |
+| `prise-polyvalente` | Arène des refus | §149 §584 | one or two hands from what is held |
 | `projectile-contresort` |  | §119 | Contresort refusé, une seule fenêtre (§119) |
 | `projectiles` |  | §16.27 | Projectile magique, Rayon ardent, Décharge occulte |
 | `protection-contre-la-mort` |  | §73 | à 1 PV au lieu de 0, puis le sort prend fin |

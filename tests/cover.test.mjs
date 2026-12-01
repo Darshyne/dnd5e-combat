@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { coverBetween, segmentCrossesRect, corners, shrink, COVER } from "../module/scripts/core/cover.mjs";
+import { coverBetween, segmentCrossesRect, segmentRectSpan, spanMeetsHeight, bodyOnLine, bodyLevelCounts, isBuriedBody, earthBetween, corners, shrink, COVER } from "../module/scripts/core/cover.mjs";
 
 // Cases de 100 px. Attaquant en (0,0), cible deux cases à droite.
 const cell = (i, j, w=1, h=1) => ({ x: j * 100, y: i * 100, width: w * 100, height: h * 100 });
@@ -223,5 +223,90 @@ describe("§518 : fenêtres (Discord, SpitFire) — ouvertes pour qui voit au tr
     expect(forcedCover(half)).toBe(half);
     expect(forcedCover(null)).toBe(null);
     expect(forcedCover(undefined)).toBe(null);
+  });
+});
+
+describe("cover by a creature: height slice of the body", () => {
+  // Grid of 5 ft. Attacker and target standing on the ground (Medium, 5 ft tall): eyes at 2.5 ft.
+  const ground = { from: 2.5, to: 2.5 };
+  const body = (i, j, bottom, top) => ({ ...cell(i, j), bottom, top });
+
+  it("segmentRectSpan: fractions of the segment inside the rectangle", () => {
+    expect(segmentRectSpan({ x: 0, y: 50 }, { x: 400, y: 50 }, cell(0, 1))).toEqual({ t0: expect.closeTo(0.25, 5), t1: expect.closeTo(0.5, 5) });
+    expect(segmentRectSpan({ x: 0, y: 150 }, { x: 400, y: 150 }, cell(0, 1))).toBeNull();
+  });
+
+  it("spanMeetsHeight: the line passes through, over or under the slice", () => {
+    expect(spanMeetsHeight(0.25, 0.5, ground, { bottom: 0, top: 5 })).toBe(true);
+    expect(spanMeetsHeight(0.25, 0.5, ground, { bottom: 60, top: 65 })).toBe(false);   // flying 60 ft above
+    expect(spanMeetsHeight(0.25, 0.5, { from: 32.5, to: 32.5 }, { bottom: 0, top: 5 })).toBe(false);   // both fly over it
+    expect(spanMeetsHeight(0.25, 0.5, ground, { bottom: 2.5, top: 7.5 })).toBe(false);  // touching the feet only does not count
+    // Without heights, or a body without a slice: judged in plan.
+    expect(spanMeetsHeight(0.25, 0.5, null, { bottom: 60, top: 65 })).toBe(true);
+    expect(spanMeetsHeight(0.25, 0.5, ground, {})).toBe(true);
+  });
+
+  it("a rising line: low near the attacker, high near a flying target", () => {
+    const rising = { from: 2.5, to: 12.5 };   // target 10 ft up, three cells away: 4.2 ft high entering cell 1, 7.5 ft entering cell 2
+    expect(bodyOnLine({ x: 50, y: 50 }, { x: 350, y: 50 }, body(0, 1, 0, 5), rising)).toBe(true);    // next to the attacker
+    expect(bodyOnLine({ x: 50, y: 50 }, { x: 350, y: 50 }, body(0, 2, 0, 5), rising)).toBe(false);   // further: the line is above
+  });
+
+  it("a creature on the ground between them: half cover, as before", () => {
+    const cover = coverBetween({ attacker, target, bodies: [{ ...cell(-1, 1, 1, 3), bottom: 0, top: 5 }], inset: 10, heights: ground });
+    expect(cover).toMatchObject({ degree: "half", byCreature: true, sources: ["creature"] });
+  });
+
+  it("a creature flying above the line gives no cover", () => {
+    const cover = coverBetween({ attacker, target, bodies: [{ ...cell(-1, 1, 1, 3), bottom: 60, top: 65 }], inset: 10, heights: ground });
+    expect(cover).toMatchObject({ degree: "none", byCreature: false, sources: [] });
+  });
+
+  it("a target flying over a creature on the ground: no cover from it", () => {
+    const cover = coverBetween({ attacker, target, bodies: [{ ...cell(-1, 2, 1, 3), bottom: 0, top: 5 }], inset: 10,
+      heights: { from: 2.5, to: 62.5 } });
+    expect(cover.degree).toBe("none");
+  });
+
+  it("both flying at the same height behind a flying creature: half cover", () => {
+    const cover = coverBetween({ attacker, target, bodies: [{ ...cell(-1, 1, 1, 3), bottom: 30, top: 35 }], inset: 10,
+      heights: { from: 32.5, to: 32.5 } });
+    expect(cover).toMatchObject({ degree: "half", byCreature: true });
+  });
+
+  it("without heights the judgement stays flat (older callers)", () => {
+    const cover = coverBetween({ attacker, target, bodies: [{ ...cell(-1, 1, 1, 3), bottom: 60, top: 65 }], inset: 10 });
+    expect(cover.degree).toBe("half");
+  });
+});
+
+describe("cover by a creature: V14 levels (§587)", () => {
+  it("a body counts on the attacker's or the target's level, never because of the level on screen", () => {
+    expect(bodyLevelCounts("ground", "ground", "ground")).toBe(true);
+    expect(bodyLevelCounts("upper", "ground", "ground")).toBe(false);
+    expect(bodyLevelCounts("upper", "upper", "ground")).toBe(true);    // shooting down from the balcony: bodies up there count
+    expect(bodyLevelCounts("ground", "upper", "ground")).toBe(true);   // and the ones down by the target
+    expect(bodyLevelCounts("cellar", "upper", "ground")).toBe(false);
+  });
+  it("without levels, every body counts (scenes without V14 levels)", () => {
+    expect(bodyLevelCounts(null, null, null)).toBe(true);
+    expect(bodyLevelCounts(undefined, "ground", "ground")).toBe(true);
+    expect(bodyLevelCounts("ground", null, undefined)).toBe(true);
+  });
+});
+
+describe("a creature buried in the ground (§589)", () => {
+  it("buried: burrowing, head at or below the ground", () => {
+    expect(isBuriedBody({ burrowing: true, top: 0 }, 0)).toBe(true);      // Medium, feet 5 ft down
+    expect(isBuriedBody({ burrowing: true, top: -5 }, 0)).toBe(true);
+    expect(isBuriedBody({ burrowing: true, top: 2.5 }, 0)).toBe(false);   // head out of the ground
+    expect(isBuriedBody({ burrowing: false, top: -5 }, 0)).toBe(false);   // at the bottom of a pit: not buried
+    expect(isBuriedBody({ burrowing: true, top: 15 }, 20)).toBe(true);    // under an upper floor's ground
+  });
+  it("the earth stands between them when exactly one is buried", () => {
+    expect(earthBetween(true, false)).toBe(true);
+    expect(earthBetween(false, true)).toBe(true);
+    expect(earthBetween(false, false)).toBe(false);
+    expect(earthBetween(true, true)).toBe(false);
   });
 });

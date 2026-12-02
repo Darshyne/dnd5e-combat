@@ -6,7 +6,7 @@ import { RULE_TABLES, CRITICAL_MODES, FUMBLE_MODES, tableModeFor, parseTableRef,
 describe("RULE_TABLES: both tables have the same three settings", () => {
   it("critical hit: criticalMode / criticalTable / criticalNpc, off = standard", () => {
     expect(RULE_TABLES.hit).toMatchObject({ mode: "criticalMode", table: "criticalTable", npc: "criticalNpc", off: "standard" });
-    expect(CRITICAL_MODES).toEqual(["standard", "choice", "table"]);
+    expect(CRITICAL_MODES).toEqual(["standard", "maxDice", "choice", "table"]);
   });
   it("critical failure: fumbleMode / fumbleTable / fumbleNpc, off = off", () => {
     expect(RULE_TABLES.miss).toMatchObject({ mode: "fumbleMode", table: "fumbleTable", npc: "fumbleNpc", off: "off" });

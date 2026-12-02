@@ -25,7 +25,7 @@ import { showHitChance, showSaveChance, hideHitChance, showBadge, hitChanceShown
 import { showAttackLine } from "./attack-line.mjs";
 import { floatNotice } from "./feedback.mjs";
 import { actingToken, busy, dashing, engageWith, exclusive, finishGroup, inCombat, interruptWalk, markTargeting, openRecall, pickTarget, picking, placing, promptTargeting, recalling, setReticleRefused, setting, stopTargeting, targetTypeRefusal, targeting } from "./pointer.mjs";
-import { closeMenu, doorEntries, groundEntries, hasSelfMenu, hoveredDoor, menu, openMenu, openTokenMenu, selfEntries, stairsEntries } from "./pointer-menu.mjs";
+import { closeMenu, doorEntries, groundEntries, hasSelfMenu, hoveredDoor, menu, menuEntriesFor, openMenu, openTokenMenu, selfEntries, stairsEntries } from "./pointer-menu.mjs";
 import { clearTargets } from "./pointer-offers.mjs";
 
 /* -------------------------------------------- */
@@ -139,6 +139,8 @@ export function onPointerDown(event) {
   if ( (event.button === 0) && (Hooks.call(`${MODULE_ID}.claimClick`, event) === false) ) { down = null; return; }
   const me = actingToken();
   const hover = hoveredToken();
+  if ( !me && hover && !hover.actor && game.user.isGM && (event.button === 2) && plain(event) && selecting()
+    && menuEntriesFor(hover).length ) return swallow(event);
   // Clic droit sur son propre token agrippé ou objet piloté : le menu (S'échapper, Renvoyer) au lieu du HUD du cœur.
   if ( me && (hover === me) && (event.button === 2) && plain(event) && selecting() && hasSelfMenu(me) ) return swallow(event);
   // §18.24 : clic droit sur une porte, un token en main — le menu de porte au lieu du verrou du cœur (MJ).
@@ -189,6 +191,10 @@ export function onPointerUp(event) {
   }
 
   const me = actingToken();
+  if ( !me && !left && hover && !hover.actor && game.user.isGM && plain(event) && selecting() ) {
+    const entries = menuEntriesFor(hover);
+    if ( entries.length ) return openMenu(event, entries);
+  }
   if ( !me || !selecting() ) return;
   // §99 : le token marche encore — un clic gauche au sol l'envoie ailleurs, sur un ennemi l'y fait attaquer, tout autre clic
   // l'arrête sur place.

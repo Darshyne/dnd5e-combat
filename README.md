@@ -76,6 +76,12 @@ The first setting of the module picks one of three levels (changing it reloads t
 
 `api.level()` / `api.levelAtLeast(level)` tell neighbour modules which level is active.
 
+## Carried lights
+
+The [player guide (French)](docs/eclairage.md) covers lighting and extinguishing sources from the token menu,
+inventory and Combat UI, as well as dropping and picking up a lit source with DAS Lumière.
+The [provider API](docs/light-providers.md) describes how companion modules can supply carried lights.
+
 ## Supported content
 
 The per-item automation (Full level) is written for the **official Foundry content**: the SRD 5.2 bundled with dnd5e and
@@ -117,7 +123,7 @@ first, so a restore can be undone too). The macros of the "GM tools" compendium 
 | [`dnd5e-combat`](https://github.com/Darshyne/dnd5e-combat) | This module: rules, combat, movement, vision |
 | [`darsh-dnd-ui`](https://github.com/Darshyne/darsh-dnd-ui) | Combat UI (action bar, party portraits, initiative strip) |
 | [`darsh-loot`](https://github.com/Darshyne/darsh-loot) | Loot, containers, theft, merchants |
-| [`dnd5e-lumiere`](https://github.com/Darshyne/dnd5e-lumiere) | Shadows and ambience, purely visual |
+| [`dnd5e-lumiere`](https://github.com/Darshyne/dnd5e-lumiere) | Shadows, ambience and optional carried-light controls |
 | [`darsh-animations`](https://github.com/Darshyne/darsh-animations) | Boss Loot (BLFX) animations for abilities it does not recognise |
 | [`darsh-homebrew`](https://github.com/Darshyne/darsh-homebrew) | Step-by-step creator of automated items, no code |
 

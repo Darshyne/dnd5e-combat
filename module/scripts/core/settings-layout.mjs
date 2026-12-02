@@ -62,9 +62,10 @@ export const SETTINGS_TABS = Object.freeze([
     ] },
   { id: "vision", icon: "fa-solid fa-eye",
     keys: ["vision", "passivePerception", "twilightDarkness", "unconsciousSenses", "hearingRange", "anonymousLocated", "visionCones", "coneAngles", "stealthRules", "surpriseFromStealth", "factionRules", "factionIcons",
-      "lightIndicator"],
+      "lightIndicator", "lightProvider", "consumeTorches"],
     groups: [
-      g("sight", "fa-solid fa-eye", ["vision", "passivePerception", "twilightDarkness", "unconsciousSenses", "hearingRange", "anonymousLocated", "lightIndicator"]),
+      g("sight", "fa-solid fa-eye", ["vision", "passivePerception", "twilightDarkness", "unconsciousSenses", "hearingRange", "anonymousLocated",
+        "lightIndicator", "lightProvider", "consumeTorches"]),
       g("cones", "fa-solid fa-binoculars", ["visionCones", "coneAngles"], { sub: { coneAngles: offIf("visionCones", false) } }),
       g("stealth", "fa-solid fa-user-ninja", ["stealthRules", "surpriseFromStealth"]),
       g("factions", "fa-solid fa-flag", ["factionRules", "factionIcons"])

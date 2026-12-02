@@ -166,9 +166,10 @@ export function openTokenMenu(event, me, target) {
 export function menuEntriesFor(target) {
   const me = actingToken();
   const doc = target?.document ?? target;
-  if ( !me || !doc?.parent || (doc.parent !== me.parent) ) return [];
-  const hostile = (doc !== me) && hostileTo(me, doc);
-  const raw = (doc === me) ? selfEntries(me) : withNeighbourEntries(tokenEntries(me, doc, { aggressive: hostile }), me, doc, hostile);
+  if ( !doc?.parent || (me && doc.parent !== me.parent) ) return [];
+  const hostile = !!(me && doc !== me && hostileTo(me, doc));
+  const raw = !me ? (doc.actor?.isOwner || (!doc.actor && game.user.isGM) ? withNeighbourEntries([], doc, doc, false) : [])
+    : (doc === me) ? selfEntries(me) : withNeighbourEntries(tokenEntries(me, doc, { aggressive: hostile }), me, doc, hostile);
   // §411 : `refused` — la raison d'une attaque que la fenêtre de légalité dira (l'entrée reste cliquable : on peut forcer).
   return raw.filter(e => !e.hint).map(e => {
     const refused = entryRefusal(e);
@@ -485,6 +486,7 @@ function potionEntries(token, target) {
 
 function tokenEntries(token, target, { aggressive=true }={}) {
   const entries = [];
+  if ( !target.actor ) return entries;
   // §16.15 : un objet piloté propose les activités de ses commandes (attaque de l'Arme spirituelle, effets de la Main).
   const pilot = pilotOf(token);
   // Des dégâts sans jet (« Écraser » de la Main agrippante) ne valent que contre la créature que l'objet agrippe.

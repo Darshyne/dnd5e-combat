@@ -133,7 +133,7 @@ import { registerHide } from "./runtime/hide.mjs";
 import { registerSearch } from "./runtime/search.mjs";
 import { registerPassivePerception } from "./runtime/passive.mjs";
 import { registerIllumination } from "./runtime/illumination.mjs";
-import { registerLights } from "./runtime/lights.mjs";
+import { lightsApi, registerLights, registerLightProviders } from "./runtime/lights.mjs";
 import { registerEffects } from "./runtime/effects.mjs";
 import { registerAntimagic, antimagicApi } from "./runtime/antimagic.mjs";
 import { registerWildShape } from "./runtime/wildshape.mjs";
@@ -270,6 +270,7 @@ import { registerConnectionTest, openConnectionTest } from "./ui/connection-test
  *   pas et les remplace par l'objet officiel ; `diagnostic.unregisterImporter(id)`.
  */
 const state = {
+  lights: lightsApi,
   active: false, reason: null, unitFactors: null, routes: describeRoutes, content: contentApi, reports: reportsApi, mastery: masteryApi,
   // §272 : la minuterie se lance aussi par le connecteur (`timer` : token de la scène affichée, secondes, libellé) — elle vit dans ui/.
   mcp: Object.freeze({ ...testApi,
@@ -400,6 +401,7 @@ Hooks.once("init", () => {
   // passe en mode visée avant qu'on juge son budget ; le reste de l'interface en dernier.
   // §117 : le niveau d'automatisation d'abord (son réglage en tête de la fenêtre) ; chaque fonction s'inscrit selon lui.
   registerLevel();
+  gated(registerLightProviders);
   gated(registerTheater);   // §220 : Théâtre de l'esprit — hors des niveaux d'automatisation : son bouton existe toujours
   gated(registerVanilla);   // §395 : « sans DAS » — marque ce qui découle d'une action lancée sans DAS, avant toute autre inscription
   gated(registerCorrection);   // §396 : correction du MJ — la zone remise ne résout rien à la pose

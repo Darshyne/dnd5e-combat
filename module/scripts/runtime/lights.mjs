@@ -7,15 +7,20 @@
 import { MODULE_ID } from "../constants.mjs";
 import { lightUpRegion, followRegion, extinguishRegion, addEffectLight, placeLightObject, lightRuleOf, lightChoiceOf,
   summonSizeOf, lightCaster, lightCasterFor, colorSummonedToken, extinguishLights, carriedLightOf, carriedLightEffect, setCarriedLight, setHood, hoodedDown,
-  dropCarriedLight, carriedSourceOf, remainingOf, burnOut, rememberBurn } from "../adapter/lights.mjs";
-import { burnParts } from "../core/light.mjs";
+  dropCarriedLight, carriedSourceOf, remainingOf, burnOut, rememberBurn, carriedLightState, carriedLightConfig,
+  carriedLightSnapshot, heldItems, lightEnchantmentActivity, receiveCarriedLight, releaseCarriedLight,
+  replaceableLights } from "../adapter/lights.mjs";
+import { areAdjacent } from "../adapter/conditions.mjs";
+import { carriedAppearanceOf } from "../adapter/carried-lights.mjs";
+import { readUnitFactors } from "../adapter/units.mjs";
+import { burnParts, handsOf } from "../core/light.mjs";
 import { concentrationEffectOf } from "../adapter/concentration.mjs";
 import { tokenOf } from "../adapter/facts.mjs";
 import { invalidateVision } from "../adapter/vision.mjs";
 import { veilOnCreate, veilExisting, unveil, isRevealEffect } from "../adapter/reveal.mjs";
 import { route } from "./router.mjs";
 import { enqueue } from "./queue.mjs";
-import { log, loc, notice, viaActiveGM, say, locEsc } from "./shared.mjs";
+import { log, loc, notice, viaActiveGM, say, locEsc, esc } from "./shared.mjs";
 import { relaunchUse } from "./relaunch.mjs";
 
 export const EXTINGUISH_QUERY = `${MODULE_ID}.extinguish`;
@@ -71,16 +76,46 @@ export function burnLabel(seconds) {
   return h ? loc("Lumiere.DureeH", { h, m: String(m).padStart(2, "0") }) : loc("Lumiere.DureeM", { m });
 }
 
+function carriedLightCard(token, actor, key, data, flags) {
+  const whisper = game.users.filter(user => user.isGM || (!token?.hidden && actor?.testUserPermission(user, "OWNER"))).map(user => user.id);
+  return say(token ? { token } : { actor }, locEsc(`Lumiere.Chat.${key}`, { tokenName: token?.name ?? actor?.name, ...data }), flags, { whisper })
+    .catch(error => log(`light chat: ${error}`));
+}
+
+function carriedExtinguished(item, token, left) {
+  if ( Number.isFinite(left) ) return carriedLightCard(token, item.actor, "Extinguished",
+    { sourceName: item.name, remainingMinutes: Math.ceil(left / 60) });
+}
+
+async function chooseLightFuel(item, choices) {
+  const rows = choices.map(({ item: fuel, seconds }, index) => {
+    const { h, m } = burnParts(seconds);
+    const time = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    return `<label class="flexrow"><input type="radio" name="fuel" value="${index}">
+      <img src="${esc(fuel.img)}" alt="" width="26" height="26" style="flex:none">
+      <span>${esc(fuel.name)} ×${Number(fuel.system.quantity ?? 1)}</span><time style="flex:none">${time}</time></label>`;
+  });
+  const index = await foundry.applications.api.DialogV2.wait({
+    classes: ["das-themed"],
+    window: { title: loc("Lumiere.Fuel.Choose", { item: item.name }) },
+    content: `<div>${rows.join("")}</div>`,
+    buttons: [
+      { action: "cancel", label: loc("Lumiere.Fuel.LeaveOff"), default: true, callback: () => null },
+      { action: "refill", label: loc("Lumiere.Fuel.Use"), callback: (_event, button) => new FormData(button.form).get("fuel") }
+    ],
+    rejectClose: false
+  });
+  return index == null ? null : choices[index];
+}
+
 /**
  * §121 : allumer ou éteindre une source portée (`on` absent : l'inverse de son état), sur le client du porteur — activité de
  * la source, boîte à amadou, menu de l'inventaire, HUD. Le porteur voit ce qui s'est passé au-dessus de son token.
  * @returns {Promise<{changed: boolean, lit?: boolean, left?: number|null, refilled?: string|null, reason?: string}>}
  */
-export async function toggleCarriedLight(item, on=null) {
-  if ( !item?.actor?.isOwner || !carriedLightOf(item) ) return { changed: false, reason: "notLight" };
-  const want = (on === null) ? !carriedLightEffect(item) : on;
-  const result = await setCarriedLight(item, want);
-  const token = tokenOf(item.actor);
+async function toggleNative(item, on, given, { privateName=false, profile }={}) {
+  const result = await setCarriedLight(item, on, given, profile, { chooseFuel: choices => chooseLightFuel(item, choices) });
+  const token = tokenOf(item.actor, given);
   if ( result.reason === "noFuel" ) {
     notice(token, loc("Lumiere.PasDeCombustible", { item: item.name }));
     ui.notifications?.warn(loc("Lumiere.PasDeCombustible", { item: item.name }));
@@ -93,7 +128,14 @@ export async function toggleCarriedLight(item, on=null) {
   if ( !result.changed ) return result;
   const left = burnLabel(result.left);
   if ( result.refilled ) notice(token, loc("Lumiere.Recharge", { item: item.name, fuel: result.refilled }), "gain");
-  notice(token, loc(result.lit ? "Lumiere.Allumee" : "Lumiere.Eteinte", { item: item.name, left }), result.lit ? "gain" : "ended");
+  if ( privateName ) lightFeedback(token, "Menu.EffetRetire", {}, "ended");
+  else lightFeedback(token, result.lit ? "Lumiere.Allumee" : "Lumiere.Eteinte", { item: item.name, left }, result.lit ? "gain" : "ended");
+  if ( result.refilled ) await carriedLightCard(token, item.actor, "Refilled", { sourceName: item.name, fuelName: result.refilled });
+  if ( !result.lit ) await carriedExtinguished(item, token, result.left);
+  for ( const id of result.replaced ?? [] ) {
+    const previous = item.actor.items.get(id);
+    if ( previous ) await carriedExtinguished(previous, token, carriedLightState(previous)?.left);
+  }
   log(`${item.actor.name}: ${item.name} ${result.lit ? "lit" : "put out"}${Number.isFinite(result.left) ? ` (${Math.round(result.left / 60)} min left)` : ""}${result.refilled ? `, refilled with ${result.refilled}` : ""}`);
   return result;
 }
@@ -102,14 +144,204 @@ export async function toggleCarriedLight(item, on=null) {
  * §346 : baisse ou lève le capuchon de la source allumée (Lanterne à capuchon), sur le client du porteur. Sans coût d'action, comme
  * l'allumage (l'action Bonus reste à la table).
  */
-export async function toggleHood(item, down=null) {
-  if ( !item?.actor?.isOwner ) return { changed: false, reason: "notOwner" };
-  const result = await setHood(item, (down === null) ? !hoodedDown(item) : down);
+async function hoodNative(item, down, token) {
+  const result = await setHood(item, down, token);
   if ( !result.changed ) return result;
-  notice(tokenOf(item.actor), loc(result.down ? "Lumiere.CapuchonBaisse" : "Lumiere.CapuchonLeve", { item: item.name }), result.down ? "ended" : "gain");
+  lightFeedback(tokenOf(item.actor, token), result.down ? "Lumiere.CapuchonBaisse" : "Lumiere.CapuchonLeve",
+    { item: item.name }, result.down ? "ended" : "gain");
   log(`${item.actor.name}: ${item.name} hood ${result.down ? "lowered" : "raised"}`);
   return result;
 }
+
+export function lightFeedback(token, key, data, kind) {
+  if ( !token || (token.hidden && !game.user.isGM) ) return;
+  notice(token, { key, data }, kind, { all: true, gmOnly: !!token.hidden,
+    sound: `modules/${MODULE_ID}/sounds/float-success.ogg` });
+}
+
+const providers = new Map();
+const providerChoices = { auto: "DND5ECOMBAT.LightProvider.Auto", core: "DND5ECOMBAT.LightProvider.Core" };
+const OWNER_FLAG = "lightProvider";
+const unavailable = reason => ({ changed: false, reason });
+const coreProvider = { read: carriedLightState, execute: executeNativeLight };
+
+function providerFor(item) {
+  const owner = item.getFlag(MODULE_ID, OWNER_FLAG);
+  if ( owner ) {
+    const handler = providers.get(owner);
+    if ( !handler || handler.read(item)?.lit ) return [owner, handler];
+  }
+  const setting = game.settings.get(MODULE_ID, "lightProvider");
+  const id = setting === "auto" ? "dnd5e-lumiere" : setting;
+  if ( id !== "dnd5e-lumiere" && carriedLightEffect(item) ) return ["core", coreProvider];
+  return providers.has(id) ? [id, providers.get(id)] : ["core", coreProvider];
+}
+
+/** Lit une source selon son fournisseur, avec la même forme pour la barre et l'inventaire. */
+export function lightOfItem(item) {
+  if ( !item?.actor ) return null;
+  const [, provider] = providerFor(item);
+  return provider?.read(item) ?? null;
+}
+
+/** Identifiant du fournisseur responsable d'un objet. */
+function lightProviderOf(item) {
+  return item?.actor ? providerFor(item)[0] : null;
+}
+
+/** Liste les sources d'un acteur par leur identifiant d'objet embarqué. */
+export function actorLights(actor) {
+  return Array.from(actor?.items ?? [], lightOfItem).filter(Boolean);
+}
+
+/** Rend les actions actuellement proposées pour un objet porté. */
+export function lightActions(item) {
+  const state = lightOfItem(item);
+  if ( !state || !(item.system.quantity ?? 1) ) return [];
+  const allowed = [state.lit ? "off" : "on"];
+  if ( state.lit && typeof state.hood === "boolean" ) allowed.push(state.hood ? "raise" : "lower");
+  if ( !state.lit && state.enchanted && !state.canIgnite ) return [];
+  const [, provider] = providerFor(item);
+  const offered = provider?.actions?.(item, state);
+  return offered ? allowed.filter(action => offered.includes(action)) : allowed;
+}
+
+/** Exécute une action chez un seul fournisseur après vérification des droits et de l'état. */
+export function executeLight(item, action, { token=null, privateName=false }={}) {
+  const actor = item?.actor;
+  if ( !actor?.isOwner || (token && (token.actor !== actor || (token.hidden && !game.user.isGM))) ) {
+    return Promise.resolve(unavailable("notOwner"));
+  }
+  return enqueue(actor.uuid, async () => {
+    if ( !actor.isOwner || actor.items.get(item.id) !== item || !lightActions(item).includes(action) ) return unavailable("unavailable");
+    const [id, provider] = providerFor(item);
+    const result = await provider.execute(item, action, { token, privateName });
+    if ( result?.changed ) {
+      if ( action === "on" && id !== "core" && id !== "dnd5e-lumiere" ) await item.setFlag(MODULE_ID, OWNER_FLAG, id);
+      else if ( (action === "on" || action === "off") && item.getFlag(MODULE_ID, OWNER_FLAG) ) await item.unsetFlag(MODULE_ID, OWNER_FLAG);
+      announceLightChange(item, action, result);
+    }
+    return result ?? unavailable("unavailable");
+  });
+}
+
+function announceLightChange(item, action, result) {
+  // Sur le client qui a exécuté la commande, après mise à jour de la lumière et de l'équipement.
+  Hooks.callAll(`${MODULE_ID}.carriedLightChanged`, { item, action, result });
+}
+
+/** Choisit le sens de l'interrupteur d'une source portée. */
+export function toggleCarriedLight(item, on=null, token=null, { privateName=false }={}) {
+  return executeLight(item, (on ?? !lightOfItem(item)?.lit) ? "on" : "off", { token, privateName });
+}
+
+/** Choisit la position du capuchon d'une source portée. */
+export function toggleHood(item, down=null, token=null) {
+  return executeLight(item, (down ?? !lightOfItem(item)?.hood) ? "lower" : "raise", { token });
+}
+
+/** Applique la commande à l'effet natif Foundry, avec un éventuel profil fourni par une extension. */
+export async function executeNativeLight(item, action, { token=null, privateName=false, profile }={}) {
+  if ( !item?.actor?.isOwner ) return unavailable("notOwner");
+  profile ??= carriedLightOf(item);
+  if ( action === "raise" || action === "lower" ) return hoodNative(item, action === "lower", token);
+  if ( action !== "on" && action !== "off" ) return unavailable("unavailable");
+  if ( profile?.whileEnchanted ) {
+    const id = profile.whileEnchanted;
+    const activity = lightEnchantmentActivity(item, id);
+    const effect = item.effects.find(e => !e.disabled && e.getFlag("dnd5e", "enchantmentProfile") === id);
+    if ( action === "on" ? !!effect || !activity : !effect ) return unavailable("unavailable");
+    if ( action === "off" && activity?.existingEnchantment !== effect ) await effect.delete({ animate: false });
+    else if ( !(await activity.use({ enchantmentProfile: id })) ) return unavailable("cancelled");
+    const lit = action === "on";
+    const key = privateName ? "Menu.EffetRetire" : lit ? "Lumiere.Allumee" : "Lumiere.Eteinte";
+    lightFeedback(tokenOf(item.actor, token), key, privateName ? {} : { item: item.name, left: "" }, lit ? "gain" : "ended");
+    return { changed: true, lit };
+  }
+  return toggleNative(item, action === "on", token, { privateName, profile });
+}
+
+/** Enregistre un fournisseur par identifiant de module et renvoie une fonction de désinscription. */
+function registerProvider({ id, label, read, actions, execute }) {
+  if ( !id || id in providerChoices || typeof read !== "function" || typeof execute !== "function" ) {
+    throw new Error("Invalid DAS light provider");
+  }
+  providers.set(id, { read, actions, execute });
+  providerChoices[id] = label ?? id;
+  return () => { providers.delete(id); delete providerChoices[id]; };
+}
+
+export function registerLightProviders() {
+  game.settings.register(MODULE_ID, "lightProvider", { scope: "world", config: true, type: String, default: "auto",
+    name: "DND5ECOMBAT.LightProvider.Name", hint: "DND5ECOMBAT.LightProvider.Hint", choices: providerChoices });
+  game.settings.register(MODULE_ID, "consumeTorches", { scope: "world", config: true, type: Boolean, default: true,
+    name: "DND5ECOMBAT.ConsumeTorches.Name", hint: "DND5ECOMBAT.ConsumeTorches.Hint" });
+  route("setup", publishProviders, { label: "publish light provider API" });
+  route("preDeleteActiveEffect", (effect, options) => {
+    if ( privateEffects.has(effect.uuid) ) options.animate = false;
+  }, { label: "remove a temporary effect privately", always: true });
+  // Hors combat dnd5e supprime l'effet expiré. En combat il peut rester suspendu jusqu'à la fin du tour.
+  route("updateActiveEffect", (effect, changes) => {
+    if ( !carriedSourceOf(effect) || (changes?.duration?.expired !== true) ) return;
+    setTimeout(() => { if ( effect.parent?.effects?.has(effect.id) ) onBurnOut(effect); }, 1000);
+  }, { executor: true, label: "light source: not burnt out" });
+  route("deleteActiveEffect", async (effect, options) => {
+    if ( !carriedSourceOf(effect) || options?.[MODULE_ID]?.putOut ) return;
+    const left = remainingOf(effect);
+    if ( Number.isFinite(left) && (left <= 0) ) return onBurnOut(effect);
+    const kept = await rememberBurn(effect);
+    if ( kept !== null ) {
+      const actor = effect.parent;
+      await carriedLightCard(tokenOf(actor), actor, "Extinguished", { sourceName: effect.name, remainingMinutes: Math.ceil(kept / 60) });
+      log(`${actor?.name}: ${effect.name} put out by hand, ${Math.round(kept / 60)} min left`);
+    }
+  }, { executor: true, label: "light source: remaining time not kept" });
+  route("deleteItem", async item => {
+    const n = await dropCarriedLight(item);
+    if ( n ) log(`${item.parent?.name ?? "?"}: ${item.name} no longer carried, its light goes out`);
+  }, { executor: true, label: "light source: not extinguished" });
+}
+
+function publishProviders() {
+  // Au setup, les modules voisins peuvent enregistrer leur fournisseur avec l'API publiée en argument.
+  Hooks.callAll(`${MODULE_ID}.lightProviders`, lightsApi);
+}
+
+const privateEffects = new Set();
+/** Retire un effet d'un token, avec la commande native pour la concentration et le fournisseur pour une lumière. */
+async function removeEffect(token, effect, actor=token?.actor) {
+  if ( !actor?.isOwner || (token && (token.actor !== actor || !token.parent?.tokens.has(token.id) || (token.hidden && !game.user.isGM)))
+    || !effect?.active || ![...actor.allApplicableEffects()].includes(effect) ) return false;
+  const source = carriedSourceOf(effect) ?? actorLights(actor).find(light => light.effect === effect.uuid)?.uuid;
+  if ( source ) return !!(await executeLight(actor.items.find(item => item.uuid === source), "off", { token, privateName: true }))?.changed;
+  if ( actor.concentration?.effects?.has(effect) ) {
+    privateEffects.add(effect.uuid);
+    try { await actor.endConcentration(effect); }
+    finally { privateEffects.delete(effect.uuid); }
+  } else await effect.delete({ animate: false });
+  if ( [...actor.allApplicableEffects()].includes(effect) && effect.active ) return false;
+  lightFeedback(token, "Menu.EffetRetire", {}, "ended");
+  return true;
+}
+
+export const lightsApi = Object.freeze({ registerProvider, provider: lightProviderOf, item: lightOfItem, list: actorLights, actions: lightActions,
+  execute: executeLight, removeEffect, native: Object.freeze({
+    /** Compte les mains réellement libres, en ignorant l'objet que le porteur veut prendre. */
+    freeHands: (actor, except=null) => handsOf(heldItems(actor, except, replaceableLights(actor, except))).free,
+    /** Renvoie le profil de référence de l'objet connu de Core. */
+    profile: carriedLightOf,
+    /** Renvoie l'état de la source Foundry avec le profil de référence fourni. */
+    read: carriedLightState,
+    appearance: carriedAppearanceOf,
+    execute: executeNativeLight,
+    config: carriedLightConfig,
+    snapshot: carriedLightSnapshot,
+    release: releaseCarriedLight,
+    receive: receiveCarriedLight,
+    /** Vérifie la distance de ramassage et le niveau des deux tokens. */
+    canReach: (token, source) => (token.parent === source.parent) && (token._source.level === source._source.level)
+      && areAdjacent(token, source, readUnitFactors())
+  }) });
 
 /**
  * §346 : la lumière d'une arme qui suit un enchantement (`carriedLight.whileEnchanted` : Langue de feu embrasée, flammes du Heaume
@@ -136,14 +368,14 @@ async function onBurnOut(effect) {
   if ( burning.has(effect.uuid) ) return;
   burning.add(effect.uuid);
   setTimeout(() => burning.delete(effect.uuid), 10000);
-  const done = await burnOut(effect);
+  const done = await burnOut(effect, { consumeTorches: game.settings.get(MODULE_ID, "consumeTorches") });
   if ( !done ) return;
-  const text = loc(done.empty ? "Lumiere.Vide" : "Lumiere.Consumee", { item: done.item, name: actor?.name ?? "" });
-  notice(tokenOf(actor), text, "ended");
-  const owners = game.users.filter(u => u.isGM || (actor && actor.testUserPermission(u, "OWNER"))).map(u => u.id);
-  await say({ actor }, locEsc(done.empty ? "Lumiere.Vide" : "Lumiere.Consumee", { item: done.item, name: actor?.name ?? "" }),
-    { burnOut: { item: done.item, consumed: done.consumed } }, { whisper: owners });
-  log(`${actor?.name}: ${done.item} burnt out${done.consumed ? (done.gone ? " (last one, removed)" : " (one fewer)") : " (empty)"}`);
+  const key = done.empty ? "Lumiere.Vide" : done.consumed ? "Lumiere.Consumee" : "Lumiere.Eteinte";
+  const data = { item: done.item, name: actor?.name ?? "", left: "" };
+  notice(tokenOf(actor), loc(key, data), "ended");
+  await carriedLightCard(tokenOf(actor), actor, done.empty ? "Empty" : done.consumed ? "BurnedOut" : "FuelSpent",
+    { sourceName: done.item }, { burnOut: { item: done.item, consumed: done.consumed } });
+  log(`${actor?.name}: ${done.item} burnt out${done.consumed ? (done.gone ? " (last one, removed)" : " (one fewer)") : done.empty ? " (empty)" : " (kept)"}`);
 }
 
 /**
@@ -252,36 +484,19 @@ export function registerLights() {
   // §121 : le moteur tient la durée et le combustible — dnd5e ne dépense rien à l'activité de la source (sans quoi la Bougie,
   // « autoDestroy », disparaissait à l'allumage et s'éteignait aussitôt, et la Lampe, sa seule utilisation dépensée, ne s'éteignait plus).
   route("dnd5e.preUseActivity", (activity, usageConfig) => {
-    if ( (activity?.type !== "utility") || !carriedLightOf(activity.item) ) return;
+    if ( activity?.type !== "utility" ) return;
+    const state = lightOfItem(activity.item);
+    if ( !state || state.enchanted ) return;
     usageConfig.consume = false;
   }, { label: "light source: dnd5e consumption not skipped" });
   // §52 : une source de lumière portée — son activité utilitaire l'allume, ou l'éteint si elle brûle déjà.
   route("dnd5e.postUseActivity", async activity => {
     const item = activity?.item;
-    if ( (activity?.type !== "utility") || !carriedLightOf(item) || !item.actor?.isOwner ) return;
+    if ( activity?.type !== "utility" || !item.actor?.isOwner ) return;
+    const state = lightOfItem(item);
+    if ( !state || state.enchanted ) return;
     await toggleCarriedLight(item);
   }, { label: "light source: not lit" });
-  // §121 : arrivée au bout de sa durée, le cœur V14 marque l'effet expiré (`CONFIG.ActiveEffect.expiryAction` « update »,
-  // client/helpers/active-effect-registry.mjs:146) — ou le supprime (« delete »). Retiré à la main avant : le temps restant se note.
-  // Hors combat, dnd5e supprime aussitôt l'effet expiré (documents/active-effect.mjs:803-806) : c'est le `deleteActiveEffect` qui suit
-  // qui le consume. En combat il reste, suspendu : on le consume ici, s'il est encore là une seconde plus tard.
-  route("updateActiveEffect", (effect, changes) => {
-    if ( !carriedSourceOf(effect) || (changes?.duration?.expired !== true) ) return;
-    setTimeout(() => { if ( effect.parent?.effects?.has(effect.id) ) onBurnOut(effect); }, 1000);
-  }, { executor: true, label: "light source: not burnt out" });
-  route("deleteActiveEffect", async (effect, options) => {
-    if ( !carriedSourceOf(effect) || options?.[MODULE_ID]?.putOut ) return;
-    const left = remainingOf(effect);
-    if ( Number.isFinite(left) && (left <= 0) ) return onBurnOut(effect);
-    const kept = await rememberBurn(effect);
-    if ( kept !== null ) log(`${effect.parent?.name}: ${effect.name} put out by hand, ${Math.round(kept / 60)} min left`);
-  }, { executor: true, label: "light source: remaining time not kept" });
-  // Elle quitte la fiche (lâchée, lancée, donnée) : elle s'éteint sur son ancien porteur.
-  route("deleteItem", async item => {
-    const n = carriedLightOf(item) ? await dropCarriedLight(item) : 0;
-    if ( n ) log(`${item.parent?.name ?? "?"}: ${item.name} no longer carried, its light goes out`);
-  }, { executor: true, label: "light source: not extinguished" });
-
   route("createToken", async tokenDoc => {
     const done = await placeLightObject(tokenDoc);
     if ( !done ) return;

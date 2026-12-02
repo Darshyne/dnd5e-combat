@@ -29,7 +29,7 @@ export function areaLightRadii(rule, areaRadius) {
  * lumière plus forte déjà portée (torche, autre sort) n'est pas diminuée.
  * @param {{bright?: number, dim?: number, color?: string|null, animation?: object|null}} light  Rayons, unité de la grille.
  */
-export function tokenLightChanges({ bright=0, dim=0, color=null, animation=null, alpha=null, angle=null }) {
+export function tokenLightChanges({ bright=0, dim=0, color=null, animation=null, alpha=null, angle=null, fullCircle=false }) {
   const changes = [];
   const push = (key, value, type) => changes.push({ key: `token.light.${key}`, type, value: String(value), phase: "initial" });
   if ( bright > 0 ) push("bright", bright, "upgrade");
@@ -37,11 +37,12 @@ export function tokenLightChanges({ bright=0, dim=0, color=null, animation=null,
   if ( color ) push("color", color, "override");
   if ( Number.isFinite(alpha) ) push("alpha", alpha, "override");
   // §52 : un cône (lanterne sourde), orienté comme le token.
-  if ( Number.isFinite(angle) && (angle > 0) && (angle < 360) ) push("angle", angle, "override");
+  if ( Number.isFinite(angle) && (angle > 0) && ((angle < 360) || (fullCircle && angle === 360)) ) push("angle", angle, "override");
   if ( animation?.type ) {
     push("animation.type", animation.type, "override");
     if ( Number.isFinite(animation.speed) ) push("animation.speed", animation.speed, "override");
     if ( Number.isFinite(animation.intensity) ) push("animation.intensity", animation.intensity, "override");
+    if ( typeof animation.reverse === "boolean" ) push("animation.reverse", animation.reverse, "override");
   }
   return changes;
 }

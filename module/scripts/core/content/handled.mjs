@@ -23,7 +23,7 @@ export const HANDLED_IDENTIFIERS = Object.freeze({
   "unarmed-strike": "unarmedStrike",
   "two-weapon-fighting": "twoWeaponFighting",
   "bardic-inspiration": "inCode", "brutal-strike": "inCode", "crowbar": "inCode", "dispel-magic": "inCode", "dueling": "inCode",
-  "eldritch-strike": "inCode", "ethereal-sight": "inCode", "etherealness": "inCode", "magical-ambush": "inCode",
+  "eldritch-strike": "inCode", "ethereal-sight": "inCode", "etherealness": "inCode", "grappler": "inCode", "magical-ambush": "inCode",
   "spell-breaker": "inCode", "tavern-brawler": "inCode", "thieves-tools": "inCode", "umbral-sight": "inCode",
   "use-magic-device": "inCode"
 });

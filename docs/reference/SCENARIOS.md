@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-450 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
+451 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
 tools/scenario.mjs <noms>`. **Scène** : vide = l'« Arène de test » ; sinon la scène que le scénario demande (sauté si elle manque).
 Les scénarios d'un sous-dossier ne font pas partie de la passe complète : `node tools/scenario.mjs tools/scenarios/<dossier>`. Les
 `balayage-*` ne se jouent que nommés. Choisir sans connaître les noms : `--grep <mot>`, `--section <§>`, `--scene <nom>` ; `--list` montre
@@ -123,6 +123,7 @@ la sélection sans rien jouer.
 | `ecarts-sorts` |  | §402 | écarts moyens des sorts corrigés (§402) |
 | `echelle-etats` |  | §495 | Essai : empoisonné |
 | `egide-abjurateur` | Arène de l'abjuration | §414 §16.11 §38 §156 | création, absorption, recharge, Lien protecteur, Égide projetée |
+| `egide-non-creee` | Arène de l'abjuration | §42.1 §16.11 | a plain click creates it first, then refills it; damage absorbed only once created |
 | `egide-projetee` |  | §38 | l'égide du Magicien absorbe les dégâts du Guerrier |
 | `elemental-affinity-once` |  | §569 | Elemental Affinity: the Charisma modifier on one ray of Scorching Ray, not on each (#291, §569) |
 | `elevation` |  | §14.2 | une zone au sol épargne une créature en vol |

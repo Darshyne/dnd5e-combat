@@ -25,6 +25,19 @@ const PROBE = `
   const out = { wasOpen: !!panel() };
   await panel()?.close();
   await wait(300);
+  // Order independence (bench optimisation, 2026-12-03): a GM window left open by an earlier scenario (a leash refusal, « can't
+  // willingly move more than 30 feet », seen in every full pass since 2026-11-29) is a line of the queue, so the queue was never
+  // empty here. Those leftover dialogs are closed first, and named in the log.
+  out.leftover = { count: api.queue.list().count, closed: [] };
+  if ( out.leftover.count ) {
+    for ( const app of [...foundry.applications.instances.values()] ) {
+      if ( (app.id === "${PANEL}") || !(app instanceof foundry.applications.api.DialogV2) ) continue;
+      out.leftover.closed.push(app.options?.window?.title ?? app.id);
+      await app.close().catch(() => {});
+    }
+    await wait(400);
+    out.leftover.after = api.queue.list().count;
+  }
 
   // 1. Opened by hand, empty: faded after the delay (1.5 s + 0.6 s).
   api.queue.open();
@@ -70,6 +83,7 @@ export default {
     const o = r?.result ?? r?.data ?? r;
     ctx.log(JSON.stringify(o));
     if ( !ctx.expect(!!o && !o.error, `probe ran (${o?.error ?? ""})`) ) return;
+    if ( o.leftover?.count ) ctx.log(`queue not empty at start (${o.leftover.count}, left by an earlier scenario): closed ${o.leftover.closed.join(" | ") || "nothing"} → ${o.leftover.after}`);
     ctx.expect(o.justOpened?.open && (o.justOpened.count === 0), "opened by hand on an empty queue");
     ctx.expect(o.justOpened?.opacity > 0.9, `just opened: still fully visible, the fade waits (${o.justOpened?.opacity})`);
     ctx.expect(o.empty?.faded && (o.empty.opacity < 0.5), `empty: faded (${o.empty?.opacity})`);

@@ -62,21 +62,38 @@ export default {
      * Utilise une activité jusqu'à ce qu'une pause s'ouvre sur `on` (raté de 1 ou 2), puis `onPause(candidate)`. Rend
      * `{ resolution, since, candidate }`, ou null après `tries` essais.
      */
-    const nearMiss = async (use, on, onPause, tries=30) => {
+    // Dice (bench optimisation, 2026-12-03): a miss by 1 or 2 is a window two faces wide. The first tries force the d20 (`rigD20`)
+    // through the faces around the middle, nearest first; the face that opened a pause is kept for the next part of the same kind
+    // (attack, save, requested check), so later parts need one try. Then chance, as before. The pause, the offer and every check
+    // are unchanged: only which try brings the near miss.
+    const FACES = [10, 9, 11, 8, 12, 7, 13, 6, 14, 5, 15, 4, 16, 3, 17];
+    const learned = {};
+    const rigFor = async (kind, n) => {
+      const face = learned[kind] ?? FACES[n];
+      if ( face ) await ctx.engine("rigD20", { face, count: 1, ms: 20000 }).catch(() => null);
+      return face ?? null;
+    };
+    const nearMiss = async (use, on, onPause, tries=30, kind="attack") => {
       for ( let n = 0; n < tries; n++ ) {
         const since = await ctx.lastMessageId();
+        const face = await rigFor(kind, n);
         const used = use();
         const candidate = await pauseOn(on, 6000);
         const u = await used;
         if ( candidate ) await onPause(candidate);
         const resolution = await ctx.settle(u.usageMessageId, { timeoutMs: 60000 }).catch(() => null);
-        if ( candidate ) return { resolution, since, candidate };
+        if ( candidate ) {
+          if ( face ) learned[kind] = face;
+          ctx.log(`${kind}: near miss on try ${n + 1}${face ? ` (d20 forced to ${face})` : ""}`);
+          return { resolution, since, candidate };
+        }
+        if ( learned[kind] ) delete learned[kind];   // the kept face no longer gives a near miss: back to the sweep
         await pause(400);
       }
       return null;
     };
     const strike = () => ctx.use({ tokenId: hero.id, itemId: weapon._id, activityType: "attack", targetTokenIds: [dummy.id] });
-    const nearMissAttack = (onPause, tries) => nearMiss(strike, hero, onPause, tries);
+    const nearMissAttack = (onPause, tries) => nearMiss(strike, hero, onPause, tries, "attack");
     const targetOf = (r, token) => r?.resolution?.targets?.find(t => t.name === token.name) ?? null;
     const damageMessages = msgs => msgs.filter(m => m.type === "damage");
 
@@ -129,7 +146,7 @@ export default {
         hp0 = await ctx.hp(hero);   // les essais d'avant ont pu infliger des dégâts
         ctx.expect(c.kind === "save", `pause sur une sauvegarde (${c.kind}, ${c.total} contre DD ${c.needed})`);
         await ctx.engine("atCost", { action: "offer", id: c.id, cost: "Test : votre arme tombe." });
-      }, 40);
+      }, 40, "save");
       if ( !ctx.expect(!!r, "une sauvegarde rate de 1 ou 2 (40 essais au plus)") ) return;
       const t = targetOf(r, hero);
       ctx.expect(t?.save?.success === true && !!t.save.atCost, `sauvegarde réussie à un prix (${t?.save?.total})`);
@@ -142,6 +159,7 @@ export default {
       await setting("successAtCost", true);
       let done = null;
       for ( let n = 0; (n < 40) && !done; n++ ) {
+        await rigFor("check", n);
         const card = await ctx.engine("groupRoll", { tokenIds: [hero.id], type: "skill", key: "ath", dc: 15, wait: true });
         const id = card?.id;
         if ( !id ) continue;

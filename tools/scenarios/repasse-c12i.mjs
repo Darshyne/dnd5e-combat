@@ -69,6 +69,9 @@ export default {
       }
       await pause(800);
       if ( !(await ctx.engine("stealth", { tokenId: caster.id })).hidden ) { ctx.expect(false, "le Lanceur n'a pas pu se cacher"); return; }
+      // Dice (bench optimisation, 2026-12-03): the outcome still missing is forced (`rigD20`, both d20 of the Advantage roll) — 2 for
+      // a miss, 19 for a hit, judged by total against the raised AC, no natural 1 or 20. The tries stay as a fallback.
+      await ctx.engine("rigD20", { face: seen.missed ? 19 : 2, count: 2, ms: 20000 }).catch(() => null);
       const u = await ctx.use({ tokenId: caster.id, itemId: club, activityType: "attack", targetTokenIds: [target.id] });
       const r = await ctx.settle(u.usageMessageId, { timeoutMs: 45000 }).catch(() => null);
       await pause(2500);

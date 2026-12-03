@@ -77,6 +77,20 @@ export default {
     };
 
     // 1. Égide arcanique.
+    // Order independence (bench optimisation, 2026-12-03): the ward can be created once per long rest (its creating activity spends a
+    // use). In a full pass, the `egide-*` scenarios run before this one on the same Magicien and leave that use spent: the creation
+    // below then did nothing and the ward stayed empty (« l'égide absorbe (0) », every full pass since 2026-11-24, held on replay on a
+    // fresh world). The scenario starts from « after a long rest »: creating use and ward put back to unspent, restored afterwards.
+    {
+      const item = ((await ctx.call("get-actor", { actorId: mage.actorId })).items ?? []).find(i => i._id === wardId);
+      const createSpent0 = item?.system?.activities?.Hha69hPMTYWhDE4A?.uses?.spent ?? 0;
+      const wardSpent0 = item?.system?.uses?.spent ?? 0;
+      if ( createSpent0 || wardSpent0 ) ctx.log(`ward left by an earlier scenario: create use spent ${createSpent0}, ward spent ${wardSpent0} — reset`);
+      const setWard = (createSpent, wardSpent) => ctx.call("upsert-actor-item", { actorId: mage.actorId, match: { path: "_id", value: wardId },
+        itemData: { "system.activities.Hha69hPMTYWhDE4A.uses.spent": createSpent, "system.uses.spent": wardSpent } });
+      await setWard(0, wardSpent0);
+      ctx.restore(() => setWard(createSpent0, wardSpent0).catch(() => {}));
+    }
     await ctx.use({ tokenId: mage.id, itemId: wardId, activityId: "Hha69hPMTYWhDE4A", consume: true });
     await pause(1200);
     const w0 = await wardUses();

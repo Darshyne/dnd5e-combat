@@ -37,10 +37,19 @@ import { pathToFileURL } from "node:url";
 import { connect } from "./lib/connector.mjs";
 import { matches, scenarioMeta } from "./lib/scenario-meta.mjs";
 import { ARENA, ARENE_ABJURATION, ARENE_INVOCATIONS, ARENE_PRIX, ARENE_REFUS, ARENE_SORTS, ARENE_VISION, RESTORED_KEEP } from "./lib/stages.mjs";
+import { CANVAS_READY_SCRIPT, SCENE_FINGERPRINT_SCRIPT, frameWait, waitMode, waitStable, waitUntil } from "./lib/waits.mjs";
 
 const MODULE_ID = "dnd5e-combat";
 const TERMINAL = new Set(["done", "missed", "undone"]);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// Frame waits (scene shown, leftovers removed, restoration done): fixed sleeps by default; `DAS_SCENARIO_WAITS=fast` waits for the
+// condition instead, the old value as ceiling (tools/lib/waits.mjs). Total time spent in those waits, printed at the end.
+const WAIT_MODE = waitMode();
+const frameWaits = { fixedMs: 0, waitedMs: 0, count: 0 };
+async function frame(fixedMs, condition) {
+  const waited = await frameWait(WAIT_MODE, fixedMs, condition, { sleep });
+  frameWaits.fixedMs += fixedMs; frameWaits.waitedMs += waited; frameWaits.count++;
+}
 
 /** Une fonction de test courte du moteur (réponse dans les 8 s). */
 async function callEngine(mcp, fn, args={}) {
@@ -892,11 +901,17 @@ async function restoreScene(mcp, snap) {
   if ( snap.regions && snap.tiles ) {
     for ( const [kind, known] of [["Region", snap.regions], ["Tile", snap.tiles]] ) {
       const { objects } = await mcp.call("list-scene-objects", { types: [kind] }).catch(() => ({ objects: {} }));
+      const removed = [];
       for ( const o of (objects?.[kind] ?? []).filter(o => !known.has(o.id)) ) {
         await mcp.call("delete-scene-object", { type: kind, objectId: o.id }).catch(() => {});
+        removed.push(o.id);
         fixed.push(`${kind === "Region" ? "région" : "tuile"} « ${o.name ?? o.id} » retirée`);
       }
-      await new Promise(resolve => setTimeout(resolve, 500));
+      // Fast waits: nothing removed, nothing to wait for; otherwise until the removed objects are gone from the scene.
+      await frame(500, ceilingMs => removed.length ? waitUntil(async () => {
+        const { objects: now } = await mcp.call("list-scene-objects", { types: [kind] });
+        return !(now?.[kind] ?? []).some(o => removed.includes(o.id));
+      }, { ceilingMs, sleep }) : null);
     }
   }
   if ( fixed.length ) console.log(`    ↺ filet de sécurité : ${fixed.join(" ; ")}`);
@@ -928,7 +943,10 @@ async function useScene(id) {
     const { sceneId } = await mcp.call("list-scene-objects", { types: ["Token"] }).catch(() => ({}));
     if ( sceneId === id ) break;
   }
-  await sleep(2500);   // le canevas du MJ se dessine (vision, régions) avant que le moteur y lise quoi que ce soit
+  // le canevas du MJ se dessine (vision, régions) avant que le moteur y lise quoi que ce soit. Fast waits: until the GM canvas is
+  // ready on this scene with its tokens and regions placed.
+  await frame(2500, ceilingMs => waitUntil(async () => (await mcp.call("run-script", { code: CANVAS_READY_SCRIPT, args: { sceneId: id }, waitMs: 5000 }))?.result === true,
+    { ceilingMs, stepMs: 200, sleep }));
   activeNow = id;
   console.log(`    ⇄ scène : ${sceneList.find(s => s.id === id)?.name ?? id}`);
 }
@@ -1100,7 +1118,13 @@ for ( const file of files ) {
       const forgotten = await forgetDeletedViews();
       if ( forgotten.length ) console.log(`    scène supprimée oubliée chez le MJ pour : ${forgotten.join(", ")}`);
     }
-    await sleep(1500);   // les suppressions de la remise en état (auras, états) se propagent
+    // les suppressions de la remise en état (auras, états) se propagent. Fast waits: until the viewed scene (tokens, HP, effects,
+    // regions, templates) stops changing between two readings.
+    await frame(1500, ceilingMs => waitStable(async () => {
+      const r = await mcp.call("run-script", { code: SCENE_FINGERPRINT_SCRIPT, args: {}, waitMs: 5000 });
+      if ( r?.result == null ) throw new Error("no fingerprint");
+      return r.result;
+    }, { ceilingMs, stepMs: 250, sleep }));
     await restoreScene(mcp, snap).catch(err => console.log(`    ! filet de sécurité : ${err.message}`));
     if ( seq0?.available ) {
       const now = await ctx.engine("sequencer").catch(() => null);
@@ -1130,5 +1154,6 @@ if ( climbSystem !== undefined ) await mcp.call("call-module-api", { moduleId: "
 if ( clock !== undefined ) await mcp.call("call-module-api", { moduleId: "dnd5e-combat", fn: "foreignSetting", args: { namespace: "simple-timekeeping", key: "paused", value: clock }, waitMs: 8000 }).catch(() => null);
 console.log(`\n${files.length - skipped - failed}/${files.length - skipped} scénario(s) tenus${skipped ? ` (${skipped} interactif(s) ou diagnostic(s) sauté(s))` : ""}`
   + (empty.length ? ` ; dont ${empty.length} sans rien vérifié : ${empty.join(", ")}` : ""));
+if ( WAIT_MODE === "fast" ) console.log(`Frame waits (fast): ${frameWaits.count}, ${(frameWaits.waitedMs / 1000).toFixed(1)} s waited instead of ${(frameWaits.fixedMs / 1000).toFixed(1)} s fixed`);
 process.exitCode = failed ? 1 : 0;
 await mcp.close();

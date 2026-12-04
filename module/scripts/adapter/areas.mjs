@@ -307,7 +307,7 @@ export async function pulseAgainst(activity, source, token, moment="turnEnd") {
  * @param {TokenDocument} source    Le roublard.
  * @param {TokenDocument} token     La créature touchée.
  */
-export async function strikeAgainst(activity, source, token, { flavor="DND5ECOMBAT.Sournoise.Carte", scaling=0, concentration=null }={}) {
+export async function strikeAgainst(activity, source, token, { flavor="DND5ECOMBAT.Sournoise.Carte", scaling=0, concentration=null, event="cunningStrike", choice=null }={}) {
   const card = await activity.item.system.getCardData({ activity });
   return ChatMessage.implementation.create({
     type: "usage",
@@ -317,7 +317,7 @@ export async function strikeAgainst(activity, source, token, { flavor="DND5ECOMB
     // (applications/components/effect-application.mjs:248), que les dégâts de début de tour relisent (Frappe piégeuse au niveau 2 : 2d6).
     // `concentration` : l'id de l'effet de concentration du lanceur — dnd5e rattache à lui les effets posés depuis ce message.
     system: { ...card, ...cardScaling(activity), targets: [describeTarget(token)], ...(scaling ? { scaling } : {}), ...(concentration ? { concentration } : {}) },
-    flags: { core: { canPopout: true }, [MODULE_ID]: { areaTick: { event: "cunningStrike", source: source.uuid, token: token.uuid } } }
+    flags: { core: { canPopout: true }, [MODULE_ID]: { areaTick: { event, source: source.uuid, token: token.uuid }, ...(choice ? { choice } : {}) } }
   });
 }
 

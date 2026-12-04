@@ -600,9 +600,10 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 25. concentration end when nobody is affected: not played _(MJ)_
 26. Brutal Strike: effects not applied _(MJ)_
 27. swallow: the frog doesn't spit out _(MJ)_
-28. Skulker: hiding not kept _(MJ)_
-29. imposed command: effect not placed _(MJ)_
-30. control spells: dropped items not handled _(MJ)_
+28. Punch and Grab not offered _(MJ)_
+29. Skulker: hiding not kept _(MJ)_
+30. imposed command: effect not placed _(MJ)_
+31. control spells: dropped items not handled _(MJ)_
 
 ### `dnd5e-combat.sneak`
 

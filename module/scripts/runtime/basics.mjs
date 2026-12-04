@@ -75,9 +75,9 @@ export function registerBasics() {
   // Sauvegarde à plusieurs caractéristiques au choix de la cible (Lutte, Bousculade) : pour une cible jetée
   // par le MJ, demander (fenêtre chez le MJ) ou prendre la meilleure. Un joueur choisit toujours.
   game.settings.register(MODULE_ID, "npcSaveChoice", {
-    name: "DND5ECOMBAT.Reglage.npcSaveChoice.Nom", hint: "DND5ECOMBAT.Reglage.npcSaveChoice.Aide",
+    name: "DND5ECOMBAT.Settings.npcSaveChoice.Name", hint: "DND5ECOMBAT.Settings.npcSaveChoice.Hint",
     scope: "world", config: true, type: String, default: "ask",
-    choices: { ask: "DND5ECOMBAT.Reglage.npcSaveChoice.ask", best: "DND5ECOMBAT.Reglage.npcSaveChoice.best" }
+    choices: { ask: "DND5ECOMBAT.Settings.npcSaveChoice.Ask", best: "DND5ECOMBAT.Settings.npcSaveChoice.Best" }
   });
   // §18.9 : Résistance légendaire d'un PNJ qui rate une sauvegarde — demander au MJ, toujours la dépenser, ou jamais.
   game.settings.register(MODULE_ID, "legendaryResistance", {

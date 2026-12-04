@@ -840,6 +840,8 @@ async function onUsageMessage(message) {
     const recastCost = contentOf(activity.item).entry?.recastCost;
     if ( recastCost ) request.cost = recastCost;   // §164
   }
+  const unarmedAttackTurn = (request?.cost === "action") && !request.offhand && isUnarmedStrike(activity)
+    && isOwnTurn(combatant) && !message.getFlag(MODULE_ID, "readiedRelease") ? currentTurnKey() : null;
   let after = kind ? basicAction(before, kind)
     : spendUse(before, request, { isOwnTurn: isOwnTurn(combatant), attacksPerAction: attacksPerAction(combatant.actor), turnKey: currentTurnKey() });
   for ( const k of [declared].flat() ) if ( k && BASIC_ACTION_FLAGS[k] ) after = (k === "dash") ? addDash(after) : { ...after, [BASIC_ACTION_FLAGS[k]]: true };
@@ -878,7 +880,7 @@ async function onUsageMessage(message) {
   // §133 : l'action Se désengager prise (pas celle qu'une aptitude donne en marchant) — Sentinelle peut réagir.
   if ( ((kind === "disengage") || [declared].flat().includes("disengage")) && combatant.token ) windowDisengaged(combatant.token);
   // Consigné sur la carte : une annulation avant tout jet (runtime/cancel.mjs) rend exactement cette dépense.
-  await message.setFlag(MODULE_ID, "spent", { combatant: combatant.id, before, after, offhand: !!request?.offhand });
+  await message.setFlag(MODULE_ID, "spent", { combatant: combatant.id, before, after, offhand: !!request?.offhand, ...(unarmedAttackTurn ? { unarmedAttackTurn } : {}) });
   log(`${combatant.name}: ${kind ?? (request.offhand ? "off hand" : request.cost)} (${activity.item.name})`);
 }
 

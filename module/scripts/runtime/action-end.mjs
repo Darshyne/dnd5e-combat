@@ -158,5 +158,5 @@ export function registerActionEnd() {
   route("combatTurnChange", (combat, prior, current) => {
     const started = combat.combatants.get(current?.combatantId);
     if ( started?.actor ) return enqueue(`actionEnd:${started.actor.uuid}`, () => offerAtTurnStart(started));
-  }, { executor: true, label: "study to escape: not offered" });
+  }, { executor: true, turnStart: true, label: "study to escape: not offered" });
 }

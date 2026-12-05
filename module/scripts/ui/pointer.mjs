@@ -1122,7 +1122,7 @@ export function registerPointer() {
   route("updateChatMessage", onResolutionSettled, { label: "targets released" });
   route("createChatMessage", onResolutionSettled, { label: "targets released" });
   route("combatTurnChange", onTurnChange, { label: "targets released at end of turn" });
-  route("combatTurnChange", offerTurnStart, { label: "start-of-turn activity offered" });
+  route("combatTurnChange", offerTurnStart, { turnStart: true, label: "start-of-turn activity offered" });
   route("createActiveEffect", offerEnchantedAttack, { label: "True Strike: attack not offered" });
   route("createChatMessage", onFlurryUsed, { label: "Flurry of Blows: targeting not opened" });
   route("canvasTearDown", (board, options) => {

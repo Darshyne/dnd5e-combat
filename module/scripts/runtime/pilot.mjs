@@ -462,9 +462,9 @@ export function registerPilot() {
   route("combatTurn", onCombatAdvance, { label: "piloted object: turn skipped" });
   route("combatRound", onCombatAdvance, { label: "piloted object: turn skipped (round)" });
   route("combatStart", (combat, updateData) => onCombatAdvance(combat, updateData, { direction: 1 }), { label: "piloted object: turn skipped (start)" });
-  route("combatTurnChange", onTurnChange, { executor: true, label: "piloted object: turn not skipped" });
+  route("combatTurnChange", onTurnChange, { executor: true, turnStart: true, label: "piloted object: turn not skipped" });
   route("combatTurnChange", pulseAtTurnEnd, { executor: true, label: "summoned object: end of turn within range" });
-  route("combatTurnChange", pulseAtTurnStart, { executor: true, label: "summoned object: start of turn within range" });
+  route("combatTurnChange", pulseAtTurnStart, { executor: true, turnStart: true, label: "summoned object: start of turn within range" });
   route("updateActor", onUpdateActor, { executor: true, label: "piloted object: spell ends at 0 HP" });
   route(`${MODULE_ID}.resolution`, resolution => enqueue(`pulseCap:${resolution?.id}`, () => onPulseResolution(resolution)),
     { executor: true, label: "summoned object: damage cap not counted" });

@@ -3,9 +3,9 @@
  * (Darsh Loot : « Fouiller les environs » coûte l'action Observation en combat). Le moteur n'en connaît aucun : c'est l'API
  * publique `api.budget`. Même schéma que le déplacement d'une zone (runtime/zones.mjs `handleMoveZone`).
  */
-import { checkUse, spendUse, basicAction, BASIC_ACTION_FLAGS } from "../core/turn.mjs";
+import { checkUse, spendUse, basicAction, BASIC_ACTION_FLAGS, turnUnspent } from "../core/turn.mjs";
 import { windowDisengaged } from "./reactions.mjs";
-import { combatantFor, isOwnTurn, readBudget, writeBudget, ruleEffectItem } from "../adapter/turn.mjs";
+import { combatantFor, isOwnTurn, readBudget, writeBudget, freshBudgetFor, historyCosts, ruleEffectItem } from "../adapter/turn.mjs";
 import { dropHeld } from "../adapter/orders.mjs";
 import { declaredBasicsOf, basicChoiceOf, basicActionOfActivity } from "../adapter/basics.mjs";
 import { actionsApi } from "./public-actions.mjs";
@@ -28,6 +28,19 @@ export function budgetIssues(actor, cost="action") {
   const combatant = combatantOf(actor);
   if ( !combatant ) return [];
   return checkUse(readBudget(combatant), request(cost), { isOwnTurn: isOwnTurn(combatant) });
+}
+
+/**
+ * Le tour de cet acteur vient-il de commencer sans dépense d'action ni de mouvement ? Utilisé par les règles de Retarder.
+ * @param {Actor} actor
+ */
+export function canDelay(actor) {
+  const combatant = combatantOf(actor);
+  if ( !combatant || !isOwnTurn(combatant) ) return false;
+  const budget = readBudget(combatant);
+  const spent = historyCosts(combatant.token).spent + (Number(budget.stood) || 0) + (Number(budget.climbed) || 0)
+    + (Number(budget.jumped) || 0);
+  return turnUnspent(budget, freshBudgetFor(combatant), spent);
 }
 
 /**

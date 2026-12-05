@@ -97,5 +97,5 @@ export function registerRegeneration() {
   route("createActiveEffect", onCreateEffect, { executor: true, label: "regeneration: automatic Dead removed" });
   route("dnd5e.calculateDamage", onCalculateDamage, { label: "regeneration: damage types not read" });
   route("dnd5e.applyDamage", onApplyDamage, { label: "regeneration: stop not recorded" });
-  route("combatTurnChange", onTurnChange, { executor: true, label: "regeneration at start of turn" });
+  route("combatTurnChange", onTurnChange, { executor: true, turnStart: true, label: "regeneration at start of turn" });
 }

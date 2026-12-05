@@ -114,7 +114,7 @@ import { registerFamiliars } from "./runtime/familiar.mjs";
 import { registerAnimations } from "./runtime/animations.mjs";
 import { basicActionData } from "./adapter/basics.mjs";
 import { stopAllWalks } from "./adapter/movement.mjs";
-import { budgetIssues, spendBudget, takeBasicAction, requestSave, dropHeldBy } from "./runtime/neighbours.mjs";
+import { budgetIssues, canDelay, spendBudget, takeBasicAction, requestSave, dropHeldBy } from "./runtime/neighbours.mjs";
 import { registerGrapple } from "./runtime/grapple.mjs";
 import { registerProne } from "./runtime/prone.mjs";
 import { registerClimb, climbApi } from "./runtime/climb.mjs";
@@ -304,7 +304,7 @@ const state = {
   // `choose(actor, { item?, prompt?, options: [{ id, label, img?, cost?, hint? }], untimed?, seconds? })`: the player of `actor` picks one
   // option (on their client, in the DAS UI drawer when present) → the id, or null.
   choose: chooseFor,
-  stopWalks: stopAllWalks, budget: { issues: budgetIssues, spend: spendBudget },
+  stopWalks: stopAllWalks, budget: { issues: budgetIssues, canDelay, spend: spendBudget },
   level: automationLevel, levelAtLeast, skippedRoutes,
   welcome: { open: openWelcome }, releaseNotes: { open: openReleaseNotes }, diagnostic: Object.freeze({ open: openDiagnostic, registerImporter, unregisterImporter }), debug: Object.freeze({ ...debugApi, open: openDebugReport, testConnection, openConnectionTest }), settings: { open: openSettings, registerWindow },
   vision: { canSee: publicCanSee, locates: publicLocates, sensed: publicSensed, cone: publicCone, canHear: publicCanHear },
@@ -324,7 +324,7 @@ const state = {
   gm: { alert: alertGM, forced: reportForced },   // §408 : `api.gm.forced({ actor, item, reasons, targets, token })` ; hook `dnd5e-combat.forced`
     // §364 : alerte MJ (`api.gm.alert({ text, item, actor })`) ; hook `dnd5e-combat.gmAlert`
   rolls: { ...rollsApi, open: openGroupRoll, tracker: openTracker },   // §242 : jets demandés par le MJ — hooks `groupRoll`, `groupRollPrompt`
-  combat: combatApi,   // §250 : évènements dans l'initiative — `addEvent`, `removeEvent`, `events`, `isEvent` ; hook `dnd5e-combat.eventTurn`
+  combat: combatApi,   // §250 : évènements et reprise de tour — `addEvent`, `removeEvent`, `events`, `isEvent`, `resumeTurn`, `isResumedTurn` ; hooks `eventTurn`, `turnStart`
   gap: publicGap,
   // §400 : textes flottants — `play(token, kind, text, { roll, mode })`, `open()`, `import(json)`, `export()`, `reset()`, `try(kind)`, `fonts()`, `hpTrace()`
   floats: { play: playFloat, open: openFloatTheme, import: importTheme, export: exportTheme, reset: resetTheme, try: tryKind, fonts: floatFonts, hpTrace: hpFloatTrace },

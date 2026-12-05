@@ -11,6 +11,7 @@
  */
 
 import { spentMovement } from "../core/movement.mjs";
+import { isResumedTurn } from "../core/combat-events.mjs";
 import { oneThingBudget, oneThingStopsMove } from "../core/one-thing.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { contentOf, identifierOf, hasClassFeature } from "./content.mjs";
@@ -44,7 +45,10 @@ export function combatantFor(actor) {
 /** Le tour de jeu en cours (« combat.round.turn »), pour « une réaction par tour » (§19.6). */
 export function currentTurnKey() {
   const c = game.combat;
-  return c?.started ? `${c.id}.${c.round}.${c.turn}` : null;
+  if ( !c?.started ) return null;
+  const resumed = c.getFlag?.(MODULE_ID, "resumedTurn");
+  if ( resumed?.turnKey && isResumedTurn(resumed, { combatantId: c.combatant?.id, round: c.round }) ) return resumed.turnKey;
+  return `${c.id}.${c.round}.${c.turn}`;
 }
 
 /** La clé d'un tour donné du combat (`{ round, turn }`, le `prior` de `combatTurnChange`), au format de `currentTurnKey`, ou null. */

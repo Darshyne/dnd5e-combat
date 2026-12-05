@@ -17,3 +17,9 @@ export function eventRounds(round, rounds=1) {
 export function eventEnded(event, round) {
   return Number.isFinite(event?.until) && Number.isFinite(Number(round)) && (Number(round) >= event.until);
 }
+
+/** Le tour courant est-il la reprise du tour initial de ce combattant dans le même round ? */
+export function isResumedTurn(flag, current) {
+  const combatantId = current?.combatantId ?? current?.id ?? null;
+  return !!flag && !!combatantId && (flag.combatantId === combatantId) && (flag.round === current?.round);
+}

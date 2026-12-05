@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-405 fonctions dans 38 groupes, relevées sur l'objet réel du module chargé. La description est le
+408 fonctions dans 38 groupes, relevées sur l'objet réel du module chargé. La description est le
 commentaire de la fonction dans le code (début seulement) ; le fichier est relatif à `module/scripts/`. Les valeurs non
 fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de test du connecteur, MJ seulement.
 
@@ -72,6 +72,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 
 | Chemin | Signature | Fichier | Description |
 |---|---|---|---|
+| `api.budget.canDelay` | `(actor)` | `runtime/neighbours.mjs` | Le tour de cet acteur vient-il de commencer sans dépense d'action ni de mouvement ? Utilisé par les règles de Retarder. @param {Actor} actor |
 | `api.budget.issues` | `(actor, cost="action")` | `runtime/neighbours.mjs` | Ce qui empêche cette dépense (« notYourTurn », « noAction », « noBonus », « noReaction ») ; liste vide si elle est possible, ou si l'acteur n'est pas en combat. @param {Actor} actor @param {"action"\|"bonus"\|"reaction"}… |
 | `api.budget.spend` | `(actor, cost="action")` | `runtime/neighbours.mjs` | Dépenser une action (ou une action Bonus, une réaction) du budget de cet acteur, s'il est en combat. À appeler chez le MJ actif (le budget est un drapeau du combattant). Rend vrai si une dépense a été écrite. |
 
@@ -101,8 +102,10 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.combat.events` | `(combat=game.combat)` | `runtime/combat-events.mjs` | Les évènements d'un combat. |
 | `api.combat.isDead` | `(combatant)` | `runtime/combat-events.mjs` | A dead combatant to remove from initiative? A creature dead according to engine rules, never an event or member of the PC party (a PC or something owned by a player): down or dead, it remains in combat. |
 | `api.combat.isEvent` | `(combatant)` | `runtime/combat-events.mjs` | Un évènement du combat (pas une créature) ? |
+| `api.combat.isResumedTurn` | `(combat=game.combat, current=combat?.combatant)` | `runtime/combat-events.mjs` | Indique si le tour fourni (le tour courant par défaut) est marqué comme repris par `resumeTurn`. |
 | `api.combat.removeDead` | `(combat=game.combat)` | `runtime/combat-events.mjs` | Removes from combat creatures dead according to engine rules, without deleting their tokens or actors. GM only. Creatures still alive at 0 HP, the PC party and events remain; Foundry adjusts the current turn. @returns {… |
 | `api.combat.removeEvent` | `(target, combat=game.combat)` | `runtime/combat-events.mjs` | Retirer un évènement (par sa clé ou le combattant). |
+| `api.combat.resumeTurn` | `(combatant, { combat=game.combat, turnKey=null }={})` | `runtime/combat-events.mjs` | Marque une reprise dans le round courant. Le MJ actif doit attendre cet appel avant d'activer le tour ; l'API ne change pas l'initiative. `turnKey` conserve la limite de réaction du tour d'origine. |
 
 ## `api.combatLaunch`
 

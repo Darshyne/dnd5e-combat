@@ -29,6 +29,7 @@ import { originItemOf } from "../adapter/facts.mjs";
 import { placeRemoteEffect } from "../adapter/effects.mjs";
 import { attackContext, areAdjacent, coverAgainst } from "../adapter/conditions.mjs";
 import { attackModifiers } from "../core/conditions.mjs";
+import { flankingAttackBonus } from "../core/flanking.mjs";
 import { portentDice, portentOf, rollPortent } from "../adapter/portent.mjs";
 import { aidsFor, isGuided } from "../adapter/skill-aid.mjs";
 import { requestSkillAid } from "./skill-aid.mjs";
@@ -198,10 +199,11 @@ export function attackReasons({ attackerId, targetId, itemId, attackMode=null })
   const activity = origin.actor?.items.get(itemId)?.system.activities.find(a => a.type === "attack");
   if ( !activity ) throw new Error("no attack on this item");
   const factors = readUnitFactors();
-  const { advantage, disadvantage } = attackModifiers(attackContext(origin, target, activity, attackMode, factors));
+  const context = attackContext(origin, target, activity, attackMode, factors);
+  const { advantage, disadvantage } = attackModifiers(context);
   const adjacentHostiles = origin.parent.tokens.filter(t => (t !== origin) && t.actor && !t.hidden
     && areEnemies(origin, t) && areAdjacent(origin, t, factors)).map(t => t.name);
-  return { advantage: advantage.map(r => `${r.who}.${r.key}`), disadvantage: disadvantage.map(r => `${r.who}.${r.key}`), adjacentHostiles };
+  return { advantage: advantage.map(r => `${r.who}.${r.key}`), disadvantage: disadvantage.map(r => `${r.who}.${r.key}`), flankingBonus: flankingAttackBonus(context), adjacentHostiles };
 }
 
 /**

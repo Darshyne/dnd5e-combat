@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { attackModifiers, combineTargets, manualModeOverride } from "../core/conditions.mjs";
+import { flankingAttackBonus } from "../core/flanking.mjs";
 import { alertGM } from "./gm-alert.mjs";
 import { attackContext, registerTurnStatuses, setStatus, TURN_STATUSES, frightenedSourceSeen } from "../adapter/conditions.mjs";
 import { tokenOnViewedScene } from "../adapter/vision.mjs";
@@ -91,6 +92,8 @@ function onPreRollAttack(config, dialogConfig, messageConfig) {
   }
   // §16.46 : ce que les déclarations ajoutent au jet (Voile défensif : « -1d4 »), pour la première cible.
   const bonuses = declaredAttackBonuses(origin, targets[0], activity);
+  const flankBonus = flankingAttackBonus(...contexts);
+  if ( flankBonus ) bonuses.push({ name: loc("Reglages.Groupe.flanking"), formula: String(flankBonus) });
   if ( bonuses.length ) {
     roll.parts ??= [];
     for ( const b of bonuses ) roll.parts.push(b.formula);

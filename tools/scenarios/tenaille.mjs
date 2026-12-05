@@ -54,7 +54,14 @@ export default {
     await pause(600);
     ctx.expect(await flanked(), "Paladin remis d'aplomb : la tenaille revient");
 
+    await set("flanking", "bonus");
+    const modifiers = () => ctx.engine("attackReasons", { attackerId: fighter.id, targetId: zombie.id, itemId: weapon._id });
+    const bonusMode = await modifiers();
+    ctx.expect((bonusMode.flankingBonus === 2) && !bonusMode.advantage.includes("situation.flanking"),
+      "Bonus mode grants +2 and adds no flanking Advantage");
     await set("flankingSide", "npc");
+    ctx.expect((await modifiers()).flankingBonus === 0, "NPC-only setting also gates the flat bonus");
+    await set("flanking", "advantage");
     ctx.expect(!(await flanked()), "« PNJ seulement » : le Guerrier (PJ) n'en profite pas");
     await set("flankingSide", "all");
     await set("flanking", "off");

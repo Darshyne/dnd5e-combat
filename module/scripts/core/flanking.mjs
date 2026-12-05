@@ -12,7 +12,7 @@
 const EPS = 1e-6;
 
 /** Les modes du réglage `flanking`. */
-export const FLANKING_MODES = Object.freeze(["off", "advantage"]);
+export const FLANKING_MODES = Object.freeze(["off", "advantage", "bonus"]);
 /** Qui en profite (réglage `flankingSide`) : tout le monde, les PJ seulement, les PNJ seulement. */
 export const FLANKING_SIDES = Object.freeze(["all", "pc", "npc"]);
 
@@ -73,8 +73,13 @@ export function flanks(target, a, b) {
  * @param {{mode: string, side: string, attackerIsPc: boolean}} options
  */
 export function flankingApplies({ mode, side="all", attackerIsPc }) {
-  if ( mode !== "advantage" ) return false;
+  if ( !FLANKING_MODES.includes(mode) || (mode === "off") ) return false;
   if ( side === "pc" ) return !!attackerIsPc;
   if ( side === "npc" ) return !attackerIsPc;
   return true;
+}
+
+/** One attack roll can use the flanking bonus only if every target qualifies. */
+export function flankingAttackBonus(...contexts) {
+  return (contexts.length && contexts.every(c => (c.flankingMode === "bonus") && c.flankedWith && !c.ranged)) ? 2 : 0;
 }

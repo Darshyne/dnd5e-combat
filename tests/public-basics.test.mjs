@@ -5,7 +5,8 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../module/scripts/adapter/turn.mjs", () => ({
   combatantFor: () => mocks.combatant, isOwnTurn: () => true,
-  readBudget: () => mocks.budget, writeBudget: mocks.write
+  readBudget: () => mocks.budget, writeBudget: mocks.write,
+  ruleEffectItem: (actor, rule) => actor.ruleEffects?.[rule] ?? null
 }));
 vi.mock("../module/scripts/runtime/public-actions.mjs", () => ({ actionsApi: { execute: mocks.execute } }));
 vi.mock("../module/scripts/runtime/reactions.mjs", () => ({ windowDisengaged: mocks.window }));
@@ -52,6 +53,20 @@ describe("public bonus basics require a native actor capability", () => {
     expect(mocks.write).not.toHaveBeenCalled();
     expect(await takeBasicAction(actor, "dash")).toBe(true);
     expect(mocks.write.mock.calls[0][1]).toMatchObject({ action: 0, dashed: true, dashes: 1 });
+  });
+
+  it("blocks both action and native bonus Dash under a noDash effect", async () => {
+    const actor = setup();
+    const item = { uuid: "Actor.a.Item.i" };
+    const activity = { uuid: `${item.uuid}.Activity.x`, item, activation: { type: "bonus" }, declared: "dash" };
+    item.system = { activities: new Map([["x", activity]]) };
+    actor.items.push(item);
+    actor.ruleEffects = { noDash: item };
+
+    expect(await takeBasicAction(actor, "dash")).toBe(false);
+    expect(await takeBasicAction(actor, "dash", { cost: "bonus" })).toBe(false);
+    expect(mocks.write).not.toHaveBeenCalled();
+    expect(mocks.execute).not.toHaveBeenCalled();
   });
 
   it("does not return true from action Disengage until its native reaction window has settled", async () => {

@@ -17,10 +17,10 @@ const offIf = (parent, ...off) => ({ parent, off });
 
 /** Les onglets, dans l'ordre. `tools` : les fenêtres qu'un bouton de l'onglet ouvre (MJ seulement) ; `groups` : les cadres. */
 export const SETTINGS_TABS = Object.freeze([
-  { id: "general", icon: "fa-solid fa-dragon", keys: ["automationLevel", "refusalMode", "reactionPrompts", "damageFlow", "theaterOfMind", "etherealPlane", "provideBasicActions", "autoUsage", "autoTranslate", "dataFixes", "realTimeClock", "groupRollSeconds", "inlineChecksEngine", "combatLaunchButton", "uiTheme", "uiThemeUser", "sidebarButton", "effectApplierMenu"],
+  { id: "general", icon: "fa-solid fa-dragon", keys: ["automationLevel", "refusalMode", "silentGMOverride", "reactionPrompts", "damageFlow", "theaterOfMind", "etherealPlane", "provideBasicActions", "autoUsage", "autoTranslate", "dataFixes", "realTimeClock", "groupRollSeconds", "inlineChecksEngine", "combatLaunchButton", "uiTheme", "uiThemeUser", "sidebarButton", "effectApplierMenu"],
     groups: [
       g("automation", "fa-solid fa-gauge", ["automationLevel", "theaterOfMind", "autoUsage", "provideBasicActions"]),
-      g("flow", "fa-solid fa-sliders", ["refusalMode", "reactionPrompts", "damageFlow"]),   // §417 : comment le moteur s'y prend — refus (puis réactions, dégâts)
+      g("flow", "fa-solid fa-sliders", ["refusalMode", "silentGMOverride", "reactionPrompts", "damageFlow"]),   // §417: how the engine proceeds — refusal (then reactions, damage)
       g("ethereal", "fa-solid fa-ghost", ["etherealPlane"]),
       g("data", "fa-solid fa-language", ["autoTranslate", "dataFixes"]),
       g("time", "fa-solid fa-clock", ["realTimeClock"]),
@@ -30,8 +30,9 @@ export const SETTINGS_TABS = Object.freeze([
     tools: [{ id: "welcome", icon: "fa-solid fa-dragon" }, { id: "releaseNotes", icon: "fa-solid fa-bullhorn" }, { id: "diagnostic", icon: "fa-solid fa-stethoscope" },
       { id: "reports", icon: "fa-solid fa-flag" }, { id: "debugReport", icon: "fa-solid fa-bug", everyone: true }] },
   { id: "combat", icon: "fa-solid fa-shield-halved",
-    keys: ["heroicInspiration", "skipDefeatedNpcs", "cover", "coverProne", "flanking", "flankingSide", "flankingConga", "aurasOnlyInCombat", "zoneChoice", "areaVisibility", "npcSaveChoice", "legendaryResistance", "portent", "combatWindowUnlimited", "combatWindowSeconds",
-      "critMargin", "criticalMode", "criticalTable", "criticalNpc", "fumbleMode", "fumbleTable", "fumbleNpc", "successAtCost", "successAtCostHold", "masteryRules", "sneakAttackMode", "savageAttackerMode", "potionHealing", "nonLethalMenu", "endUnaffected", "somaticHands"],
+    keys: ["heroicInspiration", "heroicPresentation", "heroicAttack", "heroicSave", "heroicCheck", "heroicInitiative", "heroicDamage", "heroicHealing",
+      "skipDefeatedNpcs", "cover", "coverProne", "flanking", "flankingSide", "flankingConga", "aurasOnlyInCombat", "zoneChoice", "areaVisibility", "npcSaveChoice", "legendaryResistance", "portent", "combatWindowUnlimited", "combatWindowSeconds",
+      "critMargin", "criticalMode", "criticalTable", "criticalNpc", "fumbleMode", "fumbleTable", "fumbleNpc", "npcAverageDamage", "successAtCost", "successAtCostHold", "masteryRules", "sneakAttackMode", "savageAttackerMode", "potionHealing", "nonLethalMenu", "endUnaffected", "somaticHands"],
     groups: [
       g("combatGeneral", "fa-solid fa-shield-halved", ["skipDefeatedNpcs", "aurasOnlyInCombat", "zoneChoice", "areaVisibility", "endUnaffected", "combatWindowUnlimited", "combatWindowSeconds"],
         { sub: { combatWindowSeconds: offIf("combatWindowUnlimited", true) } }),
@@ -39,15 +40,16 @@ export const SETTINGS_TABS = Object.freeze([
       g("flanking", "fa-solid fa-people-arrows", ["flanking", "flankingSide", "flankingConga"],
         { tag: "house", sub: { flankingSide: offIf("flanking", "off"), flankingConga: offIf("flanking", "off") } }),
       g("gmCreatures", "fa-solid fa-crown", ["npcSaveChoice", "legendaryResistance"]),
-      g("criticals", "fa-solid fa-burst", ["critMargin", "criticalMode", "criticalTable", "criticalNpc", "fumbleMode", "fumbleTable", "fumbleNpc"],
-        { tag: "house", sub: { criticalTable: offIf("criticalMode", "standard"), criticalNpc: offIf("criticalMode", "standard"),
+      g("criticals", "fa-solid fa-burst", ["critMargin", "criticalMode", "criticalTable", "criticalNpc", "fumbleMode", "fumbleTable", "fumbleNpc", "npcAverageDamage"],
+        { tag: "house", sub: { criticalTable: offIf("criticalMode", "standard", "maxDice"), criticalNpc: offIf("criticalMode", "standard"),
           fumbleTable: offIf("fumbleMode", "off"), fumbleNpc: offIf("fumbleMode", "off") } }),   // Core#26
       g("successAtCost", "fa-solid fa-scale-balanced", ["successAtCost", "successAtCostHold"],
         { tag: "dmg", sub: { successAtCostHold: offIf("successAtCost", false) } }),
       g("weapons", "fa-solid fa-khanda", ["masteryRules", "sneakAttackMode", "savageAttackerMode", "nonLethalMenu"]),
       g("spellcasting", "fa-solid fa-hand-sparkles", ["somaticHands"]),   // §409
       g("potions", "fa-solid fa-flask", ["potionHealing"], { tag: "house" }),   // issue #31
-      g("rollAids", "fa-solid fa-star", ["portent", "heroicInspiration"])
+      g("rollAids", "fa-solid fa-star", ["portent", "heroicInspiration", "heroicPresentation",
+        "heroicAttack", "heroicSave", "heroicCheck", "heroicInitiative", "heroicDamage", "heroicHealing"])
     ] },
   { id: "movement", icon: "fa-solid fa-shoe-prints",
     keys: ["climbSystem", "climbSystemButton", "altitude", "climbRules", "autoFall", "highJumpMenu", "fireSpread", "volumes", "clickToMove",
@@ -72,18 +74,19 @@ export const SETTINGS_TABS = Object.freeze([
     tools: [{ id: "factions", icon: "fa-solid fa-flag" }] },
   { id: "mouse", icon: "fa-solid fa-crosshairs",
     keys: ["clickToAttack", "targetingMode", "fastAttack", "quickRolls", "ammoPrompt", "releaseTargets", "situationalCursor", "targetingBanner",
-      "closeSheetOnUse", "hitChance", "hitChancePlayers", "coverPreview", "attackLine", "attackLineMelee", "attackLineCurve", "attackLinePulse"],
+      "closeSheetOnUse", "rangedApproach", "rangeDisplay", "rangeDisplayOutOfCombat", "rangeShape", "hitChance", "hitChancePlayers", "coverPreview", "attackLine", "attackLineMelee", "attackLineCurve", "attackLinePulse"],
     groups: [
-      g("clickAttack", "fa-solid fa-hand-pointer", ["clickToAttack", "fastAttack", "quickRolls", "ammoPrompt"]),
-      g("targeting", "fa-solid fa-crosshairs", ["targetingMode", "releaseTargets", "targetingBanner", "situationalCursor"]),
+      g("clickAttack", "fa-solid fa-hand-pointer", ["clickToAttack", "fastAttack", "quickRolls", "ammoPrompt", "rangedApproach"]),
+      g("targeting", "fa-solid fa-crosshairs", ["targetingMode", "releaseTargets", "targetingBanner", "situationalCursor", "rangeDisplay", "rangeDisplayOutOfCombat", "rangeShape"],
+        { sub: { rangeDisplayOutOfCombat: offIf("rangeDisplay", false), rangeShape: offIf("rangeDisplay", false) } }),
       g("hitChance", "fa-solid fa-percent", ["hitChance", "hitChancePlayers", "coverPreview", "attackLine", "attackLineMelee", "attackLineCurve", "attackLinePulse"],
         { sub: { attackLineMelee: offIf("attackLine", false), attackLineCurve: offIf("attackLine", false), attackLinePulse: offIf("attackLine", false) } }),   // §634
       g("sheet", "fa-solid fa-id-card", ["closeSheetOnUse"])
     ] },
   { id: "chat", icon: "fa-solid fa-comments",
-    keys: ["chatLight", "chatCompact", "chatRows", "chatPurgeMax", "chatPurgeKeep", "syncAnimations", "animationWait", "gmAlerts", "gmAlertBanner", "gmAlertSeconds", "forcedAlerts", "overrideVisibility"],
+    keys: ["chatLight", "chatCompact", "chatRows", "chatPlayerColors", "chatPlayerBackground", "chatPurgeMax", "chatPurgeKeep", "syncAnimations", "animationWait", "gmAlerts", "gmAlertBanner", "gmAlertSeconds", "forcedAlerts", "overrideVisibility"],
     groups: [
-      g("cards", "fa-solid fa-message", ["chatLight", "chatCompact", "chatRows"]),
+      g("cards", "fa-solid fa-message", ["chatLight", "chatCompact", "chatRows", "chatPlayerColors", "chatPlayerBackground"]),
       g("purge", "fa-solid fa-broom", ["chatPurgeMax", "chatPurgeKeep"]),
       g("animations", "fa-solid fa-wand-sparkles", ["syncAnimations", "animationWait"], { sub: { animationWait: offIf("syncAnimations", false) } }),
       g("gmAlerts", "fa-solid fa-triangle-exclamation", ["gmAlerts", "gmAlertBanner", "gmAlertSeconds", "forcedAlerts", "overrideVisibility"],

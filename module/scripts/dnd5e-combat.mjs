@@ -2,6 +2,7 @@ import { registerLevel, gated, automationLevel, levelAtLeast } from "./runtime/l
 import { registerFlow } from "./runtime/flow.mjs";
 import { MODULE_ID, MIN_SYSTEM_VERSION } from "./constants.mjs";
 import { readUnitFactors } from "./adapter/units.mjs";
+import { chooseFor } from "./adapter/choices.mjs";
 import { registerEngine } from "./runtime/engine.mjs";
 import { registerUsage } from "./runtime/usage.mjs";
 import { registerStorm } from "./runtime/storm.mjs";
@@ -15,6 +16,9 @@ import { registerReduction } from "./runtime/reduction.mjs";
 import { registerZones } from "./runtime/zones.mjs";
 import { registerAltitude } from "./runtime/altitude.mjs";
 import { registerActions, approach, pathTo, fleeFrom, gapCells, verticalGapCells } from "./runtime/actions.mjs";
+import { actionsApi, registerPublicActions } from "./runtime/public-actions.mjs";
+import { registerRecommendationProvider, setRecommendationDiagnostic } from "./adapter/reaction-recommendations.mjs";
+import { noteRouterError as integrationDiagnostic } from "./runtime/debug.mjs";
 import { registerFollow } from "./runtime/follow.mjs";
 import { registerMount } from "./runtime/mount.mjs";
 import { registerDoors } from "./runtime/doors.mjs";
@@ -89,9 +93,11 @@ import { registerActivityChoice } from "./runtime/activity-choice.mjs";
 import { registerMonk } from "./runtime/monk.mjs";
 import { registerSmite } from "./runtime/smite.mjs";
 import { registerFollowUps } from "./runtime/follow-ups.mjs";
+import { registerAmmunition } from "./runtime/ammunition.mjs";
 import { registerManeuverDice } from "./runtime/maneuver-dice.mjs";
 import { registerRollBonus } from "./runtime/roll-bonus.mjs";
 import { registerHeroic, setHeroic } from "./runtime/heroic.mjs";
+import { registerHeroicUI } from "./ui/heroic-prompt.mjs";
 import { registerSuccessAtCost, atCostApi } from "./runtime/success-at-cost.mjs";
 import { registerSuccessAtCostUI } from "./ui/success-at-cost.mjs";
 import { hasHeroic, heroicMode } from "./adapter/heroic.mjs";
@@ -108,7 +114,7 @@ import { registerFamiliars } from "./runtime/familiar.mjs";
 import { registerAnimations } from "./runtime/animations.mjs";
 import { basicActionData } from "./adapter/basics.mjs";
 import { stopAllWalks } from "./adapter/movement.mjs";
-import { budgetIssues, spendBudget, takeBasicAction, requestSave, dropHeldBy } from "./runtime/neighbours.mjs";
+import { budgetIssues, canDelay, spendBudget, takeBasicAction, requestSave, dropHeldBy } from "./runtime/neighbours.mjs";
 import { registerGrapple } from "./runtime/grapple.mjs";
 import { registerProne } from "./runtime/prone.mjs";
 import { registerClimb, climbApi } from "./runtime/climb.mjs";
@@ -293,9 +299,12 @@ const state = {
     timer: ({ tokenId, seconds=5, label="" }={}) => ({ id: startTimer({ token: canvas.tokens.get(tokenId)?.document, seconds, label }).id }),
     /** §542: the load-time summon permissions check, as at `ready` → `{ gaps, opened, windowId }` (the window opened, or not). */
     summonAlert: async () => ({ ...(await checkSummonPermissions()), windowId: SUMMON_WINDOW_ID }) }), perf: perfApi,
-  ui: uiApi, light: lightState, approach, nonLethal: { get: isNonLethal, set: setNonLethal, knockedOut: isKnockedOut }, scrolls: { spellOf: scrollSpellOf }, basics: { data: basicActionData, take: takeBasicAction }, path: pathTo,
+  ui: uiApi, light: lightState, approach, actions: actionsApi, reactions: { registerRecommendationProvider, supportsAutomaticRecommendations: true }, nonLethal: { get: isNonLethal, set: setNonLethal, knockedOut: isKnockedOut }, scrolls: { spellOf: scrollSpellOf }, basics: { data: basicActionData, take: takeBasicAction }, path: pathTo,
   flee: fleeFrom, save: requestSave, drop: dropHeldBy,
-  stopWalks: stopAllWalks, budget: { issues: budgetIssues, spend: spendBudget },
+  // `choose(actor, { item?, prompt?, options: [{ id, label, img?, cost?, hint? }], untimed?, seconds? })`: the player of `actor` picks one
+  // option (on their client, in the DAS UI drawer when present) → the id, or null.
+  choose: chooseFor,
+  stopWalks: stopAllWalks, budget: { issues: budgetIssues, canDelay, spend: spendBudget },
   level: automationLevel, levelAtLeast, skippedRoutes,
   welcome: { open: openWelcome }, releaseNotes: { open: openReleaseNotes }, diagnostic: Object.freeze({ open: openDiagnostic, registerImporter, unregisterImporter }), debug: Object.freeze({ ...debugApi, open: openDebugReport, testConnection, openConnectionTest }), settings: { open: openSettings, registerWindow },
   vision: { canSee: publicCanSee, locates: publicLocates, sensed: publicSensed, cone: publicCone, canHear: publicCanHear },
@@ -315,7 +324,7 @@ const state = {
   gm: { alert: alertGM, forced: reportForced },   // §408 : `api.gm.forced({ actor, item, reasons, targets, token })` ; hook `dnd5e-combat.forced`
     // §364 : alerte MJ (`api.gm.alert({ text, item, actor })`) ; hook `dnd5e-combat.gmAlert`
   rolls: { ...rollsApi, open: openGroupRoll, tracker: openTracker },   // §242 : jets demandés par le MJ — hooks `groupRoll`, `groupRollPrompt`
-  combat: combatApi,   // §250 : évènements dans l'initiative — `addEvent`, `removeEvent`, `events`, `isEvent` ; hook `dnd5e-combat.eventTurn`
+  combat: combatApi,   // §250 : évènements et reprise de tour — `addEvent`, `removeEvent`, `events`, `isEvent`, `resumeTurn`, `isResumedTurn` ; hooks `eventTurn`, `turnStart`
   gap: publicGap,
   // §400 : textes flottants — `play(token, kind, text, { roll, mode })`, `open()`, `import(json)`, `export()`, `reset()`, `try(kind)`, `fonts()`, `hpTrace()`
   floats: { play: playFloat, open: openFloatTheme, import: importTheme, export: exportTheme, reset: resetTheme, try: tryKind, fonts: floatFonts, hpTrace: hpFloatTrace },
@@ -409,6 +418,7 @@ Hooks.once("init", () => {
   registerWelcome({ menu: !!state.reason });
   registerConnection();   // §388 : un client répond au test de connexion du MJ, même en veille
   registerDebug();   // §380 : le débogueur, même en veille et à tout niveau (la capture tourne depuis le chargement du script)
+  setRecommendationDiagnostic(integrationDiagnostic);
   registerTheme();   // the suite's interface theme: windows are themed even on standby (welcome, diagnostic)
   if ( state.reason ) return;
   // L'ordre de ces appels est l'ordre d'appel des inscrits d'un même hook (runtime/router.mjs).
@@ -419,6 +429,7 @@ Hooks.once("init", () => {
   gated(registerTheater);   // §220 : Théâtre de l'esprit — hors des niveaux d'automatisation : son bouton existe toujours
   gated(registerVanilla);   // §395 : « sans DAS » — marque ce qui découle d'une action lancée sans DAS, avant toute autre inscription
   gated(registerCorrection);   // §396 : correction du MJ — la zone remise ne résout rien à la pose
+  gated(registerPublicActions);
   gated(registerClimbSystem);   // §224 : l'interrupteur de l'escalade et des chutes — avant l'altitude et l'escalade, qui le lisent
   gated(registerFlow);   // §418 : les réglages du cadre « Déroulement » (réactions)
   gated(registerPerf);   // §98 : le seuil du relevé des temps, avant que les hooks ne tournent
@@ -521,6 +532,7 @@ Hooks.once("init", () => {
   gated(registerEffectWhile);   // §130 : effets de don conditionnels (Défense, Duel…)
   gated(registerMonk);   // §24 : Frappe étourdissante, Technique de la main ouverte
   gated(registerSmite);   // §25 : sorts de châtiment (après registerSneak : les dés du châtiment suivent ceux de l'Attaque sournoise)
+  gated(registerAmmunition);   // Special ammunition: activities on a hit, damage conversion, public hook `ammunitionHit`
   gated(registerFollowUps);   // §373 : activités proposées après un coup (après registerSmite : la faveur d'abord, puis la prise)
   gated(registerManeuverDice);   // §89, §90 : dés de manœuvre (Fente, Feinte, Jeu de jambes évasif, Balayage, Chassé-croisé, Frappe commandée)
   gated(registerSuccessAtCost);   // issue #32 : succès à un prix (réglages, question au joueur)
@@ -613,6 +625,7 @@ Hooks.once("init", () => {
   gated(registerSkillAidUi);   // §113 : section « Aides » de la fenêtre de jet d'un test
   gated(registerGroupRollUI);   // §242 : fenêtre de demande, dé de la barre d'outils, HUD du token, carte
   gated(registerSuccessAtCostUI);   // issue #32 : pastille du MJ, boutons et marques des cartes
+  gated(registerHeroicUI);
   gated(registerPlayerWaitsUI);   // §290 : fenêtre de suivi du MJ (qui il attend, forcer)
   gated(registerCombatLaunchUI);   // §397 : fenêtre « Lancer un combat » et son bouton
   gated(registerCorrectionUi);   // §395 / §396 : « Lancer sans DAS » et « Correction du MJ » dans le menu d'un objet de la fiche

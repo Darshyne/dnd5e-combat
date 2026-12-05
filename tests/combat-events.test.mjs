@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { eventRounds, eventEnded } from "../module/scripts/core/combat-events.mjs";
+import { eventRounds, eventEnded, isResumedTurn } from "../module/scripts/core/combat-events.mjs";
 
 describe("§250 : évènements dans l'initiative", () => {
   it("du round courant pour n rounds ; avant le combat, dès le round 1", () => {
@@ -16,5 +16,13 @@ describe("§250 : évènements dans l'initiative", () => {
     expect(eventEnded({ until: 2 }, 1)).toBe(false);
     expect(eventEnded({ until: null }, 9)).toBe(false);
     expect(eventEnded(null, 1)).toBe(false);
+  });
+
+  it("reconnaît seulement la reprise du bon combattant pendant le round marqué", () => {
+    const mark = { combatantId: "delayed", round: 2 };
+    expect(isResumedTurn(mark, { combatantId: "delayed", round: 2 })).toBe(true);
+    expect(isResumedTurn(mark, { combatantId: "other", round: 2 })).toBe(false);
+    expect(isResumedTurn(mark, { combatantId: "delayed", round: 3 })).toBe(false);
+    expect(isResumedTurn(null, { combatantId: "delayed", round: 2 })).toBe(false);
   });
 });

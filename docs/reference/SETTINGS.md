@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-156 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
+171 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
 `client` = ce poste, `user` = ce joueur. **Onglet** : celui de la fenêtre de réglages DAS (`core/settings-layout.mjs`) ; sans onglet,
 le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêtre dédiée). Le libellé est celui de `lang/fr.json`.
 
@@ -25,6 +25,7 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `realTimeClock` | Horloge en temps réel hors combat | world | Boolean | `false` |  | `runtime/clock.mjs` |
 | `refusalMode` | Action impossible | world | String | `"level"` | level, window, notice, strict, off | `runtime/forced.mjs` |
 | `sidebarButton` | Bouton DAS dans l'onglet Réglages | client | Boolean | `true` |  | `ui/settings.mjs` |
+| `silentGMOverride` | Forcer silencieusement en tant que MJ | world | Boolean | `false` |  | `runtime/forced.mjs` |
 | `theaterOfMind` | Théâtre de l'esprit | world | Boolean | `false` |  | `runtime/theater.mjs` |
 | `uiTheme` | Thème de l'interface (table) | world | String | `"dnd5e-auto"` | dnd5e-auto, dnd5e-light, dnd5e-dark, bg3 | `ui/theme.mjs` |
 | `uiThemeUser` | Thème de l'interface (pour moi) | user | String | `""` | , dnd5e-auto, dnd5e-light, dnd5e-dark, bg3 | `ui/theme.mjs` |
@@ -39,7 +40,7 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `combatWindowUnlimited` | Fenêtres du combat sans délai | world | Boolean | `false` |  | `runtime/player-waits.mjs` |
 | `cover` | Abri | world | Boolean | `true` |  | `runtime/vision.mjs` |
 | `coverProne` | Une créature À terre ne donne pas d'abri (règle maison) | world | Boolean | `false` |  | `runtime/vision.mjs` |
-| `criticalMode` | Coups critiques | world | String | `"standard"` | standard, choice, table | `runtime/criticals.mjs` |
+| `criticalMode` | Coups critiques | world | String | `"standard"` | standard, maxDice, choice, table | `runtime/criticals.mjs` |
 | `criticalNpc` | Table de critiques pour les PNJ aussi | world | Boolean | `false` |  | `runtime/criticals.mjs` |
 | `criticalTable` | Table de critiques | world | String | `""` |  | `runtime/criticals.mjs` |
 | `critMargin` | Critique en dépassant la CA | world | Number | `0` |  | `runtime/criticals.mjs` |
@@ -50,10 +51,18 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `fumbleMode` | Échecs critiques (1 naturel) | world | String | `"off"` | off, choice, table | `runtime/criticals.mjs` |
 | `fumbleNpc` | Table d'échecs critiques pour les PNJ aussi | world | Boolean | `false` |  | `runtime/criticals.mjs` |
 | `fumbleTable` | Table d'échecs critiques | world | String | `""` |  | `runtime/criticals.mjs` |
-| `heroicInspiration` | Inspiration héroïque (ce poste) | client | String | `"on"` | on, failure, off | `runtime/heroic.mjs` |
+| `heroicAttack` | Inspiration héroïque · jets d'attaque | client | String | `"inherit"` | inherit, on, failure, off | `runtime/heroic.mjs` |
+| `heroicCheck` | Inspiration héroïque · tests d20 (caractéristique, compétence, outil) | client | String | `"inherit"` | inherit, on, failure, off | `runtime/heroic.mjs` |
+| `heroicDamage` | Inspiration héroïque · jets de dégâts | client | String | `"inherit"` | inherit, on, failure, off | `runtime/heroic.mjs` |
+| `heroicHealing` | Inspiration héroïque · jets de soins | client | String | `"inherit"` | inherit, on, failure, off | `runtime/heroic.mjs` |
+| `heroicInitiative` | Inspiration héroïque · initiative | client | String | `"inherit"` | inherit, on, failure, off | `runtime/heroic.mjs` |
+| `heroicInspiration` | Inspiration héroïque · par défaut (ce poste) | client | String | `"on"` | on, failure, off | `runtime/heroic.mjs` |
+| `heroicPresentation` | Inspiration héroïque · présentation | client | String | `"window"` | window, pill | `runtime/heroic.mjs` |
+| `heroicSave` | Inspiration héroïque · jets de sauvegarde | client | String | `"inherit"` | inherit, on, failure, off | `runtime/heroic.mjs` |
 | `legendaryResistance` | Résistance légendaire (PNJ) | world | String | `"ask"` | ask, always, never | `runtime/basics.mjs` |
 | `masteryRules` | Bottes d'arme : nombre et changements | world | Boolean | `true` |  | `runtime/mastery-choices.mjs` |
 | `nonLethalMenu` | Coups non létaux dans le menu contextuel | world | Boolean | `false` |  | `ui/pointer.mjs` |
+| `npcAverageDamage` | Dégâts moyens des PNJ | world | Boolean | `false` |  | `runtime/criticals.mjs` |
 | `npcSaveChoice` | Sauvegarde au choix de la cible (PNJ) | world | String | `"ask"` | ask, best | `runtime/basics.mjs` |
 | `portent` | Présage du Devin | world | Boolean | `true` |  | `runtime/portent.mjs` |
 | `potionHealing` | Potions de soins : action Bonus ou action (règle maison) | world | Boolean | `false` |  | `runtime/potion-choice.mjs` |
@@ -117,6 +126,10 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `hitChance` | Chance de toucher au survol | client | Boolean | `true` |  | `ui/hitchance.mjs` |
 | `hitChancePlayers` | Chance de toucher : ce que voient les joueurs | world | String | `"full"` | full, percent, advantage, off | `ui/hitchance.mjs` |
 | `quickRolls` | Jets sans fenêtre (attaque, dégâts, soins) | client | Boolean | `true` |  | `ui/pointer.mjs` |
+| `rangedApproach` | Approcher pour les actions à distance | client | Boolean | `true` |  | `ui/pointer.mjs` |
+| `rangeDisplay` | Afficher la portée des actions | client | Boolean | `true` |  | `ui/pointer.mjs` |
+| `rangeDisplayOutOfCombat` | Afficher la portée hors combat | client | Boolean | `true` |  | `ui/pointer.mjs` |
+| `rangeShape` | Forme de la portée | client | String | `"circle"` | circle, grid | `ui/pointer.mjs` |
 | `releaseTargets` | Relâcher les cibles automatiquement | client | Boolean | `true` |  | `ui/pointer.mjs` |
 | `situationalCursor` | Curseur selon la situation | client | Boolean | `true` |  | `ui/pointer.mjs` |
 | `targetingBanner` | Visée : bandeau de consigne | client | Boolean | `true` |  | `ui/pointer.mjs` |
@@ -129,6 +142,8 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `animationWait` | Attente maximale d'une animation | world | Number | `3` |  | `runtime/animations.mjs` |
 | `chatCompact` | Carte unique par action | world | Boolean | `true` |  | `ui/compact.mjs` |
 | `chatLight` | Journal de chat allégé | world | Boolean | `true` |  | `runtime/engine.mjs` |
+| `chatPlayerBackground` | Fond des cartes des PJ | world | String | `"user"` | user, party | `ui/chat.mjs` |
+| `chatPlayerColors` | Couleurs des factions et joueurs dans le chat | world | Boolean | `false` |  | `ui/chat.mjs` |
 | `chatPurgeKeep` | Purge du journal : messages gardés | world | Number | `150` |  | `runtime/purge.mjs` |
 | `chatPurgeMax` | Purge du journal : au-delà de | world | Number | `300` |  | `runtime/purge.mjs` |
 | `chatRows` | Une rangée par cible | world | Boolean | `false` |  | `ui/chat.mjs` |

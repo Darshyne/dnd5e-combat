@@ -6,6 +6,9 @@
  */
 import { MODULE_ID } from "../constants.mjs";
 import { ammoChoice } from "../core/ammo.mjs";
+import { ammoAdvantage } from "../core/ammunition.mjs";
+import { contentOf } from "./content.mjs";
+import { areAllies } from "./factions.mjs";
 
 /** L'arme tire-t-elle des munitions ? */
 export function usesAmmo(item) {
@@ -62,4 +65,22 @@ export function announceAmmoChange(item, changes) {
   // §274 : sur chaque client, quand la munition retenue d'une arme change (DAS, ou la fenêtre de dnd5e après le jet) : `(item, ammoId)`,
   // l'id de la munition que tirera le prochain jet, ou null. Lecture seule.
   Hooks.callAll(`${MODULE_ID}.ammunition`, item, ammoState(item)?.current ?? null);
+}
+
+/** The ammunition item the next roll of this attack would fire, and its `ammunition` rule. `{ ammo, rule }`, or null. */
+export function firedAmmunition(activity) {
+  const item = activity?.item;
+  const id = usesAmmo(item) ? ammoState(item, activity)?.current : null;
+  const ammo = id ? item.actor.items.get(id) : null;
+  return ammo ? { ammo, rule: contentOf(ammo).entry?.ammunition ?? null } : null;
+}
+
+/** Special ammunition: the name of the round that grants Advantage against this target (Healing, Bloodseeker Arrow), or null. */
+export function ammunitionAdvantage(sourceToken, targetToken, activity) {
+  const fired = firedAmmunition(activity);
+  if ( !fired?.rule?.advantage || !targetToken?.actor ) return null;
+  const hp = targetToken.actor.system.attributes?.hp ?? {};
+  const friendly = !!sourceToken && areAllies(sourceToken, targetToken);
+  const wounded = Number.isFinite(hp.value) && Number.isFinite(hp.max) && (hp.value < hp.max);
+  return ammoAdvantage(fired.rule, { friendly, wounded }) ? fired.ammo.name : null;
 }

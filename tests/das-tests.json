@@ -40,7 +40,6 @@
       { "name": "texte-inerte", "pattern": "createElement\\(\\s*[\"']div[\"']\\s*\\)", "in": ["runtime/", "adapter/"], "why": "le texte d'un HTML qu'on n'a pas écrit se lit par htmlText (adapter/dialogs.mjs, document inerte, §471), jamais par un div.innerHTML" }],
     "except": {
       "forbid:relance-forcee:runtime/relaunch.mjs": "relaunchUse lui-même",
-      "forbid:relance-forcee:runtime/actions.mjs": "relances passées par useDespiteAntimagic (option forced), qui lève le champ",
       "forbid:relance-forcee:runtime/antimagic.mjs": "useAntimagic : la première utilisation (item.use de dnd5e) et useDespiteAntimagic, pas une relance",
       "forbid:relance-forcee:runtime/correction.mjs": "correctZone bâtit sa propre configuration (mode « zone » du MJ), jamais une relance d'une utilisation forcée",
       "router:runtime/testing.mjs": "sonde temporaire d'une fonction de test api.mcp (menu de porte ou de sol), retirée à la fin de l'appel ; pas un écouteur du jeu",

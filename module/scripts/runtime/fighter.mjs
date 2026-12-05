@@ -69,6 +69,6 @@ function onPreRollDamage(config, dialog, message) {
 }
 
 export function registerFighter() {
-  route("combatTurnChange", onTurnStart, { executor: true, label: "Heroic Warrior: inspiration not given" });
+  route("combatTurnChange", onTurnStart, { executor: true, turnStart: true, label: "Heroic Warrior: inspiration not given" });
   route("dnd5e.preRollDamageV2", onPreRollDamage, { cancellable: true, label: "Fighter fighting styles" });
 }

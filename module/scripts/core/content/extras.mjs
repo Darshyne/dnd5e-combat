@@ -8,6 +8,7 @@ import { isId, isObject } from "./shared.mjs";
 import { validatePlan } from "../multiattack.mjs";
 import { validateHpCost } from "../hp-cost.mjs";
 import { STATUS_REFERENCE } from "../statuses.mjs";
+import { validateAmmunition } from "../ammunition.mjs";
 /**
  * Les clés validées hors de `validateEntry` : d'abord celles du Roublard (§20 : parts de plus de l'Attaque sournoise, Frappes
  * rusées), puis toutes celles ajoutées depuis (murs, globes, paliers de PV, rappel de sort…).
@@ -423,6 +424,8 @@ export function validateExtras(entry, at, errors) {
       && (!("weapons" in f) || (Array.isArray(f.weapons) && f.weapons.length && f.weapons.every(k => WEAPON_KINDS.includes(k))));
     if ( !ok ) errors.push(`${at}hitFollowUp: { use: [{ item: identifier, activity: id }], choose?: integer ≥ 1, weapons?: [weapon kinds] }`);
   }
+  // Special ammunition: what the round fired by an attack adds to it (core/ammunition.mjs).
+  if ( "ammunition" in entry ) errors.push(...validateAmmunition(entry.ammunition, at, { creatureTypes: CREATURE_TYPES }));
   // §438 : une activité, ou une liste (le Déluge « Heightened » du Manuel 3.0.0).
   if ( ("flurry" in entry) && !(isObject(entry.flurry) && (isId(entry.flurry.activity) || (Array.isArray(entry.flurry.activity) && entry.flurry.activity.length && entry.flurry.activity.every(isId))) && Number.isInteger(entry.flurry.strikes) && (entry.flurry.strikes > 0)
     && (!("weapons" in entry.flurry) || (typeof entry.flurry.weapons === "boolean"))

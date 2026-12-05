@@ -119,3 +119,31 @@ describe("§395 Lancer sans DAS", () => {
     expect(seen).toEqual(["engine"]);
   });
 });
+
+describe("reprise de tour", () => {
+  it("ignore les traitements de début, conserve les fins du tour précédent et publie le début repris", async () => {
+    const hooks = {};
+    const starts = [];
+    const combat = {
+      getFlag: () => ({ combatantId: "delayed", round: 2 }),
+      combatants: { get: id => ({ id }) }
+    };
+    const router = createRouter({
+      subscribe: (h, fn) => { hooks[h] = fn; },
+      isExecutor: () => true,
+      report: () => {},
+      afterTurnStart: (...args) => starts.push(args)
+    });
+    const seen = [];
+    router.on("combatTurnChange", () => seen.push("end"));
+    router.on("combatTurnChange", () => seen.push("start"), { turnStart: true });
+    router.on("combatTurnChange", (c, prior, current) => seen.push(["mixed", current]));
+    router.on("combatTurnChange", (c, prior, current) => seen.push(["resume", current]), { resumedTurn: true });
+
+    hooks.combatTurnChange(combat, { combatantId: "previous", round: 2 }, { combatantId: "delayed", round: 2 });
+    await Promise.resolve();
+
+    expect(seen).toEqual(["end", ["mixed", null], ["resume", { combatantId: "delayed", round: 2 }]]);
+    expect(starts).toEqual([[combat, { combatantId: "delayed", round: 2 }, { resumed: true }]]);
+  });
+});

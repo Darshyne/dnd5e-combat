@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../constants.mjs";
+import { trackUseTask, cancelTrackedUse, integrationOf } from "./action-tracking.mjs";
 import { actsFor } from "../core/requests.mjs";
 import { checkUse, spendUse, refundUse, basicAction, BASIC_ACTION_FLAGS, effectiveCost, addDash, takesDash } from "../core/turn.mjs";
 import { rangeIssue, tooClose } from "../core/range.mjs";
@@ -487,16 +488,16 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
   // §65 : une action de base au choix (Échappée agile : Se désengager OU Se cacher) — demandée avant tout, puis l'utilisation repart.
   const choices = basicChoiceOf(activity);
   if ( choices && !choices.includes(usageConfig[MODULE_ID]?.basicChoice) ) {
-    foundry.applications.api.DialogV2.wait({
+    trackUseTask(usageConfig, foundry.applications.api.DialogV2.wait({
       window: { title: activity.item.name },
       classes: ["das-themed"],
       content: `<p>${loc("ActionAuChoix")}</p>`,
       buttons: choices.map((kind, i) => ({ action: kind, label: loc(`Action.${kind}.Nom`), default: i === 0 })),
       rejectClose: false
     }).then(kind => {
-      if ( !choices.includes(kind) ) return;
-      relaunchUse(activity, { ...usageConfig, [MODULE_ID]: { ...(usageConfig?.[MODULE_ID] ?? {}), basicChoice: kind } }, dialogConfig, messageConfig);
-    });
+      if ( !choices.includes(kind) ) return cancelTrackedUse(usageConfig);
+      return relaunchUse(activity, { ...usageConfig, [MODULE_ID]: { ...(usageConfig?.[MODULE_ID] ?? {}), basicChoice: kind } }, dialogConfig, messageConfig);
+    })).catch(err => console.error(`${MODULE_ID} | basic action choice`, err));
     return false;
   }
   // §567: a spell weapon (Flame Blade, Produce Flame) appears « in your free hand » — with both hands full, the caster first chooses
@@ -512,7 +513,7 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
       return false;
     }
   }
-  for ( const key of ["choice", "attackMode", "saveChoice", "legendary", "autoReact", "recast", "cost", "damageType", "order", "cleave", "metamagic", "basicChoice", "ammunition", "overridden", "forcedThrough", "potionMode", "administer", "spellHand"] ) {
+  for ( const key of ["choice", "attackMode", "saveChoice", "legendary", "autoReact", "recast", "cost", "damageType", "damageTypePick", "order", "cleave", "metamagic", "basicChoice", "ammunition", "overridden", "forcedThrough", "potionMode", "administer", "spellHand"] ) {
     const value = usageConfig[MODULE_ID]?.[key];
     if ( value && messageConfig ) foundry.utils.setProperty(messageConfig, `data.flags.${MODULE_ID}.${key}`, value);
   }
@@ -587,8 +588,8 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
   if ( asReaction ) buttons.unshift({ action: "reaction", label: loc("UtiliserMaReaction"), default: true });
   buttons.push({ action: "cancel", label: loc("Renoncer") });
 
-  confirmDialog(`${activity.item.name} — ${combatant?.name ?? activity.actor?.name ?? ""}`, lines, buttons, activity.actor ?? null).then(choice => {
-    if ( (choice !== "go") && (choice !== "reaction") ) return;
+  trackUseTask(usageConfig, confirmDialog(`${activity.item.name} — ${combatant?.name ?? activity.actor?.name ?? ""}`, lines, buttons, activity.actor ?? null).then(choice => {
+    if ( (choice !== "go") && (choice !== "reaction") ) return cancelTrackedUse(usageConfig, "legality declined");
     acknowledge(range.key);
     if ( range.blocking.length ) rememberForced(range.key, range.blocking);   // §416 : le jet d'attaque ne redemande pas
     // §408 : ce qui est passé outre — le MJ et la table prévenus, la carte marquée (« Utiliser ma Réaction » règle le budget).
@@ -609,9 +610,8 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
     const forcedUse = use.missing.keys.some(k => ["noSlot", "noUses", "noQuantity"].includes(k));
     if ( forcedUse ) config[MODULE_ID].forced = true;
     // §436, §448 : déjà forcé dans un champ antimagie — la relance lève encore le champ (runtime/relaunch.mjs), sinon dnd5e la refuse sans carte.
-    Promise.resolve(relaunchUse(activity, config, forcedUse ? { ...(dialogConfig ?? {}), configure: false } : dialogConfig, message))
-      .catch(err => console.error(`${MODULE_ID} | relaunch after the legality window`, err));
-  });
+    return relaunchUse(activity, config, forcedUse ? { ...(dialogConfig ?? {}), configure: false } : dialogConfig, message);
+  })).catch(err => console.error(`${MODULE_ID} | relaunch after the legality window`, err));
   return false;
 }
 
@@ -921,11 +921,13 @@ async function onUsageMessage(message) {
     log(`${combatant.name}: ${restriction.item} — no other spell this turn, except a cantrip${restriction.castTime ? ` (${restriction.castTime})` : ""}`);
   }
   await writeBudget(combatant, after);
-  // §133 : l'action Se désengager prise (pas celle qu'une aptitude donne en marchant) — Sentinelle peut réagir.
-  if ( ((kind === "disengage") || [declared].flat().includes("disengage")) && combatant.token ) windowDisengaged(combatant.token);
   // Consigné sur la carte : une annulation avant tout jet (runtime/cancel.mjs) rend exactement cette dépense.
   await message.setFlag(MODULE_ID, "spent", { combatant: combatant.id, before, after, offhand: !!request?.offhand });
   log(`${combatant.name}: ${kind ?? (request.offhand ? "off hand" : request.cost)} (${activity.item.name})`);
+  // §133: the Disengage action taken (not the one a feature grants while moving): Sentinel may react.
+  if ( ((kind === "disengage") || [declared].flat().includes("disengage")) && combatant.token ) {
+    await windowDisengaged(combatant.token, { integration: integrationOf(message) });
+  }
 }
 
 /** Délai d'attente de la dépense consignée sur la carte d'utilisation, quand le jet la suit de près. */
@@ -1023,9 +1025,9 @@ export function registerTurn() {
   route("deleteChatMessage", message => (message.type === "usage") ? onUsageCancelled(message) : null,
     { executor: true, label: "budget: spending refunded on cancel" });
 
-  // La réaction et le reste se récupèrent au début du tour du combattant.
+  // Le tour repris garde son budget d'origine : le remettre à neuf rendrait une réaction dépensée pendant l'attente.
   route("combatTurnChange", (combat, prior, current) => resetBudget(combat.combatants.get(current.combatantId)),
-    { executor: true, label: "budget: turn reset" });
+    { executor: true, turnStart: true, label: "budget: turn reset" });
   route("combatStart", combat => Promise.all(combat.combatants.map(resetBudget)),
     { executor: true, label: "budget: combat reset" });
 }

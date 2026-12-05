@@ -40,5 +40,5 @@ export function registerSkipDefeated() {
     name: `DND5ECOMBAT.Reglage.${SKIP_DEFEATED}.Nom`, hint: `DND5ECOMBAT.Reglage.${SKIP_DEFEATED}.Aide`,
     scope: "world", config: true, type: Boolean, default: true
   });
-  route("combatTurnChange", onTurnChange, { executor: true, label: "defeated NPC: turn not skipped" });
+  route("combatTurnChange", onTurnChange, { executor: true, resumedTurn: true, label: "defeated NPC: turn not skipped" });
 }

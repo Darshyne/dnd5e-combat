@@ -65,11 +65,26 @@ export function freshBudget({ reactions=1 }={}) {
   };
 }
 
+/** Rien n'a été dépensé pendant le tour : actions, mouvement et marqueurs du budget sont encore neufs. */
+export function turnUnspent(budget, fresh, movementSpent=0) {
+  if ( !budget || !fresh || (movementSpent > 0) ) return false;
+  if ( (budget.action !== fresh.action) || (budget.bonus !== fresh.bonus) || (budget.reaction !== fresh.reaction)
+    || (budget.limited !== fresh.limited) || ((budget.attacks?.used ?? 0) !== (fresh.attacks?.used ?? 0)) ) return false;
+  return !["dashed", "disengaged", "dodging", "slotCast", "lightAttack", "loadedFired", "nickUsed", "offhandUsed", "fleetStep", "stopped"]
+    .some(key => budget[key] === true);
+}
+
 /** Une réaction est-elle disponible dans ce tour de jeu ? (Plusieurs par round : pas deux dans le même tour.) */
 export function reactionAvailable(budget, turnKey=null) {
   if ( !budget ) return true;
   if ( budget.reaction < 1 ) return false;
   return !(budget.perTurnReaction && turnKey && (budget.reactedAt === turnKey));
+}
+
+/** Une réaction dépensée pendant l'attente compte aussi pour le tour repris. */
+export function rekeyReactionForResume(budget, turnKey) {
+  if ( !budget?.perTurnReaction || !budget.reactedAt || !turnKey ) return budget;
+  return { ...budget, reactedAt: turnKey };
 }
 
 /** Ce que coûte un type d'activation dnd5e. Tout le reste (minute, légendaire, spécial…) est hors budget. */

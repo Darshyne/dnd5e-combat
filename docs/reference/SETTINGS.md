@@ -2,8 +2,13 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
+<<<<<<< HEAD
 191 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
 `client` = ce poste, `user` = ce joueur. **Onglet** : celui de la fenêtre de réglages DAS (`core/support/settings-layout.mjs`) ; sans onglet,
+=======
+158 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
+`client` = ce poste, `user` = ce joueur. **Onglet** : celui de la fenêtre de réglages DAS (`core/settings-layout.mjs`) ; sans onglet,
+>>>>>>> 9d2268fb (fix: show movement paths while aiming in and out of combat)
 le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêtre dédiée). Le libellé est celui de `lang/fr.json`.
 **Classe** (#386, `core/support/settings-view.mjs`) : `simple` se montre toujours ; `avancé` avec l'interrupteur « Avancé » ; `règle maison`
 avec l'interrupteur « Règles maison ».
@@ -76,6 +81,7 @@ avec l'interrupteur « Règles maison ».
 
 ## Onglet `movement`
 
+<<<<<<< HEAD
 | Clé | Libellé | Portée | Type | Défaut | Choix | Classe | Fichier |
 |---|---|---|---|---|---|---|---|
 | `allySpaceOutOfCombat` | Case d'un allié hors combat | world | String | `"allowed"` | allowed, refused | avancé | `runtime/movement/ally-space.mjs` |
@@ -94,6 +100,24 @@ avec l'interrupteur « Règles maison ».
 | `sharedSpaceProne` | À terre dans l'espace d'une autre créature | world | Boolean | `true` |  | avancé | `runtime/movement/shared-space.mjs` |
 | `teleportPlanning` | Téléportation : choisir la destination aussitôt | client | Boolean | `true` |  | avancé | `ui/pointer.mjs` |
 | `volumes` | Élévation et volumes | world | Boolean | `true` |  | avancé | `runtime/movement/space.mjs` |
+=======
+| Clé | Libellé | Portée | Type | Défaut | Choix | Fichier |
+|---|---|---|---|---|---|---|
+| `altitude` | Modes de déplacement et élévation | world | Boolean | `true` |  | `runtime/altitude.mjs` |
+| `autoFall` | Chute automatique | world | String | `"combat"` | off, combat, always | `runtime/falls.mjs` |
+| `clickToMove` | Déplacement au clic gauche | client | String | `"off"` | always, combat, off | `ui/pointer.mjs` |
+| `climbRules` | Règles d'escalade | world | String | `"2024"` | 2024, house | `runtime/climb.mjs` |
+| `climbSystem` | Système d'escalade et de chute | world | Boolean | `true` |  | `runtime/climb-system.mjs` |
+| `climbSystemButton` | Bouton « Escalade et chutes » dans la barre du MJ | world | Boolean | `true` |  | `runtime/climb-system.mjs` |
+| `fireSpread` | Propagation des flammes (règle maison) | world | Boolean | `false` |  | `runtime/burning.mjs` |
+| `grateWalls` | Murs grilles : tout mur qui laisse voir | world | Boolean | `false` |  | `runtime/doors.mjs` |
+| `highJumpMenu` | « Sauter en hauteur ici » dans le menu (bêta) | world | Boolean | `false` |  | `ui/pointer.mjs` |
+| `lockFailure` | Serrures : après un échec | world | String | `"free"` | free, once | `runtime/doors.mjs` |
+| `pathPreview` | Aperçu du chemin en combat | client | Boolean | `true` |  | `ui/pointer.mjs` |
+| `pathPreviewOutOfCombat` | Aperçu du chemin hors combat | client | Boolean | `true` |  | `ui/pointer.mjs` |
+| `teleportPlanning` | Téléportation : choisir la destination aussitôt | client | Boolean | `true` |  | `ui/pointer.mjs` |
+| `volumes` | Élévation et volumes | world | Boolean | `true` |  | `runtime/space.mjs` |
+>>>>>>> 9d2268fb (fix: show movement paths while aiming in and out of combat)
 
 ## Onglet `vision`
 

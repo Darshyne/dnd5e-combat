@@ -14,6 +14,11 @@ describe("plan de la fenêtre de réglages", () => {
     expect(targeting.keys).not.toContain("rangeShape");
     expect(targeting.keys).not.toContain("situationalCursor");
   });
+  it("files the out-of-combat path preview in movement settings", () => {
+    const movement = SETTINGS_TABS.find(tab => tab.id === "movement");
+    const mouseMove = movement.groups.find(group => group.id === "mouseMove");
+    expect(mouseMove.keys).toContain("pathPreviewOutOfCombat");
+  });
   it("les onglets ont un id unique et une icône", () => {
     expect(new Set(SETTINGS_TABS.map(t => t.id)).size).toBe(SETTINGS_TABS.length);
     for ( const t of SETTINGS_TABS ) expect(t.icon).toMatch(/^fa-/);

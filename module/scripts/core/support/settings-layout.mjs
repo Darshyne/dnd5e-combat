@@ -61,12 +61,16 @@ export const SETTINGS_TABS = Object.freeze([
     ] },
   { id: "movement", icon: "fa-solid fa-shoe-prints",
     keys: ["climbSystem", "climbSystemButton", "altitude", "climbRules", "autoFall", "highJumpMenu", "fireSpread", "volumes", "clickToMove",
-      "pathPreview", "teleportPlanning", "allySpaceOutOfCombat", "sharedSpaceProne", "doorReach", "lockFailure", "grateWalls"],
+      "pathPreview", "pathPreviewOutOfCombat", "teleportPlanning", "allySpaceOutOfCombat", "sharedSpaceProne", "doorReach", "lockFailure", "grateWalls"],
     groups: [
       g("climb", "fa-solid fa-person-hiking", ["climbSystem", "climbSystemButton", "climbRules", "autoFall", "highJumpMenu"],
         { sub: { climbRules: offIf("climbSystem", false), autoFall: offIf("climbSystem", false), highJumpMenu: offIf("climbSystem", false) } }),
       g("height", "fa-solid fa-arrows-up-down", ["altitude", "volumes"]),
+<<<<<<< HEAD:module/scripts/core/support/settings-layout.mjs
       g("mouseMove", "fa-solid fa-route", ["clickToMove", "pathPreview", "teleportPlanning", "allySpaceOutOfCombat", "sharedSpaceProne"]),
+=======
+      g("mouseMove", "fa-solid fa-route", ["clickToMove", "pathPreview", "pathPreviewOutOfCombat", "teleportPlanning"]),
+>>>>>>> 9d2268fb (fix: show movement paths while aiming in and out of combat):module/scripts/core/settings-layout.mjs
       g("fire", "fa-solid fa-fire", ["fireSpread"], { tag: "house" }),
       g("doors", "fa-solid fa-door-closed", ["doorReach", "lockFailure", "grateWalls"])   // §476 : murs grilles
     ] },

@@ -24,6 +24,7 @@ import { endUsage } from "../runtime/lifecycle.mjs";
 import { fireTargetAt, igniteWithActivity } from "../runtime/flammable.mjs";
 import { showHitChance, showSaveChance, hideHitChance, showBadge, hitChanceShown } from "./hitchance.mjs";
 import { showAttackLine } from "./attack-line.mjs";
+import { showRange } from "./range-ring.mjs";
 import { floatNotice } from "./feedback.mjs";
 import { pendingTargeting, actingToken, busy, dashing, engageWith, exclusive, finishGroup, inCombat, interruptWalk, markTargeting, openRecall, pickTarget, picking, placing, promptTargeting, recalling, setReticleRefused, setting, stopTargeting, targetTypeRefusal, targeting } from "./pointer.mjs";
 import { closeMenu, doorEntries, groundEntries, hasSelfMenu, hoveredDoor, menu, openMenu, openTokenMenu, selfEntries, stairsEntries } from "./pointer-menu.mjs";
@@ -118,6 +119,12 @@ async function cancelInProgress() {
  */
 const corePlanning = () => !!canvas?.tokens?._movementPlanningContext;
 
+/**
+ * A center-region placement is open (`RegionLayer#placeRegion`: a spell area placed by dnd5e or a neighboring module): its
+ * confirmation click ends placement on press, and release must not become a click-movement.
+ */
+export const corePlacing = () => !!canvas?.regions?._placementContext;
+
 export function onPointerDown(event) {
   // §67 ter : pendant la visée d'une téléportation, un clic gauche au sol choisit la destination (le cœur n'accepte qu'un glisser
   // du token, qui reste possible : un clic sur le token lui-même est laissé au cœur).
@@ -127,7 +134,7 @@ export function onPointerDown(event) {
     teleportClick(scenePoint(event));
     return;
   }
-  if ( corePlanning() || placing ) { down = null; return; }
+  if ( corePlanning() || placing || corePlacing() ) { down = null; return; }
   if ( menu && !menu.contains(event.target) ) closeMenu();
   hideHitChance();
   lastHoverKey = null;
@@ -157,7 +164,7 @@ export function onPointerDown(event) {
 export function onPointerUp(event) {
   const start = down;
   down = null;
-  if ( corePlanning() || placing ) return;
+  if ( corePlanning() || placing || corePlacing() ) return;
   if ( !start || (start.button !== event.button) || !onBoard(event) ) return;
   if ( Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6 ) return;   // c'était un glisser
   // Un appui long est le ping du cœur (500 ms) : ce n'est pas un ordre de déplacement.
@@ -322,6 +329,7 @@ export function attackPlanOf(me, hover, activity, { mode=null, usage=null }={}) 
  */
 export function previewMenuAttack(rect, me, target, activity, mode=null) {
   if ( activity?.type !== "attack" ) return hideHitChance();
+  showRange(me, activity, { mode });
   // §39.2 : l'attaque au contact d'une arme de jet ne reprend pas le « lancer » dont dnd5e se souvient — `engage` repart du mode par
   // défaut de l'arme ; l'aperçu aussi (sinon : désavantage d'une attaque à distance au corps à corps).
   if ( !mode && approaches(activity) ) {

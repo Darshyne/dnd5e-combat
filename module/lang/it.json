@@ -3070,5 +3070,13 @@
   "DND5ECOMBAT.HitInstead.Notice": "{activity}: nessun danno",
   "DND5ECOMBAT.Souci.hitInstead.notRanged": "{item}: non è un attacco a distanza.",
   "DND5ECOMBAT.Souci.hitInstead.noSingleTarget": "{item}: serve esattamente un bersaglio.",
-  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: il bersaglio non è una creatura."
+  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: il bersaglio non è una creatura.",
+  "DND5ECOMBAT.Setting.rangeDisplay.Name": "Mostra la gittata delle azioni",
+  "DND5ECOMBAT.Setting.rangeDisplay.Hint": "Mostra la gittata normale e, se presente, quella lunga con un contorno più chiaro durante la mira, il posizionamento di un'area o il passaggio su un'azione.",
+  "DND5ECOMBAT.Setting.rangeDisplayOutOfCombat.Name": "Mostra la gittata fuori dal combattimento",
+  "DND5ECOMBAT.Setting.rangeDisplayOutOfCombat.Hint": "Mostra i contorni della gittata anche quando non è in corso un combattimento.",
+  "DND5ECOMBAT.Setting.rangeShape.Name": "Forma della gittata",
+  "DND5ECOMBAT.Setting.rangeShape.Hint": "Un cerchio attorno al token, oppure il contorno esatto secondo la regola delle diagonali della scena (un quadrato con 1-1-1). Cambia solo il disegno: la gittata applicata segue sempre la regola della scena.",
+  "DND5ECOMBAT.Setting.rangeShape.circle": "Cerchio",
+  "DND5ECOMBAT.Setting.rangeShape.grid": "Regola della scena"
 }

@@ -3148,5 +3148,13 @@
   "DND5ECOMBAT.HitInstead.Notice": "{activity}: sem dano",
   "DND5ECOMBAT.Souci.hitInstead.notRanged": "{item}: este não é um ataque à distância.",
   "DND5ECOMBAT.Souci.hitInstead.noSingleTarget": "{item}: é preciso exatamente um alvo.",
-  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: o alvo não é uma criatura."
+  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: o alvo não é uma criatura.",
+  "DND5ECOMBAT.Setting.rangeDisplay.Name": "Mostrar alcance das ações",
+  "DND5ECOMBAT.Setting.rangeDisplay.Hint": "Mostra o alcance normal e, quando aplicável, o alcance longo com um contorno mais claro durante a mira, a colocação de uma área ou ao passar sobre uma ação.",
+  "DND5ECOMBAT.Setting.rangeDisplayOutOfCombat.Name": "Mostrar alcance fora de combate",
+  "DND5ECOMBAT.Setting.rangeDisplayOutOfCombat.Hint": "Também mostra os contornos de alcance quando não há um combate ativo.",
+  "DND5ECOMBAT.Setting.rangeShape.Name": "Forma do alcance",
+  "DND5ECOMBAT.Setting.rangeShape.Hint": "Um círculo ao redor do token, ou o contorno exato pela regra de diagonais da cena (um quadrado com 1-1-1). Só altera o desenho: o alcance aplicado sempre segue a regra da cena.",
+  "DND5ECOMBAT.Setting.rangeShape.circle": "Círculo",
+  "DND5ECOMBAT.Setting.rangeShape.grid": "Regra da cena"
 }

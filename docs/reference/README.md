@@ -7,9 +7,15 @@ fonction d'API, un hook, un réglage, une entrée de contenu ou un scénario : `
 
 | Page | Pour répondre à |
 |---|---|
+<<<<<<< HEAD
 | [API.md](API.md) | que publie `api`, avec quels arguments, et où est le code ? (429 chemins) |
 | [HOOKS.md](HOOKS.md) | quels hooks le moteur émet-il (55), lesquels écoute-t-il, et dans quel ordre ? |
 | [SETTINGS.md](SETTINGS.md) | quel réglage porte cette clé, sa portée, son défaut, son onglet ? (191) |
+=======
+| [API.md](API.md) | que publie `api`, avec quels arguments, et où est le code ? (414 chemins) |
+| [HOOKS.md](HOOKS.md) | quels hooks le moteur émet-il (50), lesquels écoute-t-il, et dans quel ordre ? |
+| [SETTINGS.md](SETTINGS.md) | quel réglage porte cette clé, sa portée, son défaut, son onglet ? (160) |
+>>>>>>> 525fc048 (Approach to firing or placement range)
 | [CONTENT.md](CONTENT.md) | quels items utilisent telle clé du contenu, tel moment, telle action ? |
 | [SCENARIOS.md](SCENARIOS.md) | quel scénario vérifie quoi, sur quelle scène ? |
 

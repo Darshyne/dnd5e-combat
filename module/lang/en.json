@@ -3461,5 +3461,15 @@
   "DND5ECOMBAT.HitInstead.Notice": "{activity}: no damage",
   "DND5ECOMBAT.Souci.hitInstead.notRanged": "{item}: this is not a ranged attack.",
   "DND5ECOMBAT.Souci.hitInstead.noSingleTarget": "{item}: this needs exactly one target.",
-  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: the target is not a creature."
+  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: the target is not a creature.",
+  "DND5ECOMBAT.Setting.rangeDisplay.Name": "Show action range",
+  "DND5ECOMBAT.Setting.rangeDisplay.Hint": "Shows the normal range and, when applicable, the long range as a lighter outline while aiming, placing an area, or hovering an action.",
+  "DND5ECOMBAT.Setting.rangeDisplayOutOfCombat.Name": "Show range outside combat",
+  "DND5ECOMBAT.Setting.rangeDisplayOutOfCombat.Hint": "Also show range outlines when no combat is active.",
+  "DND5ECOMBAT.Setting.rangeShape.Name": "Range shape",
+  "DND5ECOMBAT.Setting.rangeShape.Hint": "A circle around the token, or the exact outline from the scene's diagonal rule (a square with 1-1-1). Drawing only: the enforced range always follows the scene's rule.",
+  "DND5ECOMBAT.Setting.rangeShape.circle": "Circle",
+  "DND5ECOMBAT.Setting.rangeShape.grid": "Scene rule",
+  "DND5ECOMBAT.Setting.rangedApproach.Name": "Approach for ranged actions",
+  "DND5ECOMBAT.Setting.rangedApproach.Hint": "When a ranged attack or spell is out of range, move into range if a reachable space with line of sight exists. When disabled, show the route without moving."
 }

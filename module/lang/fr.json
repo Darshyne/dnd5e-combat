@@ -3461,5 +3461,15 @@
   "DND5ECOMBAT.HitInstead.Notice": "{activity} : pas de dégâts",
   "DND5ECOMBAT.Souci.hitInstead.notRanged": "{item} : ce n'est pas une attaque à distance.",
   "DND5ECOMBAT.Souci.hitInstead.noSingleTarget": "{item} : il faut exactement une cible.",
-  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item} : la cible n'est pas une créature."
+  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item} : la cible n'est pas une créature.",
+  "DND5ECOMBAT.Setting.rangeDisplay.Name": "Afficher la portée des actions",
+  "DND5ECOMBAT.Setting.rangeDisplay.Hint": "Affiche la portée normale et, le cas échéant, la portée longue en contour pâle pendant la visée, la pose d'une zone ou le survol d'une action.",
+  "DND5ECOMBAT.Setting.rangeDisplayOutOfCombat.Name": "Afficher la portée hors combat",
+  "DND5ECOMBAT.Setting.rangeDisplayOutOfCombat.Hint": "Affiche aussi les contours de portée lorsqu'aucun combat n'est en cours.",
+  "DND5ECOMBAT.Setting.rangeShape.Name": "Forme de la portée",
+  "DND5ECOMBAT.Setting.rangeShape.Hint": "Un cercle autour du token, ou le contour exact selon la règle de diagonale de la scène (carré en 1-1-1). Ne change que le dessin : la portée appliquée suit toujours la règle de la scène.",
+  "DND5ECOMBAT.Setting.rangeShape.circle": "Cercle",
+  "DND5ECOMBAT.Setting.rangeShape.grid": "Règle de la scène",
+  "DND5ECOMBAT.Setting.rangedApproach.Name": "Approcher pour les actions à distance",
+  "DND5ECOMBAT.Setting.rangedApproach.Hint": "Si une attaque ou un sort à distance est hors de portée, avance jusqu'à une case atteignable où la cible est visible. Désactivé : le trajet reste affiché, sans déplacement."
 }

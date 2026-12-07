@@ -3475,13 +3475,14 @@
   "DND5ECOMBAT.SpellPreparation.MaxLevel": "Maximum spell level (blank: class slots)",
   "DND5ECOMBAT.SpellPreparation.Browse": "Change prepared spells",
   "DND5ECOMBAT.SpellPreparation.BrowseTitle": "Prepare spells · {name}",
-  "DND5ECOMBAT.SpellPreparation.BrowseConfirm": "Change the prepared spells for {name}, or keep the current list? Saving replaces the class's unlocked spell list with your selection.",
+  "DND5ECOMBAT.SpellPreparation.BrowseConfirm": "Change the prepared spells for {name}, or keep the current list?",
   "DND5ECOMBAT.SpellPreparation.KnownConfirm": "Change which spells from the {name} spellbook are prepared, or keep the current selection?",
   "DND5ECOMBAT.SpellPreparation.BrowseHint": "Select up to {max} spells. Locked spells are kept and do not count against this limit.",
   "DND5ECOMBAT.SpellPreparation.NotPreselected": "These prepared spells could not be matched in the Compendium: {spells}. Keeping the current list preserves them.",
   "DND5ECOMBAT.SpellPreparation.MissingList": "{name}: no matching spell list is available in the Compendium.",
   "DND5ECOMBAT.SpellPreparation.InvalidSelection": "{name}: the spell preparation selection is invalid.",
   "DND5ECOMBAT.SpellPreparation.Failed": "Spell preparation failed. Check the character sheet before retrying.",
-  "DND5ECOMBAT.SpellPreparation.Lock": "Lock as always prepared",
+  "DND5ECOMBAT.SpellPreparation.PrepareList": "Prepare the spell list",
+  "DND5ECOMBAT.SpellPreparation.Lock": "Always Prepare",
   "DND5ECOMBAT.SpellPreparation.Unlock": "Unlock spell preparation"
 }

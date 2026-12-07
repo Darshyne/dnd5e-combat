@@ -3096,13 +3096,14 @@
   "DND5ECOMBAT.SpellPreparation.MaxLevel": "Livello massimo degli incantesimi (vuoto: slot della classe)",
   "DND5ECOMBAT.SpellPreparation.Browse": "Modifica gli incantesimi preparati",
   "DND5ECOMBAT.SpellPreparation.BrowseTitle": "Prepara gli incantesimi · {name}",
-  "DND5ECOMBAT.SpellPreparation.BrowseConfirm": "Modificare gli incantesimi preparati di {name} o mantenere la lista attuale? Il salvataggio sostituisce gli incantesimi non bloccati della classe con la selezione.",
+  "DND5ECOMBAT.SpellPreparation.BrowseConfirm": "Modificare gli incantesimi preparati di {name} o mantenere la lista attuale?",
   "DND5ECOMBAT.SpellPreparation.KnownConfirm": "Modificare gli incantesimi preparati dal libro di {name} o mantenere la selezione attuale?",
   "DND5ECOMBAT.SpellPreparation.BrowseHint": "Seleziona fino a {max} incantesimi. Gli incantesimi bloccati restano preparati e non contano nel limite.",
   "DND5ECOMBAT.SpellPreparation.NotPreselected": "Questi incantesimi preparati non sono stati trovati nel compendio: {spells}. Puoi conservarli mantenendo la lista attuale.",
   "DND5ECOMBAT.SpellPreparation.MissingList": "{name}: nessuna lista di incantesimi corrispondente disponibile nel compendio.",
   "DND5ECOMBAT.SpellPreparation.InvalidSelection": "{name}: la selezione degli incantesimi da preparare non è valida.",
   "DND5ECOMBAT.SpellPreparation.Failed": "Preparazione degli incantesimi non riuscita. Controlla la scheda prima di riprovare.",
-  "DND5ECOMBAT.SpellPreparation.Lock": "Blocca come sempre preparato",
+  "DND5ECOMBAT.SpellPreparation.PrepareList": "Prepara la lista degli incantesimi",
+  "DND5ECOMBAT.SpellPreparation.Lock": "Prepara sempre",
   "DND5ECOMBAT.SpellPreparation.Unlock": "Sblocca la preparazione"
 }

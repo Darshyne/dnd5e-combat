@@ -3475,13 +3475,14 @@
   "DND5ECOMBAT.SpellPreparation.MaxLevel": "Niveau de sort maximal (vide : emplacements de classe)",
   "DND5ECOMBAT.SpellPreparation.Browse": "Modifier les sorts préparés",
   "DND5ECOMBAT.SpellPreparation.BrowseTitle": "Préparer les sorts · {name}",
-  "DND5ECOMBAT.SpellPreparation.BrowseConfirm": "Modifier les sorts préparés de la classe {name} ou conserver la liste actuelle ? La validation remplace les sorts non verrouillés de cette classe par votre sélection.",
+  "DND5ECOMBAT.SpellPreparation.BrowseConfirm": "Modifier les sorts préparés de la classe {name} ou conserver la liste actuelle ?",
   "DND5ECOMBAT.SpellPreparation.KnownConfirm": "Modifier les sorts préparés du grimoire de la classe {name} ou conserver la sélection actuelle ?",
   "DND5ECOMBAT.SpellPreparation.BrowseHint": "Sélectionnez jusqu’à {max} sorts. Les sorts verrouillés sont conservés sans compter dans cette limite.",
   "DND5ECOMBAT.SpellPreparation.NotPreselected": "Ces sorts préparés n’ont pas pu être reconnus dans le compendium : {spells}. Vous pouvez les conserver en gardant la liste actuelle.",
   "DND5ECOMBAT.SpellPreparation.MissingList": "{name} : aucune liste de sorts correspondante dans le compendium.",
   "DND5ECOMBAT.SpellPreparation.InvalidSelection": "{name} : la sélection des sorts à préparer est invalide.",
   "DND5ECOMBAT.SpellPreparation.Failed": "La préparation des sorts a échoué. Vérifiez la fiche du personnage avant de réessayer.",
-  "DND5ECOMBAT.SpellPreparation.Lock": "Verrouiller comme sort toujours préparé",
+  "DND5ECOMBAT.SpellPreparation.PrepareList": "Préparer la liste de sort",
+  "DND5ECOMBAT.SpellPreparation.Lock": "Toujours Préparer",
   "DND5ECOMBAT.SpellPreparation.Unlock": "Déverrouiller la préparation du sort"
 }

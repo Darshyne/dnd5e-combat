@@ -287,6 +287,15 @@ function reportError(error) {
   ui.notifications.error(text("Failed"));
 }
 
+function addPreparationControl(sheet, controls) {
+  const actor = sheet.document;
+  if ( !hasEditableSpells(eligibleGroups(actor)) ) return;
+  controls.push({
+    icon: "fa-solid fa-book-open", label: text("PrepareList"),
+    onClick: () => offerPreparation(actor, eligibleGroups(actor)).catch(reportError)
+  });
+}
+
 function spellContext(item, options) {
   if ( !Array.isArray(options) || !item?.actor || !item.isOwner || item.type !== "spell" || item.system.level < 1
     || ![0, 1, 2].includes(item.system.prepared) || item.getFlag("dnd5e", "cachedFor") ) return;
@@ -361,6 +370,7 @@ export function registerSpellPreparation() {
   route("dnd5e.compendiumBrowserSelection", (browser, selected) => browserSubmissions.get(browser)?.(selected),
     { always: true, label: "Spell preparation selection not received" });
   route("dnd5e.getItemContextOptions", spellContext, { label: "Spell preparation lock not offered" });
+  route("getHeaderControlsBaseActorSheet", addPreparationControl, { label: "Spell preparation sheet option not shown" });
   route("renderItemSheet5e", renderClassSettings, { label: "Class preparation options not shown" });
   route("dnd5e.restCompleted", onRestCompleted, { label: "Long Rest spell preparation not offered" });
 }

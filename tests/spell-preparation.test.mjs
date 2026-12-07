@@ -337,4 +337,18 @@ describe("préparation des sorts au repos long", () => {
       "flags.dnd5e-combat.-=spellPreparationLocked": null, "system.prepared": 1
     });
   });
+
+  it("ouvre la préparation depuis le menu de la fiche pour le propriétaire uniquement", async () => {
+    const actor = wizard();
+    const menu = routes.get("getHeaderControlsBaseActorSheet");
+    const controls = [];
+    actor.isOwner = false;
+    menu({ document: actor }, controls);
+    expect(controls).toHaveLength(0);
+    actor.isOwner = true;
+    menu({ document: actor }, controls);
+    expect(controls).toHaveLength(1);
+    await controls[0].onClick();
+    expect(wait.mock.calls[0][0].content).toContain('data-class="wizard"');
+  });
 });

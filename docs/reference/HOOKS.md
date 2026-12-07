@@ -4,7 +4,7 @@
 
 ## Hooks émis par le moteur
 
-50 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
+51 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
 `Hooks.call` — un écouteur qui rend `false` arrête la suite. La description est le commentaire placé juste avant la constante
 qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a un) ; les § renvoient au journal.
 
@@ -58,6 +58,7 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 | `dnd5e-combat.theater` |  | `!!on` | `runtime/theater.mjs` | §220 | §220 : sur chaque client, quand le MJ allume ou éteint le Théâtre de l'esprit (réglage de monde `theaterOfMind`) : `(active)`, booléen — allumé, le moteur n'automatise plus rien. Lecture seule. |
 | `dnd5e-combat.themeChanged` |  | `theme` | `ui/theme.mjs` |  | On every client, when the theme this user sees changes (their choice, the table's, or Foundry's light / dark setting under « dnd5e auto »): `({ id, scheme, interfaceScheme })`, as `api.ui.theme()` gives it. Themed windo… |
 | `dnd5e-combat.tokenMenu` |  | `entries, { token, target, aggressive }` | `ui/pointer-menu.mjs` | §39.4 | §39.4 : sur le client qui construit le menu d'un autre token (clic droit, `api.ui.tokenMenu`) : `(entries, { token, target, aggressive })` — pousser `{ icon, label, run(event) }` dans `entries` ; rien d'autre (le hook p… |
+| `dnd5e-combat.turnStart` |  | `combat, combatant, { resumed }` | `runtime/router.mjs` |  | Hook non annulable émis sur chaque client après ses traitements de changement de tour : `(combat, combatant, { resumed })`. Si `resumed` vaut `true`, ne pas rejouer les effets de début de tour du combattant entrant. |
 | `dnd5e-combat.usage` |  | `event` | `runtime/lifecycle.mjs` | §636 | §636: on the client that uses an activity, when the use begins and when it ends: `({ id, phase: "begin"\|"end", reason, kind, activity, item, actor, token, user })` — `reason` (end only) `used` / `cancelled` / `wasted` /… |
 | `dnd5e-combat.withoutDasList` |  | `withoutDasList()` | `runtime/vanilla.mjs` |  | The hook every client gets when the list changes: `(identifiers: string[])`. |
 

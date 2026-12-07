@@ -215,6 +215,6 @@ export function registerReady() {
     { label: "Ready: readied action not chosen" });
   route("createChatMessage", message => ((message.type === "usage") ? onUsage(message) : null),
     { executor: true, label: "Ready: \"attacks / casts a spell\" trigger not checked" });
-  route("combatTurnChange", onTurnStart, { executor: true, label: "Ready: held spell not lost at turn start" });
+  route("combatTurnChange", onTurnStart, { executor: true, turnStart: true, label: "Ready: held spell not lost at turn start" });
   route("deleteActiveEffect", onHeldEnded, { executor: true, label: "Ready: broken concentration not noted" });
 }

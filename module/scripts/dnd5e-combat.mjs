@@ -108,7 +108,7 @@ import { registerFamiliars } from "./runtime/familiar.mjs";
 import { registerAnimations } from "./runtime/animations.mjs";
 import { basicActionData } from "./adapter/basics.mjs";
 import { stopAllWalks } from "./adapter/movement.mjs";
-import { budgetIssues, spendBudget, takeBasicAction, requestSave, dropHeldBy } from "./runtime/neighbours.mjs";
+import { budgetIssues, canDelay, spendBudget, takeBasicAction, requestSave, dropHeldBy } from "./runtime/neighbours.mjs";
 import { registerGrapple } from "./runtime/grapple.mjs";
 import { registerProne } from "./runtime/prone.mjs";
 import { registerClimb, climbApi } from "./runtime/climb.mjs";
@@ -297,7 +297,7 @@ const state = {
     summonAlert: async () => ({ ...(await checkSummonPermissions()), windowId: SUMMON_WINDOW_ID }) }), perf: perfApi,
   ui: uiApi, light: lightState, approach, nonLethal: { get: isNonLethal, set: setNonLethal, knockedOut: isKnockedOut }, scrolls: { spellOf: scrollSpellOf }, basics: { data: basicActionData, take: takeBasicAction }, path: pathTo,
   flee: fleeFrom, save: requestSave, drop: dropHeldBy,
-  stopWalks: stopAllWalks, budget: { issues: budgetIssues, spend: spendBudget },
+  stopWalks: stopAllWalks, budget: { issues: budgetIssues, canDelay, spend: spendBudget },
   level: automationLevel, levelAtLeast, skippedRoutes,
   welcome: { open: openWelcome }, releaseNotes: { open: openReleaseNotes }, diagnostic: Object.freeze({ open: openDiagnostic, registerImporter, unregisterImporter }), debug: Object.freeze({ ...debugApi, open: openDebugReport, testConnection, openConnectionTest }), settings: { open: openSettings, registerWindow },
   vision: { canSee: publicCanSee, locates: publicLocates, sensed: publicSensed, cone: publicCone, canHear: publicCanHear },
@@ -317,7 +317,7 @@ const state = {
   gm: { alert: alertGM, forced: reportForced },   // §408 : `api.gm.forced({ actor, item, reasons, targets, token })` ; hook `dnd5e-combat.forced`
     // §364 : alerte MJ (`api.gm.alert({ text, item, actor })`) ; hook `dnd5e-combat.gmAlert`
   rolls: { ...rollsApi, open: openGroupRoll, tracker: openTracker },   // §242 : jets demandés par le MJ — hooks `groupRoll`, `groupRollPrompt`
-  combat: combatApi,   // §250 : évènements dans l'initiative — `addEvent`, `removeEvent`, `events`, `isEvent` ; hook `dnd5e-combat.eventTurn`
+  combat: combatApi,   // §250 : évènements et reprise de tour — `addEvent`, `removeEvent`, `events`, `isEvent`, `resumeTurn`, `isResumedTurn` ; hooks `eventTurn`, `turnStart`
   gap: publicGap,
   // §400 : textes flottants — `play(token, kind, text, { roll, mode })`, `open()`, `import(json)`, `export()`, `reset()`, `try(kind)`, `fonts()`, `hpTrace()`,
   // `hpChangeSilent({ byGM, source, gmSilent })` (2026-12-06: its presence also tells a neighbour that the hook `dnd5e-combat.hpChange` is published)

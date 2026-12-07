@@ -11,6 +11,7 @@
  */
 
 import { spentMovement } from "../core/movement.mjs";
+import { isResumedTurn } from "../core/combat-events.mjs";
 import { oneThingBudget, oneThingStopsMove } from "../core/one-thing.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { contentOf, identifierOf, hasClassFeature } from "./content.mjs";
@@ -41,15 +42,26 @@ export function combatantFor(actor) {
   return all.find(c => c.id === game.combat.combatant?.id) ?? all[0] ?? null;
 }
 
+/** Index of a successive turn at the given combat position, zero for an ordinary turn. */
+export function extraTurnIndex(combat, { round, turn }=combat ?? {}) {
+  const extra = combat?.getFlag?.(MODULE_ID, "extraTurn");
+  return (extra?.round === round && extra?.turn === turn && Number.isInteger(extra?.n) && extra.n > 0) ? extra.n : 0;
+}
+
 /** Le tour de jeu en cours (« combat.round.turn »), pour « une réaction par tour » (§19.6). */
 export function currentTurnKey() {
   const c = game.combat;
-  return c?.started ? `${c.id}.${c.round}.${c.turn}` : null;
+  if ( !c?.started ) return null;
+  const resumed = c.getFlag?.(MODULE_ID, "resumedTurn");
+  if ( resumed?.turnKey && isResumedTurn(resumed, { combatantId: c.combatant?.id, round: c.round, extra: extraTurnIndex(c) }) ) return resumed.turnKey;
+  return turnKeyAt(c, c);
 }
 
 /** La clé d'un tour donné du combat (`{ round, turn }`, le `prior` de `combatTurnChange`), au format de `currentTurnKey`, ou null. */
 export function turnKeyAt(combat, entry) {
-  return entry ? `${combat.id}.${entry.round}.${entry.turn}` : null;
+  if ( !entry ) return null;
+  const extra = entry.extra ?? extraTurnIndex(combat, entry);
+  return `${combat.id}.${entry.round}.${entry.turn}${extra > 0 ? `+${extra}` : ""}`;
 }
 
 /** Réactions par round d'un acteur (contenu `reactions.perRound`, par exemple trois), une sinon. */

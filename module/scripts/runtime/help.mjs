@@ -54,6 +54,6 @@ export function registerHelp() {
     : (message.type === "attack") ? onAttack(message) : null, executor);
   // « Avant le début de votre prochain tour » : au tour de l'aidant, ses marques tombent.
   route("combatTurnChange", (combat, prior, current) => dropMarks(combat, combat.combatants.get(current.combatantId)?.token ?? null),
-    { executor: true, label: "help: ends on the helper's turn" });
+    { executor: true, turnStart: true, label: "help: ends on the helper's turn" });
   route("deleteCombat", combat => dropMarks(combat), { executor: true, label: "help: end of combat" });
 }

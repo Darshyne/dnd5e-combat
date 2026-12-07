@@ -115,7 +115,7 @@ export function registerBurning() {
     name: `DND5ECOMBAT.Reglage.${FIRE_SPREAD_SETTING}.Nom`, hint: `DND5ECOMBAT.Reglage.${FIRE_SPREAD_SETTING}.Aide`,
     scope: "world", config: true, type: Boolean, default: false
   });
-  route("combatTurnChange", onTurnStart, { executor: true, label: "burning: start-of-turn fire damage not dealt" });
+  route("combatTurnChange", onTurnStart, { executor: true, turnStart: true, label: "burning: start-of-turn fire damage not dealt" });
   route("updateToken", onTokenMoved, { executor: true, label: "burning: flammable zone not ignited by a burning creature" });
   route("createActiveEffect", onEffectCreated, { executor: true, label: "burning: flammable zone not ignited on catching fire" });
 }

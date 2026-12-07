@@ -50,7 +50,7 @@ export function registerDeath() {
   // Sur le client qui a lancé le jet (le joueur, ou le moteur).
   route("dnd5e.rollDeathSaveV2", (rolls, { outcome, subject }) => settleDeathSave(subject, outcome),
     { label: "Death Saving Throw: Stable or Dead not applied" });
-  route("combatTurnChange", onTurnChange, { executor: true, label: "Death Saving Throw not requested" });
+  route("combatTurnChange", onTurnChange, { executor: true, turnStart: true, label: "Death Saving Throw not requested" });
   route("updateActor", async (actor, changed) => {
     const hp = foundry.utils.getProperty(changed, "system.attributes.hp.value");
     if ( hp > 0 ) return clearDeathMarks(actor);

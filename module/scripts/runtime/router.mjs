@@ -13,12 +13,13 @@
  * `createRouter` ne référence aucun global : il se teste hors de Foundry.
  */
 
-import { MODULE_ID } from "../constants.mjs";
+import { MODULE_ID, TURN_START_HOOK } from "../constants.mjs";
 import { recordTiming } from "./perf.mjs";
 import { isExecutor } from "./shared.mjs";
 import { theaterActive } from "./theater-state.mjs";
 import { concernsVanilla } from "../adapter/vanilla-state.mjs";
 import { noteRouterError, noteRefused } from "./debug.mjs";
+import { isResumedTurn } from "../core/combat-events.mjs";
 
 /** §220 : les hooks de démarrage passent toujours — leurs écoutes doivent être posées pour qu'on puisse rallumer sans recharger. */
 export const STARTUP_HOOKS = Object.freeze(["init", "i18nInit", "setup", "ready"]);
@@ -34,7 +35,7 @@ export const STARTUP_HOOKS = Object.freeze(["init", "i18nInit", "setup", "ready"
  * @param {(hook: string, args: any[]) => boolean} [deps.paused]  §220 : Théâtre de l'esprit — rien ne passe, sauf les hooks de
  *   démarrage et les inscriptions `always`. §395 : reçoit le hook et ses arguments (une action lancée sans DAS ne fait taire que ses hooks).
  */
-export function createRouter({ subscribe, isExecutor, report, refused=() => {}, timing=null, paused=() => false }) {
+export function createRouter({ subscribe, isExecutor, report, refused=() => {}, timing=null, paused=() => false, afterTurnStart=null }) {
   const routes = new Map();
   // §117 : pendant `withoutRoutes`, une inscription est notée mais rien n'est branché (fonction au-dessus du niveau choisi).
   let suspended = null;
@@ -43,23 +44,39 @@ export function createRouter({ subscribe, isExecutor, report, refused=() => {}, 
   function dispatch(hook, args) {
     const startup = STARTUP_HOOKS.includes(hook);
     let off = !startup && paused(hook, args);
+    const [combat, prior, current] = args;
+    const resumed = (hook === "combatTurnChange")
+      && isResumedTurn(combat?.getFlag?.(MODULE_ID, "resumedTurn"), current);
+    const pending = [];
     for ( const entry of routes.get(hook) ) {
       if ( off && !entry.always ) continue;
       if ( entry.executor && !isExecutor() ) continue;
+      if ( resumed && entry.turnStart ) continue;
       let result;
       const t0 = timing ? timing.now() : 0;
-      try { result = entry.handler(...args); }
+      const callArgs = resumed && !entry.resumedTurn ? [combat, prior, null, ...args.slice(3)] : args;
+      try { result = entry.handler(...callArgs); }
       catch(err) { report(entry, err); continue; }
       finally { if ( timing ) timing.record(hook, entry.label, "sync", timing.now() - t0); }
       // §395 : un inscrit qui marque ce qui se crée (« sans DAS ») — les suivants relisent l'état.
       if ( entry.marks && !off ) off = !startup && paused(hook, args);
       if ( typeof result?.then === "function" ) {
+        pending.push(result);
         result.then(timing ? () => timing.record(hook, entry.label, "async", timing.now() - t0) : null, err => report(entry, err));
       }
       else if ( entry.cancellable && (result === false) ) {
         refused(entry);
         return false;
       }
+    }
+    if ( resumed && afterTurnStart ) {
+      const emit = () => afterTurnStart(combat, current, { resumed: true });
+      if ( pending.length ) Promise.allSettled(pending).then(emit);
+      else queueMicrotask(emit);
+    } else if ( (hook === "combatTurnChange") && current && afterTurnStart ) {
+      const emit = () => afterTurnStart(combat, current, { resumed: false });
+      if ( pending.length ) Promise.allSettled(pending).then(emit);
+      else queueMicrotask(emit);
     }
     return true;
   }
@@ -76,14 +93,16 @@ export function createRouter({ subscribe, isExecutor, report, refused=() => {}, 
      * @param {"error"|"warn"} [options.level]
      * @param {boolean} [options.always]      §220 : passe aussi pendant le Théâtre de l'esprit (son propre bouton).
      * @param {boolean} [options.marks]       §395 : marque le document en création ; les inscrits suivants relisent `paused`.
+     * @param {boolean} [options.turnStart]   N'est pas appelé lors de la reprise d'un tour.
+     * @param {boolean} [options.resumedTurn] Reçoit le combattant courant lors de la reprise du tour.
      */
-    on(hook, handler, { label=hook, executor=false, cancellable=false, notify=null, level="error", always=false, marks=false }={}) {
+    on(hook, handler, { label=hook, executor=false, cancellable=false, notify=null, level="error", always=false, marks=false, turnStart=false, resumedTurn=false }={}) {
       if ( suspended ) { skipped.push({ hook, label, feature: suspended }); return; }
       if ( !routes.has(hook) ) {
         routes.set(hook, []);
         subscribe(hook, (...args) => dispatch(hook, args));
       }
-      routes.get(hook).push({ hook, handler, label, executor, cancellable, notify, level, always, marks });
+      routes.get(hook).push({ hook, handler, label, executor, cancellable, notify, level, always, marks, turnStart, resumedTurn });
     },
 
     /**
@@ -126,7 +145,11 @@ const router = createRouter({
   // §98 : relevé des temps (runtime/perf.mjs).
   timing: { now: () => performance.now(), record: recordTiming },
   // §220 : Théâtre de l'esprit ; §395 : une action lancée sans DAS, et ce qui en découle.
-  paused: (hook, args) => theaterActive() || concernsVanilla(args)
+  paused: (hook, args) => theaterActive() || concernsVanilla(args),
+  afterTurnStart: (combat, current, { resumed }) => {
+    const combatant = current?.combatantId ? combat.combatants.get(current.combatantId) : null;
+    Hooks.callAll(TURN_START_HOOK, combat, combatant, { resumed });
+  }
 });
 
 export const route = router.on;

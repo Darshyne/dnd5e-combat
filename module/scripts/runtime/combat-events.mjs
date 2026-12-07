@@ -11,7 +11,9 @@
 import { MODULE_ID } from "../constants.mjs";
 import { route } from "./router.mjs";
 import { log } from "./shared.mjs";
-import { eventRounds, eventEnded } from "../core/combat-events.mjs";
+import { eventRounds, eventEnded, isResumedTurn } from "../core/combat-events.mjs";
+import { extraTurnIndex } from "../adapter/turn.mjs";
+import { rekeyReactionForResume } from "../core/turn.mjs";
 
 /**
  * §250 : chez le MJ actif, quand vient le tour d'un évènement de l'initiative (`api.combat.addEvent`) : `({ combat, combatant, key, data
@@ -55,6 +57,8 @@ export async function removeEvent(target, combat=game.combat) {
 
 /** Chez le MJ actif, à chaque changement de tour : l'évènement dont c'est le tour est annoncé ; celui qui vient de finir son dernier round sort. */
 async function onTurnChange(combat, prior, current) {
+  const resumed = combat.getFlag(MODULE_ID, "resumedTurn");
+  if ( resumed && !isResumedTurn(resumed, current) ) await combat.unsetFlag(MODULE_ID, "resumedTurn");
   const previous = combat.combatants.get(prior?.combatantId);
   if ( isEvent(previous) && eventEnded(previous.getFlag(MODULE_ID, "event"), prior?.round) ) {
     await removeEvent(previous, combat);
@@ -63,6 +67,34 @@ async function onTurnChange(combat, prior, current) {
   const stale = events(combat).filter(c => (c !== combat.combatant) && eventEnded(c.getFlag(MODULE_ID, "event"), (combat.round ?? 1) - 1));
   for ( const c of stale ) await removeEvent(c, combat);
   announce(combat);
+}
+
+/**
+ * Marque une reprise dans le round courant. Le MJ actif doit attendre cet appel avant d'activer le tour ; l'API ne change pas l'initiative.
+ * `turnKey` conserve la limite de réaction du tour d'origine.
+ */
+export async function resumeTurn(combatant, { combat=game.combat, turnKey=null }={}) {
+  if ( !game.user.isGM ) throw new Error("Only a GM can resume a combatant's turn.");
+  if ( !combat || !combatant || !combat.combatants.has(combatant.id) ) {
+    throw new Error("The combatant must belong to the active combat.");
+  }
+  const mark = { combatantId: combatant.id, round: combat.round, ...(turnKey ? { turnKey } : {}) };
+  if (turnKey) {
+    const budget = combatant.getFlag(MODULE_ID, "turn");
+    const resumedBudget = rekeyReactionForResume(budget, turnKey);
+    if (resumedBudget !== budget) await combatant.setFlag(MODULE_ID, "turn", resumedBudget);
+  }
+  await combat.setFlag(MODULE_ID, "resumedTurn", mark);
+  return mark;
+}
+
+/** Indique si le tour fourni (le tour courant par défaut) est marqué comme repris par `resumeTurn`. */
+export function turnWasResumed(combat=game.combat, current=combat?.combatant) {
+  const turn = current ? {
+    combatantId: current.combatantId ?? current.id, round: current.round ?? combat?.round,
+    extra: current.extra ?? ((current === combat?.combatant) ? extraTurnIndex(combat) : 0)
+  } : null;
+  return isResumedTurn(combat?.getFlag?.(MODULE_ID, "resumedTurn"), turn);
 }
 
 /** Au début du combat : le premier tour est peut-être celui d'un évènement. */
@@ -84,10 +116,10 @@ function announce(combat) {
   Hooks.callAll(EVENT_TURN_HOOK, { combat, combatant, key: event?.key ?? null, data: event?.data ?? {} });
 }
 
-export const combatApi = Object.freeze({ addEvent, removeEvent, events, isEvent });
+export const combatApi = Object.freeze({ addEvent, removeEvent, events, isEvent, resumeTurn, isResumedTurn: turnWasResumed });
 
 export function registerCombatEvents() {
-  route("combatTurnChange", onTurnChange, { executor: true, label: "initiative event not announced" });
+  route("combatTurnChange", onTurnChange, { executor: true, resumedTurn: true, label: "initiative event not announced" });
   route("combatStart", onCombatStart, { executor: true, label: "initiative event not announced" });
   route("deleteCombat", combat => { for ( const k of [...announced] ) if ( k.startsWith(`${combat.id}:`) ) announced.delete(k); });
   // §256 : dnd5e récupère les usages de chaque combattant au début, à chaque tour et à la fin du combat (`recoverCombatUses`) en

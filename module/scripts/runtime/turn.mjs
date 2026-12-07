@@ -1023,9 +1023,9 @@ export function registerTurn() {
   route("deleteChatMessage", message => (message.type === "usage") ? onUsageCancelled(message) : null,
     { executor: true, label: "budget: spending refunded on cancel" });
 
-  // La réaction et le reste se récupèrent au début du tour du combattant.
+  // Le tour repris garde son budget d'origine : le remettre à neuf rendrait une réaction dépensée pendant l'attente.
   route("combatTurnChange", (combat, prior, current) => resetBudget(combat.combatants.get(current.combatantId)),
-    { executor: true, label: "budget: turn reset" });
+    { executor: true, turnStart: true, label: "budget: turn reset" });
   route("combatStart", combat => Promise.all(combat.combatants.map(resetBudget)),
     { executor: true, label: "budget: combat reset" });
 }

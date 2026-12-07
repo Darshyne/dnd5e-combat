@@ -865,10 +865,11 @@ const checkWanted = token => (climbRules() === "house") && isClimbing(token) && 
  * Changement de tour, MJ actif : le moine qui finissait son tour en courant sur le mur tombe (§195, Mouvement acrobatique : « pendant
  * votre tour ») ; puis le tour d'un grimpeur commence : son test (règles « maison »).
  */
-async function onTurnChange(combat, prior) {
+async function onTurnChange(combat, prior, current) {
   const ended = prior?.combatantId ? combat.combatants.get(prior.combatantId)?.token : null;
   if ( ended && concerned(ended) && acrobaticFallDue({ acrobatic: !!climbFlag(ended)?.acrobatic, climbing: isClimbing(ended),
     aboveGround: aboveGround(ended), onCeiling: isOnCeiling(ended) }) ) await fall(ended, "acrobatic");
+  if ( !current ) return;
   const token = combat.combatant?.token;
   if ( !token || !checkWanted(token) ) return;
   await requestClimbCheck(token);

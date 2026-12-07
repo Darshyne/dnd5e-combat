@@ -7,12 +7,15 @@
  */
 
 import { MODULE_ID } from "../constants.mjs";
+import { trackedNativeUse } from "./action-tracking.mjs";
 import { withAntimagicLifted } from "./antimagic.mjs";
 import { holdUsage } from "./lifecycle.mjs";
 
 /** `activity.use(usage, dialog, message)`, le champ antimagie levé le temps de l'appel si l'utilisation a été forcée. */
 export function relaunchUse(activity, usage, dialog, message) {
   // §636: the use is held open while its relaunch runs (dnd5e's window, the area being placed, the card).
-  if ( !usage?.[MODULE_ID]?.antimagicForced ) return holdUsage(activity, activity.use(usage, dialog, message));
-  return holdUsage(activity, withAntimagicLifted(activity.actor, activity.item, () => activity.use(usage, dialog, message)));
+  return holdUsage(activity, trackedNativeUse(activity, usage, () => {
+    if ( !usage?.[MODULE_ID]?.antimagicForced ) return activity.use(usage, dialog, message);
+    return withAntimagicLifted(activity.actor, activity.item, () => activity.use(usage, dialog, message));
+  }));
 }

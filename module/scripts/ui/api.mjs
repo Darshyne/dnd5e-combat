@@ -38,6 +38,7 @@ import { currentTheme, currentThemeClasses, applyTheme } from "./theme.mjs";
  * Qui a le droit de le voir est l'affaire de l'interface (le tracker du moteur : ui/budget.mjs `budgetVisible`).
  * @param {Combatant} combatant
  * @returns {{action: boolean, bonus: boolean, reaction: boolean, attacks: {used: number, granted: number, left: number},
+ *            restrictedActions: {haste: number},
  *            dashed: boolean, disengaged: boolean, dodging: boolean, ownTurn: boolean}|null}
  */
 function budget(combatant) {
@@ -47,6 +48,7 @@ function budget(combatant) {
   return {
     action: (b.action > 0) || (left > 0), bonus: b.bonus > 0, reaction: reactionAvailable(b, currentTurnKey()),
     attacks: { used: b.attacks.used, granted: b.attacks.granted, left },
+    restrictedActions: { haste: (b.limited ?? 0) >= 1 ? 1 : 0 },
     dashed: !!b.dashed, disengaged: !!b.disengaged, dodging: !!b.dodging, ownTurn: isOwnTurn(combatant)
   };
 }

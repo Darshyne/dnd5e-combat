@@ -15,6 +15,9 @@ import { registerReduction } from "./runtime/reduction.mjs";
 import { registerZones } from "./runtime/zones.mjs";
 import { registerAltitude } from "./runtime/altitude.mjs";
 import { registerActions, approach, pathTo, fleeFrom, gapCells, verticalGapCells } from "./runtime/actions.mjs";
+import { actionsApi, registerPublicActions } from "./runtime/public-actions.mjs";
+import { registerRecommendationProvider, setRecommendationDiagnostic } from "./adapter/reaction-recommendations.mjs";
+import { noteRouterError as integrationDiagnostic } from "./runtime/debug.mjs";
 import { registerFollow } from "./runtime/follow.mjs";
 import { registerMount } from "./runtime/mount.mjs";
 import { registerDoors } from "./runtime/doors.mjs";
@@ -295,7 +298,7 @@ const state = {
     timer: ({ tokenId, seconds=5, label="" }={}) => ({ id: startTimer({ token: canvas.tokens.get(tokenId)?.document, seconds, label }).id }),
     /** §542: the load-time summon permissions check, as at `ready` → `{ gaps, opened, windowId }` (the window opened, or not). */
     summonAlert: async () => ({ ...(await checkSummonPermissions()), windowId: SUMMON_WINDOW_ID }) }), perf: perfApi,
-  ui: uiApi, light: lightState, approach, nonLethal: { get: isNonLethal, set: setNonLethal, knockedOut: isKnockedOut }, scrolls: { spellOf: scrollSpellOf }, basics: { data: basicActionData, take: takeBasicAction }, path: pathTo,
+  ui: uiApi, light: lightState, approach, actions: actionsApi, reactions: { registerRecommendationProvider, supportsAutomaticRecommendations: true }, nonLethal: { get: isNonLethal, set: setNonLethal, knockedOut: isKnockedOut }, scrolls: { spellOf: scrollSpellOf }, basics: { data: basicActionData, take: takeBasicAction }, path: pathTo,
   flee: fleeFrom, save: requestSave, drop: dropHeldBy,
   stopWalks: stopAllWalks, budget: { issues: budgetIssues, spend: spendBudget },
   level: automationLevel, levelAtLeast, skippedRoutes,
@@ -413,6 +416,7 @@ Hooks.once("init", () => {
   registerWelcome({ menu: !!state.reason });
   registerConnection();   // §388 : un client répond au test de connexion du MJ, même en veille
   registerDebug();   // §380 : le débogueur, même en veille et à tout niveau (la capture tourne depuis le chargement du script)
+  setRecommendationDiagnostic(integrationDiagnostic);
   registerTheme();   // the suite's interface theme: windows are themed even on standby (welcome, diagnostic)
   if ( state.reason ) return;
   // L'ordre de ces appels est l'ordre d'appel des inscrits d'un même hook (runtime/router.mjs).
@@ -423,6 +427,7 @@ Hooks.once("init", () => {
   gated(registerTheater);   // §220 : Théâtre de l'esprit — hors des niveaux d'automatisation : son bouton existe toujours
   gated(registerVanilla);   // §395 : « sans DAS » — marque ce qui découle d'une action lancée sans DAS, avant toute autre inscription
   gated(registerCorrection);   // §396 : correction du MJ — la zone remise ne résout rien à la pose
+  gated(registerPublicActions);
   gated(registerClimbSystem);   // §224 : l'interrupteur de l'escalade et des chutes — avant l'altitude et l'escalade, qui le lisent
   gated(registerFlow);   // §418 : les réglages du cadre « Déroulement » (réactions)
   gated(registerPerf);   // §98 : le seuil du relevé des temps, avant que les hooks ne tournent

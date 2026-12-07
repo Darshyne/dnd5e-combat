@@ -158,3 +158,5 @@ International License, available at https://creativecommons.org/licenses/by/4.0/
 
 This module is not affiliated with, nor endorsed by, Wizards of the Coast. It contains no content from the
 premium books or modules: it automates the items those modules provide, based on their dnd5e identifier.
+
+Public integrations: [awaited activity/movement intents and reaction recommendations](docs/PUBLIC_INTEGRATIONS.md). (`dnd5e-combat`)

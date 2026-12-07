@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-393 fonctions dans 36 groupes, relevées sur l'objet réel du module chargé. La description est le
+397 fonctions dans 38 groupes, relevées sur l'objet réel du module chargé. La description est le
 commentaire de la fonction dans le code (début seulement) ; le fichier est relatif à `module/scripts/`. Les valeurs non
 fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de test du connecteur, MJ seulement.
 
@@ -25,6 +25,14 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.skippedRoutes` | `()` | `runtime/router.mjs` | Les inscriptions écartées par `withoutRoutes` : `[{ hook, label, feature }]`. |
 | `api.stopWalks` | `()` | `adapter/movement.mjs` | §102 : arrête toutes les marches du moteur lancées par ce client (chaque token, au prochain point de contrôle) ; ne rend rien. |
 | `api.unitFactors` | _valeur_ |  |  |
+
+## `api.actions`
+
+| Chemin | Signature | Fichier | Description |
+|---|---|---|---|
+| `api.actions.execute` | `(request)` | `runtime/public-actions.mjs` | Await a native owned activity/item intent, including DAS suspensions; uncertain effects always halt without replay. |
+| `api.actions.get` | `(requestId)` | `runtime/action-tracking.mjs` | Read a request's current ownership/completion evidence or eventual final outcome without invoking it again. |
+| `api.actions.move` | `(request)` | `runtime/public-actions.mjs` | Route an owned token to a grid point and optional native elevation, returning actual persisted movement and cost. |
 
 ## `api.ammo`
 
@@ -57,7 +65,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | Chemin | Signature | Fichier | Description |
 |---|---|---|---|
 | `api.basics.data` | `(kind)` | `adapter/basics.mjs` | Les données d'item d'une action de base, dans la langue de ce client. |
-| `api.basics.take` | `(actor, kind)` | `runtime/neighbours.mjs` | §179 : faire prendre une action de base à une créature en combat (Foncer, Se désengager, Esquiver), comme son item le ferait : l'action dépensée et l'état du tour posé (déplacement doublé, pas d'attaque d'opportunité, E… |
+| `api.basics.take` | `(actor, kind, { cost="action", sourceTokenUuid=null, requestId=null }={})` | `runtime/neighbours.mjs` | §179 : faire prendre une action de base à une créature en combat (Foncer, Se désengager, Esquiver), comme son item le ferait : l'action dépensée et l'état du tour posé (déplacement doublé, pas d'attaque d'opportunité, E… |
 
 ## `api.budget`
 
@@ -453,6 +461,13 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.queue.list` | `()` | `runtime/gm-queue.mjs` | MJ : la file — `{ mine, players, blocked, count }` (ce que le moteur lui demande, les joueurs attendus, les actions dont l'auteur est parti) ; vide chez un joueur. Une ligne : `{ id, userId, userName, actor, kind, label… |
 | `api.queue.open` | `()` | `ui/player-waits.mjs` | Ouvre (ou ramène devant) le panneau « File du MJ », MJ seulement. |
 | `api.queue.roll` | `(id)` | `runtime/gm-queue.mjs` | Le MJ lance à la place d'un auteur parti le jet que doit la ligne `id` de « Bloqué » (ou l'identifiant de son message). MJ actif. @param {string} id |
+
+## `api.reactions`
+
+| Chemin | Signature | Fichier | Description |
+|---|---|---|---|
+| `api.reactions.registerRecommendationProvider` | `({ id, recommend }={})` | `adapter/reaction-recommendations.mjs` | Register an awaited choice for offered reaction options. Automatic NPC choices require explicit opt-in. Returns unsubscribe. |
+| `api.reactions.supportsAutomaticRecommendations` | _boolean_ |  |  |
 
 ## `api.releaseNotes`
 

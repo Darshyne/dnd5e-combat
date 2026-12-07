@@ -43,6 +43,7 @@ import { areEnemies } from "../adapter/factions.mjs";
 import { settledResolution } from "../adapter/messages.mjs";
 import { suspendUse } from "./suspended-uses.mjs";
 import { holdUsage } from "./lifecycle.mjs";
+import { integrationOf } from "./action-tracking.mjs";
 import { identifierOf, contentOf } from "../adapter/content.mjs";
 import { originActorOf, borneItemOf } from "../adapter/facts.mjs";
 import { failureFor, savesToCast, spellFailed } from "../core/spell-failure.mjs";
@@ -162,7 +163,7 @@ async function passTargeted(activity, origin, candidates, { auto }) {
   for ( const { token, actor, options } of candidates ) {
     log(`${origin.name} uses ${activity.item.name} on ${token.name}: ${token.name} can react (${options.map(o => o.name).join(", ")})`);
     const answer = await askReaction(actor, {
-      actor: actor.uuid, options, target: origin.uuid, auto,
+      actor: actor.uuid, options, target: origin.uuid, auto, integration: integrationOf(activity),
       prompt: { key: "ReactionCible", data: { caster: origin.name, spell: activity.item.name } }
     });
     if ( answer?.message ) await settledResolution(answer.message);
@@ -270,7 +271,7 @@ async function passCounters(activity, origin, candidates, { auto, castLevel }) {
   for ( const { token, actor, options } of candidates ) {
     log(`${origin.name} casts ${activity.item.name}: ${token.name} can react (${options.map(o => o.name).join(", ")})`);
     const answer = await askReaction(actor, {
-      actor: actor.uuid, options, target: origin.uuid, auto, castLevel,
+      actor: actor.uuid, options, target: origin.uuid, auto, castLevel, integration: integrationOf(activity),
       prompt: { key: "ReactionSort", data: { caster: origin.name, spell: activity.item.name } }
     });
     if ( !answer?.message ) continue;
@@ -472,7 +473,7 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
     // use-activity) : l'annulation lui a retiré la main, la relance laisse dnd5e enchaîner (sans dialogue, ci-dessus).
     const { subsequentActions, ...rest } = usageConfig;
     return relaunchUse(activity, { ...rest, [MODULE_ID]: { ...(usageConfig[MODULE_ID] ?? {}), confirmed: true, gated: true } }, dialogConfig, messageConfig);
-  })().catch(err => { console.error(`${MODULE_ID} | gate interrupted`, err); return null; })));
+  })().catch(err => { console.error(`${MODULE_ID} | gate interrupted`, err); return null; }), usageConfig));
   return false;
 }
 

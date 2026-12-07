@@ -30,6 +30,11 @@ import { startTimer } from "./timers.mjs";
 import { awaitingState } from "./awaiting.mjs";
 import { climbingOf } from "../adapter/climb.mjs";
 import { coverPreviewOf } from "../adapter/cover-preview.mjs";
+import { castPreview as castPreviewOf } from "../adapter/cast-preview.mjs";
+import { setLevelPicker } from "../runtime/usage.mjs";
+import { setDamageTypePicker } from "../adapter/damage-type-picker.mjs";
+import { setChoicePicker } from "../adapter/choices.mjs";
+import { damageTypeChoices } from "../adapter/messages.mjs";
 import { currentTheme, currentThemeClasses, applyTheme } from "./theme.mjs";
 
 /**
@@ -269,6 +274,37 @@ export const uiApi = {
   /** #33 : `cover(attacker, target, activity, { posA?, attackMode? })` — l'aperçu de l'abri pour ce client (voir plus haut). */
   cover,
   targeting: pendingTargeting,
+  /**
+   * `castPreview(activity, level)`: a spell cast with a level-`level` slot (activity or uuid) — `{ level, scaling, range,
+   * damage, targets, projectiles, duration, concentration }`, damage scaled by dnd5e, and targets, projectiles and duration from
+   * engine content; null outside a leveled spell (adapter/cast-preview.mjs).
+   */
+  castPreview: (activity, level) => castPreviewOf(docOf(activity), level),
+  /**
+   * `setLevelPicker(fn|null)`: on this client, replaces the dnd5e dialog with `fn(activity, { level, slot })` for every spell that
+   * can be upcast (sheet, HUD, bar, targeting); `fn` returns the chosen slot key (`spell3`, `pact`) or null to
+   * cancel. While it is registered, a spell with no available slot neither opens nor launches. null removes it.
+   */
+  setLevelPicker,
+  /**
+   * `setDamageTypePicker(fn|null)`: on this client, replaces the engine “Damage Type” dialog (Chromatic Orb, Dragon Breath,
+   * Divine Spark, pact weapon, Psychic Blades…: every activity offering several types) with
+   * `fn(activity, { types, fallback, signal, cancellable })`; `fn` returns the chosen type, or null to keep the first one — or, with
+   * `cancellable` (the prompt at use, before level and attack), to cancel the use. `signal` (AbortSignal)
+   * warns when the window timeout passes. On failure, the engine dialog. Null removes it.
+   */
+  setDamageTypePicker,
+  /**
+   * `setChoicePicker(fn|null)`: on this client, replaces the window of the questions asked with a drawer (`api.choose`, special
+   * ammunition before the shot) with `fn(actor, { title, prompt, options, signal })`; `options`: `[{ id, label, img?, cost?, hint? }]`.
+   * `fn` returns the chosen id, or null to give up; `signal` (AbortSignal) warns when the window timeout passes. Null removes it.
+   */
+  setChoicePicker,
+  /**
+   * `damageTypeChoices(activity)`: damage types available to the activity (empty with no choice). An interface that asks itself
+   * before the use passes it as `{ "dnd5e-combat": { damageTypePick: type } }`: the engine does not ask again.
+   */
+  damageTypeChoices,
   /**
    * §636: `usages()` — the uses open on this client, from the first `dnd5e.preUseActivity` of an activity to its card or its giving
    * up: `[{ id, kind, activity, item, actor, token, since }]` (uuids; `kind` `spell` / `attack` / `other`). Their beginning and end

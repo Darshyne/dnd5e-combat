@@ -26,6 +26,8 @@ import { projectilesOf, projectileCount, targetCount } from "../adapter/projecti
 import { concentrationOn, summonChoicesOf } from "../adapter/summons.mjs";
 import { engage, castOnTargets, lineDashOf } from "../runtime/actions.mjs";
 import { movableZoneOf, moveZone, tooFarForZone } from "../runtime/zones.mjs";
+import { levelChoiceDialog, blockedWithoutSlot } from "../runtime/usage.mjs";
+import { askDamageType, damageTypeChoices } from "../adapter/messages.mjs";
 import { askAnyway } from "../runtime/turn.mjs";
 import { castWithPicks } from "../runtime/projectiles.mjs";
 import { pendingMetamagic } from "../adapter/metamagic.mjs";
@@ -312,6 +314,8 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
   // §16.27 : un sort à projectiles se vise projectile par projectile, après le choix du niveau. Pas pour un appelant qui
   // confirme d'office (connecteur, scénarios : cibles données), ni pour un projectile enchaîné ou un rebond.
   const ours = usageConfig[MODULE_ID] ?? {};
+  // Registered level picker and no slots left: nothing opens (targeting or dialog), and nothing launches.
+  if ( blockedWithoutSlot(activity, usageConfig) ) return false;
   if ( projectilesOf(activity?.item) && !ours.confirmed && !ours.picks && !ours.projectileOf && !ours.leap && canvas.ready ) {
     const token = activity.getUsageToken?.() ?? activity.actor?.getActiveTokens()[0]?.document;
     if ( token?.object && token.isOwner ) {
@@ -779,9 +783,18 @@ function onCreateTemplate(activity, regionData) {
  * null si la fenêtre a été fermée.
  */
 async function configureFirst(activity, usageConfig, dialogConfig) {
+  // Damage type before level (Dragon Breath targeted as a cone); retained for the following use (`damageTypePick`).
+  const types = damageTypeChoices(activity);
+  const ours = usageConfig?.[MODULE_ID] ?? {};
+  if ( (types.length > 1) && !types.includes(ours.damageTypePick) && activity.actor?.isOwner ) {
+    const type = await askDamageType(activity, types, { atUse: true });
+    if ( !type ) return null;
+    usageConfig[MODULE_ID] = { ...ours, damageTypePick: type };
+  }
   let config = usageConfig;
   if ( (dialogConfig?.configure !== false) && activity._requiresConfigurationDialog?.(usageConfig) && dialogConfig?.applicationClass ) {
-    try { config = (await dialogConfig.applicationClass.create(activity, usageConfig, dialogConfig.options ?? {})) ?? usageConfig; }
+    const dialog = levelChoiceDialog(activity, usageConfig, dialogConfig) ?? dialogConfig.applicationClass;
+    try { config = (await dialog.create(activity, usageConfig, dialogConfig.options ?? {})) ?? usageConfig; }
     catch(err) {
       // Fenêtre fermée : dnd5e rejette sans erreur (activity-usage-dialog.mjs:556) — rien n'est lancé. Une vraie erreur se journalise.
       if ( err ) console.warn(`${MODULE_ID} | usage dialog of ${activity.item?.name}`, err);

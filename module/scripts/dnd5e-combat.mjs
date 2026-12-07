@@ -2,6 +2,7 @@ import { registerLevel, gated, automationLevel, levelAtLeast } from "./runtime/l
 import { registerFlow } from "./runtime/flow.mjs";
 import { MODULE_ID, MIN_SYSTEM_VERSION } from "./constants.mjs";
 import { readUnitFactors } from "./adapter/units.mjs";
+import { chooseFor } from "./adapter/choices.mjs";
 import { registerEngine } from "./runtime/engine.mjs";
 import { registerUsage } from "./runtime/usage.mjs";
 import { registerStorm } from "./runtime/storm.mjs";
@@ -297,6 +298,9 @@ const state = {
     summonAlert: async () => ({ ...(await checkSummonPermissions()), windowId: SUMMON_WINDOW_ID }) }), perf: perfApi,
   ui: uiApi, light: lightState, approach, nonLethal: { get: isNonLethal, set: setNonLethal, knockedOut: isKnockedOut }, scrolls: { spellOf: scrollSpellOf }, basics: { data: basicActionData, take: takeBasicAction }, path: pathTo,
   flee: fleeFrom, save: requestSave, drop: dropHeldBy,
+  // `choose(actor, { item?, prompt?, options: [{ id, label, img?, cost?, hint? }], untimed?, seconds? })`: the player of `actor` picks one
+  // option (on their client, in the DAS UI drawer when present) → the id, or null.
+  choose: chooseFor,
   stopWalks: stopAllWalks, budget: { issues: budgetIssues, spend: spendBudget },
   level: automationLevel, levelAtLeast, skippedRoutes,
   welcome: { open: openWelcome }, releaseNotes: { open: openReleaseNotes }, diagnostic: Object.freeze({ open: openDiagnostic, registerImporter, unregisterImporter }), debug: Object.freeze({ ...debugApi, open: openDebugReport, testConnection, openConnectionTest }), settings: { open: openSettings, registerWindow },

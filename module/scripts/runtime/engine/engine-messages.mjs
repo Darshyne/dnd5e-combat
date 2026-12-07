@@ -3,6 +3,7 @@
  * Résistance légendaire. Extrait de runtime/engine/engine.mjs.
  */
 
+<<<<<<< HEAD:module/scripts/runtime/engine/engine-messages.mjs
 import { MODULE_ID } from "../../constants.mjs";
 import { STEPS } from "../../core/engine/action.mjs";
 import { readAttackMessage, readDamageMessage, isCriticalExtra } from "../../adapter/engine/messages.mjs";
@@ -24,6 +25,27 @@ import { contentOf } from "../../adapter/content/content.mjs";
 import { critMargin } from "../../adapter/attack/criticals.mjs";
 import { log, loc, waitForDice } from "../shared.mjs";
 import { atCostMarginOf, holdForAtCost } from "../rolls/success-at-cost.mjs";
+=======
+import { MODULE_ID } from "../constants.mjs";
+import { STEPS } from "../core/action.mjs";
+import { d20Verdict, readAttackMessage, readDamageMessage, isCriticalExtra } from "../adapter/messages.mjs";
+import { readSaveMessage, repairSaveAbility } from "../adapter/saves.mjs";
+import { resolveAttack, hitsRegardless } from "../core/attack.mjs";
+import { offerInspiration, offerRollBonus, offerOthersRollBonus, othersMayHelp, keptD20, offerSaveLowering } from "../adapter/inspiration.mjs";
+import { itemFacts } from "../adapter/antimagic.mjs";
+import { isMagicalUse } from "../core/antimagic.mjs";
+import { isSpellCast } from "../adapter/scrolls.mjs";
+import { readUsage } from "../adapter/usage.mjs";
+import { canResistSave, askLegendary, resistSave, legendaryLeft } from "../adapter/legendary.mjs";
+import { offerInterpose, offerPeerlessAim, offerSpellDamageRerolls, offerOverchannel } from "./feats.mjs";
+import { offerHeroicD20, offerHeroicDamage } from "./heroic.mjs";
+import { hasHeroic } from "../adapter/heroic.mjs";
+import { rerolledDamage } from "../core/heroic.mjs";
+import { contentOf } from "../adapter/content.mjs";
+import { critMargin } from "../adapter/criticals.mjs";
+import { log, loc, waitForDice } from "./shared.mjs";
+import { atCostMarginOf, holdForAtCost } from "./success-at-cost.mjs";
+>>>>>>> 356b0f86 (Expose rule and critical-roll hooks):module/scripts/runtime/engine-messages.mjs
 import { LOOKBACK, castLevelOfMessage, dispatcher, enrich, forcedThrough, openingFor, resolutionOn, serializeDamages, speakerTokenUuid } from "./engine.mjs";
 import { saveResistApplies } from "../../core/rolls/save-resist.mjs";
 import { offerSaveReflect, reflectSpell } from "../spells/save-reflect.mjs";
@@ -221,11 +243,18 @@ export async function onSaveMessage(message) {
   const dc = resolution.plan?.save?.dc;
   // §282 : l'Inspiration héroïque d'abord (un personnage joueur : pas de Résistance légendaire à départager).
   const saver = await fromUuid(save.actor);
-  const heroic = hasHeroic(saver) ? await offerHeroicD20(saver, { roll: message.rolls?.[0], what: loc("Inspiration.Sauvegarde"), needed: dc }) : null;
+  // Public hook `dnd5e-combat.d20Verdict`: a neighbour's rule may settle the save on the kept die (adapter/messages.mjs).
+  const roll = message.rolls?.[0];
+  const ability = resolution.plan?.save?.ability ?? null;
+  const verdictOf = natural => d20Verdict({ kind: "save", actor: saver, natural, dc, roll, ability });
+  const initial = verdictOf(keptD20(roll));
+  const heroic = hasHeroic(saver) ? await offerHeroicD20(saver, { roll, what: loc("Inspiration.Sauvegarde"), needed: dc,
+    ...((initial === null) ? {} : { failed: !initial }) }) : null;
   if ( heroic ) save.total = heroic.total;
+  const verdict = heroic ? verdictOf(heroic.kept ?? keptD20(roll)) : initial;
   // Arcana family 3 (`lowersSave`, Tenacious Spell): a success against a spell — its caster may subtract a die from it, once per cast,
   // before anything else decides on the save (Legendary Resistance and the helps below then see the lowered total).
-  if ( Number.isFinite(dc) && (save.total >= dc) ) {
+  if ( (verdict === null) && Number.isFinite(dc) && (save.total >= dc) ) {
     const spell = carrier.getAssociatedActivity?.()?.item ?? null;
     const repeated = !!(carrier.getFlag(MODULE_ID, "resave") || carrier.getFlag(MODULE_ID, "areaTick"));
     const lowered = (spell?.actor && saver) ? await offerSaveLowering(spell.actor, { saver, spell, total: save.total, needed: dc, repeated,
@@ -236,7 +265,7 @@ export async function onSaveMessage(message) {
       save.total -= lowered;
     }
   }
-  const failed = Number.isFinite(dc) && (save.total < dc);
+  const failed = Number.isFinite(dc) && !(verdict ?? (save.total >= dc));
   // Une intention peut imposer le choix (`legendary: "always" | "never"` sur l'utilisation : scénarios, macros), comme `saveChoice`.
   const forced = game.messages.get(resolution.origin ?? carrierId)?.getFlag(MODULE_ID, "legendary") ?? carrier.getFlag(MODULE_ID, "legendary");
   let resisted = failed ? await legendaryResistance(message, { dc, item: carrier.getAssociatedActivity?.()?.item?.name, forced }) : false;
@@ -245,7 +274,7 @@ export async function onSaveMessage(message) {
   if ( failed && !resisted ) resisted = await declaredSaveResist(saver, carrier, resolution, { total: save.total, dc });
   // §33 : Inspiration bardique — une sauvegarde ratée : la créature inspirée peut ajouter son dé.
   let total = save.total;
-  if ( failed && !resisted ) {
+  if ( failed && !resisted && (verdict !== false) ) {
     const actor = await fromUuid(save.actor);
     const bonus = actor ? await offerInspiration(actor, { what: loc("Inspiration.Sauvegarde"), total, needed: dc }) : 0;
     if ( bonus ) { log(`${actor.name}: Bardic Inspiration, saving throw ${total} + ${bonus} = ${total + bonus}`); total += bonus; }
@@ -263,7 +292,7 @@ export async function onSaveMessage(message) {
   }
   // Issue #32 : succès à un prix — encore ratée de 1 ou 2 après les aides : la pause du MJ, avant que rien ne soit appliqué.
   let atCost = null;
-  if ( Number.isFinite(dc) && (total < dc) && !resisted ) {
+  if ( Number.isFinite(dc) && (verdict === null) && (total < dc) && !resisted ) {
     const saverDoc = saver ?? await fromUuid(save.actor);
     const answer = await holdForAtCost({ actor: saverDoc, token: saverDoc?.token ?? null, what: loc("Inspiration.Sauvegarde"), total, needed: dc, kind: "save" });
     if ( answer?.accepted ) atCost = { cost: answer.cost ?? null };
@@ -272,12 +301,12 @@ export async function onSaveMessage(message) {
   // Réaction pour n'en subir aucun.
   const plan = resolution.plan ?? {};
   const halfDex = !!plan.damage && !!plan.save && !plan.save.chained && (plan.save.ability === "dex") && ((plan.save.onSave ?? "half") === "half");
-  const interposed = (halfDex && Number.isFinite(dc) && ((total >= dc) || atCost)) ? await offerInterpose(await fromUuid(save.actor)) : false;
+  const interposed = (halfDex && Number.isFinite(dc) && ((verdict ?? (total >= dc)) || atCost)) ? await offerInterpose(await fromUuid(save.actor)) : false;
   // Bâton d'envoûtement, Renvoyer l'enchantement : une sauvegarde réussie contre un sort d'enchantement qui ne cible que le
   // porteur — sa Réaction et 1 charge pour retourner le sort contre son lanceur (`saveReflect`).
-  const succeeded = Number.isFinite(dc) && !atCost && ((total >= dc) || !!resisted);
+  const succeeded = Number.isFinite(dc) && !atCost && ((verdict ?? (total >= dc)) || !!resisted);
   const reflect = succeeded ? await declaredSaveReflect(saver, carrier, resolution) : null;
-  await dispatcher.send(carrierId, { type: "saveRolled", actor: save.actor, total, messageId: message.id, ...(save.mode ? { mode: save.mode } : {}), ...(resisted ? { resisted: true } : {}),
+  await dispatcher.send(carrierId, { type: "saveRolled", actor: save.actor, total, messageId: message.id, ...((verdict === null) ? {} : { verdict }), ...(save.mode ? { mode: save.mode } : {}), ...(resisted ? { resisted: true } : {}),
     ...(interposed ? { interposed: true } : {}), ...(atCost ? { atCost } : {}) });
   if ( reflect ) await reflectSpell(reflect, saver, carrier);
 }

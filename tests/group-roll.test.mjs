@@ -38,6 +38,11 @@ describe("§242 : résultats", () => {
     expect(t).toMatchObject({ rolled: 2, waiting: 1, successes: 1, failures: 1, done: false });
     expect(t.entries.map(e => e.status)).toEqual(["rolled", "waiting", "rolled"]);
   });
+  it("hook d20Verdict : le verdict d'un voisin décide de la ligne, sans DD il ne compte pas", () => {
+    const t = tally(req({ dc: 12 }), [{ total: 20, verdict: false }, { total: 3, verdict: true }]);
+    expect(t.entries.map(e => e.success)).toEqual([false, true]);
+    expect(tally(req({}), [{ total: 3, verdict: true }]).entries[0].success).toBeNull();
+  });
   it("sans test de groupe : un échec suffit à rater, tout le monde doit réussir", () => {
     expect(tally(req({ dc: 12 }), totals(9, null)).success).toBe(false);
     expect(tally(req({ dc: 12 }), totals(14, null)).success).toBeNull();

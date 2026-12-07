@@ -78,6 +78,7 @@ import { registerDischarge } from "./runtime/discharge.mjs";
 import { registerSneak } from "./runtime/sneak.mjs";
 import { registerMastery } from "./runtime/mastery.mjs";
 import { registerMasteryChoices } from "./runtime/mastery-choices.mjs";
+import { registerSpellPreparation } from "./ui/spell-preparation.mjs";
 import { registerFighter } from "./runtime/fighter.mjs";
 import { registerFeats } from "./runtime/feats.mjs";
 import { registerEffectWhile } from "./runtime/effect-while.mjs";
@@ -520,6 +521,7 @@ Hooks.once("init", () => {
   gated(registerDischarge);   // §19.9 : Chemin vers la tombe, fin anticipée de la malédiction
   gated(registerMastery);   // §21 : bottes d'arme (après registerTriggers : les marques consommées au même message d'attaque)
   gated(registerMasteryChoices);   // §222 : bottes choisies — limite, changement au Repos long
+  gated(registerSpellPreparation);   // #331 : sorts préparés au Repos long
   gated(registerSneak);   // §20 : Attaque sournoise (après registerAreas : le type de dégâts choisi est déjà posé), Frappes rusées
   gated(registerFighter);   // §21 : Héros du champ d'honneur, styles Armes à deux mains et Armes de jet
   gated(registerFeats);   // §129 : Sauvagerie martiale, Guérisseur

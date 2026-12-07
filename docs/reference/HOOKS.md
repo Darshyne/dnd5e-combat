@@ -4,7 +4,7 @@
 
 ## Hooks émis par le moteur
 
-50 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
+51 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
 `Hooks.call` — un écouteur qui rend `false` arrête la suite. La description est le commentaire placé juste avant la constante
 qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a un) ; les § renvoient au journal.
 
@@ -49,6 +49,7 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 | `dnd5e-combat.registerStatuses` |  | `(source, definitions) => registerStatuses(source, definitions)` | `runtime/statuses.mjs` |  | The hook by which the engine asks other modules for their statuses (at its `init`). |
 | `dnd5e-combat.resolution` |  | `resolution, event` | `runtime/engine.mjs` | §5.6 | SPEC §5.6 : à chaque étape d'une résolution (verdict, sauvegardes, dégâts, effets…), sur le client qui l'exécute (le MJ actif) : `(resolution, event)` — l'état de la résolution et ce qui l'a fait avancer. Sortie en lect… |
 | `dnd5e-combat.sneak` |  | `tokensOf(actor)[0] ?? null, false`<br>`tokensOf(actor)[0] ?? null, true`<br>`t, true` | `runtime/hide.mjs` | §183 | §183 : sur le client qui change l'état caché d'une créature : `(token, hidden)` — son premier token (TokenDocument, ou null) et le nouvel état. Lecture seule. |
+| `dnd5e-combat.spellPreparationLimits` |  | `actor, limits` | `ui/spell-preparation.mjs` |  | #331 : (actor, limits) sur le client du repos ou du choix. Map mutable par classe, après les flags. 0 désactive, Infinity sans limite. |
 | `dnd5e-combat.spellWeapon` |  | `{ ...weapon, effect, active }` | `runtime/spell-weapons.mjs` | §554 §567 | Hook `dnd5e-combat.spellWeapon`. §554: on every client, when a spell weapon appears (its trace is placed) or goes (concentration lost, duration over, ended by hand, cast again): `({ actor, item, activity, effect, active… |
 | `dnd5e-combat.stealthNoticed` |  | `obs, target, { level: "suspicious", point, reason: "failed" }`<br>`obs, target, { level: "spotted", point, reason }` | `runtime/stealth.mjs` | §184 | §184 : chez le MJ actif, règles `bg3`, quand un ennemi remarque un token caché : `(observer, target, { level, point, reason })` — TokenDocuments ; `level` « suspicious » (un doute) ou « spotted » (repéré) ; `reason` « f… |
 | `dnd5e-combat.successAtCost` |  | `{ actor, kind, accepted, cost: price, by: decidedBy }` | `runtime/success-at-cost.mjs` |  | Issue #32 : chez le MJ actif, après chaque réponse à une réussite offerte : `({ actor, kind, accepted, cost, by })` — `kind` « attack », « save » ou « check », `cost` le prix décrit, `by` « player » (le joueur a répondu… |
@@ -950,6 +951,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 4. uses not regained on a Short Rest
 5. effect not faded on a Long Rest
 6. weapon mastery: Long Rest change not offered
+7. Long Rest spell preparation not offered
 
 ### `dnd5e.rollAbilityCheck`
 

@@ -453,6 +453,7 @@
     "dnd5e-combat.registerStatuses",
     "dnd5e-combat.resolution",
     "dnd5e-combat.sneak",
+    "dnd5e-combat.spellPreparationLimits",
     "dnd5e-combat.spellWeapon",
     "dnd5e-combat.stealthNoticed",
     "dnd5e-combat.successAtCost",

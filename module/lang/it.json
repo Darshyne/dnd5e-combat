@@ -3070,5 +3070,17 @@
   "DND5ECOMBAT.HitInstead.Notice": "{activity}: nessun danno",
   "DND5ECOMBAT.Souci.hitInstead.notRanged": "{item}: non è un attacco a distanza.",
   "DND5ECOMBAT.Souci.hitInstead.noSingleTarget": "{item}: serve esattamente un bersaglio.",
-  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: il bersaglio non è una creatura."
+  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: il bersaglio non è una creatura.",
+  "DND5ECOMBAT.SpellPreparation.Title": "Preparazione degli incantesimi · {actor}",
+  "DND5ECOMBAT.SpellPreparation.Any": "Puoi cambiare tutti gli incantesimi preparati.",
+  "DND5ECOMBAT.SpellPreparation.One": "Puoi sostituire un incantesimo preparato.",
+  "DND5ECOMBAT.SpellPreparation.Locked": "Sempre preparato",
+  "DND5ECOMBAT.SpellPreparation.Count": "{count} / {max} preparati",
+  "DND5ECOMBAT.SpellPreparation.Limit": "La selezione supera il limite di incantesimi preparati della classe.",
+  "DND5ECOMBAT.SpellPreparation.Swap": "Deseleziona un incantesimo preparato e seleziona il suo sostituto.",
+  "DND5ECOMBAT.SpellPreparation.Stale": "La preparazione è cambiata mentre la finestra era aperta. Nessuna modifica è stata salvata.",
+  "DND5ECOMBAT.SpellPreparation.Keep": "Mantieni gli incantesimi attuali",
+  "DND5ECOMBAT.SpellPreparation.Save": "Salva preparazione",
+  "DND5ECOMBAT.SpellPreparation.Multiple": "Puoi sostituire fino a {limit} incantesimi preparati.",
+  "DND5ECOMBAT.SpellPreparation.SwapMultiple": "Seleziona un sostituto per ogni incantesimo deselezionato, fino a {limit}."
 }

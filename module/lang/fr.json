@@ -3449,5 +3449,17 @@
   "DND5ECOMBAT.HitInstead.Notice": "{activity} : pas de dégâts",
   "DND5ECOMBAT.Souci.hitInstead.notRanged": "{item} : ce n'est pas une attaque à distance.",
   "DND5ECOMBAT.Souci.hitInstead.noSingleTarget": "{item} : il faut exactement une cible.",
-  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item} : la cible n'est pas une créature."
+  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item} : la cible n'est pas une créature.",
+  "DND5ECOMBAT.SpellPreparation.Title": "Préparation des sorts · {actor}",
+  "DND5ECOMBAT.SpellPreparation.Any": "Vous pouvez modifier tous vos sorts préparés.",
+  "DND5ECOMBAT.SpellPreparation.One": "Vous pouvez remplacer un sort préparé.",
+  "DND5ECOMBAT.SpellPreparation.Locked": "Toujours préparé",
+  "DND5ECOMBAT.SpellPreparation.Count": "{count} / {max} préparés",
+  "DND5ECOMBAT.SpellPreparation.Limit": "La sélection dépasse la limite de sorts préparés de cette classe.",
+  "DND5ECOMBAT.SpellPreparation.Swap": "Décochez un sort préparé et cochez son remplaçant.",
+  "DND5ECOMBAT.SpellPreparation.Stale": "La préparation des sorts a changé pendant que cette fenêtre était ouverte. Aucun changement n’a été enregistré.",
+  "DND5ECOMBAT.SpellPreparation.Keep": "Garder les sorts actuels",
+  "DND5ECOMBAT.SpellPreparation.Save": "Enregistrer la préparation",
+  "DND5ECOMBAT.SpellPreparation.Multiple": "Vous pouvez remplacer jusqu’à {limit} sorts préparés.",
+  "DND5ECOMBAT.SpellPreparation.SwapMultiple": "Cochez un remplaçant pour chaque sort décoché, dans la limite de {limit}."
 }

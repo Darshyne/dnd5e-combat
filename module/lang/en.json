@@ -3449,5 +3449,17 @@
   "DND5ECOMBAT.HitInstead.Notice": "{activity}: no damage",
   "DND5ECOMBAT.Souci.hitInstead.notRanged": "{item}: this is not a ranged attack.",
   "DND5ECOMBAT.Souci.hitInstead.noSingleTarget": "{item}: this needs exactly one target.",
-  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: the target is not a creature."
+  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: the target is not a creature.",
+  "DND5ECOMBAT.SpellPreparation.Title": "Prepare spells · {actor}",
+  "DND5ECOMBAT.SpellPreparation.Any": "You can change any of your prepared spells.",
+  "DND5ECOMBAT.SpellPreparation.One": "You can replace one prepared spell.",
+  "DND5ECOMBAT.SpellPreparation.Locked": "Always prepared",
+  "DND5ECOMBAT.SpellPreparation.Count": "{count} / {max} prepared",
+  "DND5ECOMBAT.SpellPreparation.Limit": "The selection exceeds this class’s preparation limit.",
+  "DND5ECOMBAT.SpellPreparation.Swap": "Uncheck one prepared spell and check one replacement.",
+  "DND5ECOMBAT.SpellPreparation.Stale": "Spell preparation changed while this window was open. No changes were saved.",
+  "DND5ECOMBAT.SpellPreparation.Keep": "Keep current spells",
+  "DND5ECOMBAT.SpellPreparation.Save": "Save preparation",
+  "DND5ECOMBAT.SpellPreparation.Multiple": "You can replace up to {limit} prepared spells.",
+  "DND5ECOMBAT.SpellPreparation.SwapMultiple": "Choose one replacement for each unchecked spell, up to {limit}."
 }

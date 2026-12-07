@@ -3148,5 +3148,17 @@
   "DND5ECOMBAT.HitInstead.Notice": "{activity}: sem dano",
   "DND5ECOMBAT.Souci.hitInstead.notRanged": "{item}: este não é um ataque à distância.",
   "DND5ECOMBAT.Souci.hitInstead.noSingleTarget": "{item}: é preciso exatamente um alvo.",
-  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: o alvo não é uma criatura."
+  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: o alvo não é uma criatura.",
+  "DND5ECOMBAT.SpellPreparation.Title": "Preparação de magias · {actor}",
+  "DND5ECOMBAT.SpellPreparation.Any": "Você pode alterar todas as magias preparadas.",
+  "DND5ECOMBAT.SpellPreparation.One": "Você pode substituir uma magia preparada.",
+  "DND5ECOMBAT.SpellPreparation.Locked": "Sempre preparada",
+  "DND5ECOMBAT.SpellPreparation.Count": "{count} / {max} preparadas",
+  "DND5ECOMBAT.SpellPreparation.Limit": "A seleção excede o limite de magias preparadas da classe.",
+  "DND5ECOMBAT.SpellPreparation.Swap": "Desmarque uma magia preparada e marque a que vai substituí-la.",
+  "DND5ECOMBAT.SpellPreparation.Stale": "A preparação de magias mudou enquanto esta janela estava aberta. Nenhuma alteração foi salva.",
+  "DND5ECOMBAT.SpellPreparation.Keep": "Manter magias atuais",
+  "DND5ECOMBAT.SpellPreparation.Save": "Salvar preparação",
+  "DND5ECOMBAT.SpellPreparation.Multiple": "Você pode substituir até {limit} magias preparadas.",
+  "DND5ECOMBAT.SpellPreparation.SwapMultiple": "Selecione uma substituta para cada magia desmarcada, até {limit}."
 }

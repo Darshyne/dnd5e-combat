@@ -646,6 +646,7 @@
     "skipDefeatedNpcs",
     "sneakAttackMode",
     "somaticHands",
+    "spellPreparationSource",
     "stealthRules",
     "successAtCost",
     "successAtCostHold",

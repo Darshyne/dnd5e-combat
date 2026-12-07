@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { restSpellChoice, restSpellGroups, restSpellLimits } from "../module/scripts/adapter/spell-preparation.mjs";
+import { compendiumSpellChoice, restSpellChoice, restSpellGroups, restSpellLimits } from "../module/scripts/adapter/spell-preparation.mjs";
 import { registerSpellPreparation } from "../module/scripts/ui/spell-preparation.mjs";
 
 const routes = new Map();
@@ -16,6 +16,8 @@ class Character {
   isOwner = true;
   testUserPermission = vi.fn(user => user.owner);
   updateEmbeddedDocuments = vi.fn();
+  createEmbeddedDocuments = vi.fn(async (_type, data) => data);
+  deleteEmbeddedDocuments = vi.fn();
 
   constructor(classes, spells) {
     this.spellcastingClasses = Object.fromEntries(classes.map(cls => [cls.system.identifier, cls]));
@@ -41,7 +43,7 @@ const settings = vi.fn();
 
 beforeEach(() => {
   wait.mockReset().mockResolvedValue("keep");
-  settings.mockReset().mockImplementation(scope => scope === "dnd5e" ? "modern" : true);
+  settings.mockReset().mockImplementation(scope => scope === "dnd5e" ? "modern" : "sheet");
   vi.stubGlobal("Hooks", { callAll: vi.fn() });
   vi.stubGlobal("game", { users: [], settings: { get: settings, register: vi.fn() },
     i18n: { lang: "en", localize: key => key, format: key => key } });
@@ -49,7 +51,7 @@ beforeEach(() => {
     applications: { api: { DialogV2: { wait } } },
     utils: { escapeHTML: value => value.replaceAll("<", "&lt;") }
   });
-  vi.stubGlobal("CONFIG", { queries: {}, DND5E: { spellLevels: { 1: "Level 1" }, spellcasting: {
+  vi.stubGlobal("CONFIG", { Item: { documentClass: {} }, queries: {}, DND5E: { spellLevels: { 1: "Level 1" }, spellcasting: {
     spell: { slots: true, key: "spell", calculateSlots: level => level >= 5 ? { 1: 4, 2: 3, 3: 2 } : { 1: 2 } }
   } } });
   vi.stubGlobal("ui", { notifications: { warn: vi.fn() } });
@@ -57,6 +59,47 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+const uuid = id => `Compendium.test.spells.Item.${id}`;
+
+function compendium(spells, onRender) {
+  const entries = spells.map(id => ({
+    uuid: uuid(id), type: "spell", system: { identifier: id, level: 1 },
+    toObject() { return { _id: id, type: this.type, system: { ...this.system } }; }
+  }));
+  class Browser extends EventTarget {
+    static fetch = vi.fn().mockResolvedValue(entries);
+    selected = new Set();
+    constructor(options) {
+      super();
+      this.options = options;
+    }
+    render() { return onRender(this); }
+    async _renderResult() {
+      const checkbox = { setAttribute: vi.fn() };
+      return { querySelector: () => checkbox, classList: { add: vi.fn() } };
+    }
+  }
+  const list = { identifiers: new Set(spells), indexes: entries };
+  vi.stubGlobal("dnd5e", { applications: { CompendiumBrowser: Browser }, registry: { spellLists: {
+    forType: vi.fn(() => list)
+  } } });
+  vi.stubGlobal("fromUuid", vi.fn(async value => entries.find(entry => entry.uuid === value)));
+  Hooks.on = vi.fn((_name, callback) => callback);
+  Hooks.off = vi.fn();
+  settings.mockImplementation(scope => scope === "dnd5e" ? "modern" : "compendium");
+  return Browser;
+}
+
+function submit(browser, spells) {
+  Hooks.on.mock.calls.at(-1)[1](browser, new Set(spells.map(uuid)));
+  browser.dispatchEvent(new Event("close"));
+}
+
+function grantSource(item, source) {
+  item._stats = { compendiumSource: uuid(source) };
+  return item;
+}
 
 describe("préparation des sorts au repos long", () => {
   it("sépare les classes, vérifie leurs emplacements et filtre les sorts indisponibles", () => {
@@ -179,5 +222,121 @@ describe("préparation des sorts au repos long", () => {
     await longRest(actor);
     expect(actor.updateEmbeddedDocuments).not.toHaveBeenCalled();
     expect(ui.notifications.warn).toHaveBeenCalled();
+  });
+
+  it("ouvre le compendium après confirmation, présélectionne les sorts et échange sans supprimer les sorts verrouillés", async () => {
+    const actor = new Character([spellClass("paladin"), spellClass("sorcerer")], [
+      grantSource(spell("bless", 1, "paladin"), "bless"),
+      grantSource(spell("always", 2, "paladin"), "always"),
+      spell("shield", 1, "sorcerer")
+    ]);
+    const render = vi.fn(async browser => {
+      expect(browser.selected).toEqual(new Set([uuid("bless")]));
+      expect(browser.options.filters.locked.additional).toEqual({
+        level: { min: 1, max: 1 }, spelllist: { "class:paladin": 1 }
+      });
+      expect(browser.options.selection.max).toBe(3);
+      const lockedRow = await browser._renderResult({ uuid: uuid("always") }, "Item");
+      expect(lockedRow.querySelector().checked).toBe(true);
+      expect(lockedRow.querySelector().disabled).toBe(true);
+      submit(browser, ["cure"]);
+    });
+    compendium(["bless", "always", "cure", "heroism"], render);
+    await longRest(actor);
+    expect(render).not.toHaveBeenCalled();
+    wait.mockResolvedValueOnce(true);
+    await longRest(actor);
+    expect(actor.createEmbeddedDocuments).toHaveBeenCalledWith("Item", [{
+      _stats: { compendiumSource: uuid("cure") }, type: "spell",
+      system: { identifier: "cure", level: 1, sourceItem: "class:paladin", method: "spell", prepared: 1 }
+    }]);
+    expect(actor.deleteEmbeddedDocuments).toHaveBeenCalledExactlyOnceWith("Item", ["bless"]);
+  });
+
+  it("ne fait aucun changement en fermant le navigateur et refuse plus d'un échange pour un paladin", async () => {
+    const actor = new Character([spellClass("paladin")], [
+      grantSource(spell("bless", 1, "paladin"), "bless"),
+      grantSource(spell("shield", 1, "paladin"), "shield")
+    ]);
+    const render = vi.fn(browser => browser.dispatchEvent(new Event("close")));
+    compendium(["bless", "shield", "cure", "heroism"], render);
+    wait.mockResolvedValue(true);
+    await longRest(actor);
+    expect(actor.deleteEmbeddedDocuments).not.toHaveBeenCalled();
+    render.mockImplementationOnce(browser => submit(browser, ["cure", "heroism"]));
+    await longRest(actor);
+    expect(actor.createEmbeddedDocuments).not.toHaveBeenCalled();
+    expect(ui.notifications.warn).toHaveBeenCalled();
+    const [group] = restSpellGroups(actor);
+    expect(compendiumSpellChoice(group, new Set([uuid("shield"), uuid("cure")])).remove).toEqual(["bless"]);
+  });
+
+  it("limite le magicien aux UUID de son grimoire et ne modifie que leur état préparé", async () => {
+    const actor = wizard();
+    actor.items.forEach(item => grantSource(item, item.id));
+    compendium(["shield", "sleep"], browser => {
+      expect(browser.options.filters.locked.arbitrary).toEqual([
+        { k: "uuid", o: "in", v: new Set([uuid("shield"), uuid("sleep")]) }
+      ]);
+      submit(browser, ["sleep"]);
+    });
+    wait.mockResolvedValueOnce(true);
+    await longRest(actor);
+    expect(actor.updateEmbeddedDocuments).toHaveBeenCalledExactlyOnceWith("Item", [
+      { _id: "sleep", "system.prepared": 1 }, { _id: "shield", "system.prepared": 0 }
+    ]);
+    expect(actor.createEmbeddedDocuments).not.toHaveBeenCalled();
+    expect(actor.deleteEmbeddedDocuments).not.toHaveBeenCalled();
+  });
+
+  it("garde la préparation sur la fiche si un sort du grimoire n'est pas accessible au navigateur", async () => {
+    const actor = wizard();
+    actor.items.forEach(item => grantSource(item, item.id));
+    const render = vi.fn();
+    compendium(["shield"], render);
+    wait.mockResolvedValueOnce(new Set(["sleep"]));
+    await longRest(actor);
+    expect(render).not.toHaveBeenCalled();
+    expect(actor.updateEmbeddedDocuments).toHaveBeenCalledWith("Item", expect.arrayContaining([
+      { _id: "sleep", "system.prepared": 1 }
+    ]));
+  });
+
+  it("permet à une classe personnalisée de choisir ses sorts appris et à l'acteur de surcharger son mode", () => {
+    const cls = spellClass("custom", 5);
+    cls.getFlag = (_namespace, key) => key === "spellPreparationOptions" && { mode: "known", maxLevel: 1 };
+    const actor = new Character([cls], [spell("shield", 1, "custom")]);
+    expect(restSpellGroups(actor, restSpellLimits(actor), "compendium")).toMatchObject([
+      { id: "custom", source: "known", maxLevel: 1, limit: Infinity }
+    ]);
+    actor.getFlag = (_namespace, key) => key === "spellPreparationOptions"
+      && { custom: { mode: "list", list: "class:wizard", maxLevel: 2 } };
+    expect(restSpellGroups(actor, restSpellLimits(actor), "compendium")).toMatchObject([
+      { id: "custom", source: "compendium", list: "class:wizard", maxLevel: 2 }
+    ]);
+    expect(restSpellGroups(actor, restSpellLimits(actor), "sheet")[0].source).toBe("sheet");
+  });
+
+  it("verrouille le sort dans le menu contextuel sans perdre son état à restaurer", async () => {
+    const actor = wizard();
+    const item = actor.items[0];
+    item.actor = actor;
+    item.isOwner = true;
+    item.update = vi.fn().mockResolvedValue(item);
+    const menu = routes.get("dnd5e.getItemContextOptions");
+    const options = [];
+    menu(item, options);
+    await options[0].onClick();
+    expect(item.update).toHaveBeenLastCalledWith({
+      "flags.dnd5e-combat.spellPreparationLocked": { prepared: 1 }, "system.prepared": 2
+    });
+    item.system.prepared = 2;
+    item.getFlag = (_namespace, key) => key === "spellPreparationLocked" ? { prepared: 1 } : undefined;
+    options.length = 0;
+    menu(item, options);
+    await options[0].onClick();
+    expect(item.update).toHaveBeenLastCalledWith({
+      "flags.dnd5e-combat.-=spellPreparationLocked": null, "system.prepared": 1
+    });
   });
 });

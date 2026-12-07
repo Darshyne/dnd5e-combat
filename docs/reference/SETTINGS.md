@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-156 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
+157 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
 `client` = ce poste, `user` = ce joueur. **Onglet** : celui de la fenêtre de réglages DAS (`core/settings-layout.mjs`) ; sans onglet,
 le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêtre dédiée). Le libellé est celui de `lang/fr.json`.
 
@@ -61,6 +61,7 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `skipDefeatedNpcs` | Passer le tour des PNJ vaincus | world | Boolean | `true` |  | `runtime/skip-defeated.mjs` |
 | `sneakAttackMode` | Attaque sournoise | world | String | `"auto"` | auto, ask | `runtime/sneak.mjs` |
 | `somaticHands` | Main libre pour les composantes somatiques | world | String | `"pc"` | pc, all, off | `adapter/hands.mjs` |
+| `spellPreparationSource` | Source de préparation des sorts au repos long | world | String | `"compendium"` | compendium, sheet | `ui/spell-preparation.mjs` |
 | `successAtCost` | Succès à un prix | world | Boolean | `false` |  | `runtime/success-at-cost.mjs` |
 | `successAtCostHold` | Succès à un prix : pause (secondes) | world | Number | `5` |  | `runtime/success-at-cost.mjs` |
 | `zoneChoice` | Zones « créatures de votre choix » | world | String | `"mixed"` | mixed, always, never | `adapter/zone-choice.mjs` |

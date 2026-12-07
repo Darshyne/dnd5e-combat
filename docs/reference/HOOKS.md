@@ -705,10 +705,11 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 ### `dnd5e.getItemContextOptions`
 
-1. light source: no menu entry
-2. standing mastery: no menu entry
-3. correction / without DAS: no menu entry
-4. without DAS list: no menu entry
+1. Spell preparation lock not offered
+2. light source: no menu entry
+3. standing mastery: no menu entry
+4. correction / without DAS: no menu entry
+5. without DAS list: no menu entry
 
 ### `dnd5e.healActor`
 
@@ -1200,7 +1201,8 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 ### `renderItemSheet5e`
 
-1. without DAS mark: item sheet not marked
+1. Class preparation options not shown
+2. without DAS mark: item sheet not marked
 
 ### `renderSceneConfig`
 

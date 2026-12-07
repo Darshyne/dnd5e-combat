@@ -421,6 +421,8 @@
   ],
   "hooks": [
     "dnd5e-combat.ammunition",
+    "dnd5e-combat.ammunitionHit",
+    "dnd5e-combat.ammunitionShot",
     "dnd5e-combat.awaiting",
     "dnd5e-combat.awaitingSettings",
     "dnd5e-combat.claimClick",

@@ -379,6 +379,8 @@
   "DND5ECOMBAT.Munitions.Tirer": "Fire",
   "DND5ECOMBAT.Reglage.pathPreview.Nom": "Path preview in combat",
   "DND5ECOMBAT.Reglage.pathPreview.Aide": "Shows the path that will be taken under the pointer.",
+  "DND5ECOMBAT.Reglage.pathPreviewOutOfCombat.Nom": "Path preview outside combat",
+  "DND5ECOMBAT.Reglage.pathPreviewOutOfCombat.Aide": "Shows the route and its movement cost before moving or approaching to get within range of an action.",
   "DND5ECOMBAT.Reglage.releaseTargets.Nom": "Release targets automatically",
   "DND5ECOMBAT.Reglage.releaseTargets.Aide": "Targets are released once the action is resolved (attack, saves), and at the end of your turn.",
   "DND5ECOMBAT.DemandeSauvegardeJoueur": "{name}: saving throw requested ({item}).",
@@ -3461,5 +3463,13 @@
   "DND5ECOMBAT.HitInstead.Notice": "{activity}: no damage",
   "DND5ECOMBAT.Souci.hitInstead.notRanged": "{item}: this is not a ranged attack.",
   "DND5ECOMBAT.Souci.hitInstead.noSingleTarget": "{item}: this needs exactly one target.",
-  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: the target is not a creature."
+  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: the target is not a creature.",
+  "DND5ECOMBAT.Setting.rangeDisplay.Name": "Show action range",
+  "DND5ECOMBAT.Setting.rangeDisplay.Hint": "Shows the normal range and, when applicable, the long range as a lighter outline while aiming, placing an area, or hovering an action.",
+  "DND5ECOMBAT.Setting.rangeDisplayOutOfCombat.Name": "Show range outside combat",
+  "DND5ECOMBAT.Setting.rangeDisplayOutOfCombat.Hint": "Also show range outlines when no combat is active.",
+  "DND5ECOMBAT.Setting.rangeShape.Name": "Range shape",
+  "DND5ECOMBAT.Setting.rangeShape.Hint": "A circle around the token, or the exact outline from the scene's diagonal rule (a square with 1-1-1). Drawing only: the enforced range always follows the scene's rule.",
+  "DND5ECOMBAT.Setting.rangeShape.circle": "Circle",
+  "DND5ECOMBAT.Setting.rangeShape.grid": "Scene rule"
 }

@@ -53,6 +53,7 @@ import { route } from "../runtime/router.mjs";
 import { loc, log } from "../runtime/shared.mjs";
 import { registerHitChance, hideHitChance, placeHitChance } from "./hitchance.mjs";
 import { registerAttackLine } from "./attack-line.mjs";
+import { showRange, clearRange, onRangeTokenUpdate } from "./range-ring.mjs";
 import { floatNotice } from "./feedback.mjs";
 import { isSpellCast } from "../adapter/scrolls.mjs";
 import { potionCastsOnDrinker } from "../adapter/usage.mjs";
@@ -144,6 +145,8 @@ export let targeting = null;
 export let picking = null;
 /** §16.14 : une zone à déplacer attend la case où la poser (`{ activity }`), par la pose du cœur (placeZone). */
 export let placing = null;
+/** Native dnd5e placement of an area in range: lets the mouse preview the path to its range. */
+export let rangedPlacementActivity = null;
 /** §57 : une ruée en ligne droite (Frappe du vent) attend le clic sur sa case d'arrivée (`{ token, activity, usage }`). */
 export let dashing = null;
 /** §107 : le rappel d'un familier attend le clic sur la case où il réapparaît (`{ token }` : le token du maître). */
@@ -200,10 +203,29 @@ export function pendingTargeting() {
  * fermeture), sur ce client seulement. Différé d'une microtâche : certains chemins posent la classe avant l'état.
  * §119 : aussi à chaque créature choisie ou retirée d'une visée multiple (`picked` change) ; et le bandeau suit.
  */
+/**
+ * The range outline for what is in progress on this client: targeting, or area placement by the engine or dnd5e
+ * (`rangedPlacementActivity`); otherwise none. Also the return of an interface that stops hovering an action (`api.ui.clearRange`).
+ */
+export function syncRange() {
+  const active = picking ?? targeting;
+  const area = placing?.activity
+    ? rangedAreaOf(placing.activity) ?? aimedAreaOf(placing.activity) ?? wallAreaOf(placing.activity)
+    : null;
+  if ( active?.token && active.activity ) return showRange(active.token, active.activity,
+    { mode: active.usage?.[0]?.[MODULE_ID]?.attackMode ?? null });
+  if ( area ) return showRange(area.token, placing.activity,
+    { mode: placing.usage?.[0]?.[MODULE_ID]?.attackMode ?? null });
+  const dnd5ePlacement = rangedPlacementActivity ? rangedAreaOf(rangedPlacementActivity) : null;
+  if ( dnd5ePlacement ) return showRange(dnd5ePlacement.token, rangedPlacementActivity);
+  clearRange();
+}
+
 let announcedTargeting = null;
 function announceTargeting() {
   queueMicrotask(() => {
     const state = pendingTargeting();
+    syncRange();
     if ( !state ) promptText = null;
     renderBanner(state);
     const key = state ? `${state.token}|${state.activity}|${state.kind}|${state.picked}|${state.prompt}` : null;
@@ -729,15 +751,20 @@ async function aimBolt(activity, cloud) {
 
 /** §59 : le bouton « Placer la zone » de la carte d'un cône ou d'une ligne de portée personnelle — la même visée. */
 function onPreTemplate(activity) {
-  if ( lineDashOf(activity) ) return;
+  if ( lineDashOf(activity) ) { rangedPlacementActivity = null; return; }
+  const ranged = rangedAreaOf(activity);
+  rangedPlacementActivity = ranged ? activity : null;
+  if ( ranged ) showRange(ranged.token, activity);
   // §162 : un mur, par points.
   const wall = wallAreaOf(activity);
   if ( wall?.token.object && wall.token.isOwner ) {
+    showRange(wall.token, activity);
     aimWall(activity, wall, points => placeWall(activity, points)).catch(err => console.error(`${MODULE_ID} | wall placement`, err));
     return false;
   }
   const aim = aimedAreaOf(activity);
   if ( !aim?.token.object || !aim.token.isOwner ) return;
+  showRange(aim.token, activity);
   aimArea(activity, aim, shape => placeAimed(activity, shape)).catch(err => console.error(`${MODULE_ID} | area targeting`, err));
   return false;
 }
@@ -755,6 +782,9 @@ function onCreateTemplate(activity, regionData) {
   if ( (regionData ?? []).some(d => d?.flags?.[MODULE_ID]?.enginePlaced || d?.flags?.[MODULE_ID]?.forcedPlacement) ) return;
   const area = rangedAreaOf(activity);
   if ( !area ) return;
+  if ( rangedPlacementActivity === activity ) rangedPlacementActivity = null;
+  clearPreview();
+  clearRange();
   const shapes = (regionData ?? []).flatMap(d => d.shapes ?? []);
   // §200 : « Chemin dégagé vers la cible » — pas de point d'origine derrière un mur (Boule de feu lancée derrière un mur, retour de
   // table du 2026-10-18). §286 : chaque gabarit d'une zone multiple ; Tempête de feu — « chaque cube contigu à au moins un autre ».
@@ -953,6 +983,7 @@ export function stopTargeting() {
   recalling = null;
   hideReticle();
   targeting = null;
+  rangedPlacementActivity = null;
   if ( placing ) { canvas.regions?._cancelPlacement?.(); placing.cancel?.(); }
   placing = null;
   promptText = null;
@@ -995,6 +1026,9 @@ const coverReplay = foundry.utils.debounce(() => {
   if ( game.settings.get(MODULE_ID, "coverPreview") || game.settings.get(MODULE_ID, "attackLine") ) replayHover();
 }, 120);
 
+/** English translation keys of the newer settings (`DND5ECOMBAT.Setting.<key>.Name` / `.Hint`). */
+const settingText = key => ({ name: `DND5ECOMBAT.Setting.${key}.Name`, hint: `DND5ECOMBAT.Setting.${key}.Hint` });
+
 /** À inscrire AVANT `registerTurn()` : la visée suspend une utilisation avant que sa légalité soit jugée. */
 export function registerPointer() {
   registerHitChance();
@@ -1010,11 +1044,13 @@ export function registerPointer() {
   client("fastAttack", { type: Boolean, default: true });
   client("quickRolls", { type: Boolean, default: true });
   client("pathPreview", { type: Boolean, default: true });
+  client("pathPreviewOutOfCombat", { type: Boolean, default: true });
   client("releaseTargets", { type: Boolean, default: true });
-  client("situationalCursor", { type: Boolean, default: true });
   client("closeSheetOnUse", { type: Boolean, default: true });
   client("teleportPlanning", { type: Boolean, default: true });
   client("targetingBanner", { type: Boolean, default: true, onChange: () => announceTargeting() });
+  client("rangeDisplay", { ...settingText("rangeDisplay"), type: Boolean, default: true, onChange: () => announceTargeting() });
+  client("rangeDisplayOutOfCombat", { ...settingText("rangeDisplayOutOfCombat"), type: Boolean, default: true, onChange: () => announceTargeting() });
   // §208 : « Sauter en hauteur ici » dans le menu contextuel — bêta, décidé par le MJ pour la table, désactivé par défaut.
   game.settings.register(MODULE_ID, HIGH_JUMP_MENU_SETTING, { scope: "world", config: true, type: Boolean, default: false,
     name: `DND5ECOMBAT.Reglage.${HIGH_JUMP_MENU_SETTING}.Nom`, hint: `DND5ECOMBAT.Reglage.${HIGH_JUMP_MENU_SETTING}.Aide` });
@@ -1045,6 +1081,7 @@ export function registerPointer() {
   route("controlToken", () => clearPreview(), { label: "path preview cleared" });
   // #33 : l'aperçu de l'abri suit un token qui bouge ou change d'état d'abri sous une souris immobile.
   route("updateToken", (doc, change) => {
+    onRangeTokenUpdate(doc, change);
     if ( ("x" in change) || ("y" in change) || ("elevation" in change) || ("level" in change) ) coverReplay();
   }, { label: "cover preview: not refreshed after a move" });
   route("createActiveEffect", () => coverReplay(), { label: "cover preview: not refreshed after a cover status" });
@@ -1058,6 +1095,13 @@ export function registerPointer() {
     document.addEventListener("pointermove", live(placeHitChance), { capture: true, passive: true });
     document.addEventListener("pointermove", live(placeReticle), { capture: true, passive: true });
     document.addEventListener("pointermove", live(trackPointer), { capture: true, passive: true });
+    document.addEventListener("keydown", event => {
+      if ( (event.key === "Escape") && (canvas.regions?._placementContext || rangedPlacementActivity) ) {
+        rangedPlacementActivity = null;
+        clearPreview();
+        clearRange();
+      }
+    }, true);
     document.addEventListener("keyup", live(onModifierKey), true);
     document.addEventListener("keydown", live(onKeyDown), true);
     document.addEventListener("keydown", live(onMenuShift), true);

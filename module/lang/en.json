@@ -379,6 +379,8 @@
   "DND5ECOMBAT.Munitions.Tirer": "Fire",
   "DND5ECOMBAT.Reglage.pathPreview.Nom": "Path preview in combat",
   "DND5ECOMBAT.Reglage.pathPreview.Aide": "Shows the path that will be taken under the pointer.",
+  "DND5ECOMBAT.Reglage.pathPreviewOutOfCombat.Nom": "Path preview outside combat",
+  "DND5ECOMBAT.Reglage.pathPreviewOutOfCombat.Aide": "Shows the route and its movement cost before moving or approaching to get within range of an action.",
   "DND5ECOMBAT.Reglage.releaseTargets.Nom": "Release targets automatically",
   "DND5ECOMBAT.Reglage.releaseTargets.Aide": "Targets are released once the action is resolved (attack, saves), and at the end of your turn.",
   "DND5ECOMBAT.DemandeSauvegardeJoueur": "{name}: saving throw requested ({item}).",

@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-157 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
+158 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
 `client` = ce poste, `user` = ce joueur. **Onglet** : celui de la fenêtre de réglages DAS (`core/settings-layout.mjs`) ; sans onglet,
 le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêtre dédiée). Le libellé est celui de `lang/fr.json`.
 
@@ -80,6 +80,7 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `highJumpMenu` | « Sauter en hauteur ici » dans le menu (bêta) | world | Boolean | `false` |  | `ui/pointer.mjs` |
 | `lockFailure` | Serrures : après un échec | world | String | `"free"` | free, once | `runtime/doors.mjs` |
 | `pathPreview` | Aperçu du chemin en combat | client | Boolean | `true` |  | `ui/pointer.mjs` |
+| `pathPreviewOutOfCombat` | Aperçu du chemin hors combat | client | Boolean | `true` |  | `ui/pointer.mjs` |
 | `teleportPlanning` | Téléportation : choisir la destination aussitôt | client | Boolean | `true` |  | `ui/pointer.mjs` |
 | `volumes` | Élévation et volumes | world | Boolean | `true` |  | `runtime/space.mjs` |
 

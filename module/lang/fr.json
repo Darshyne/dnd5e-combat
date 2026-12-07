@@ -379,6 +379,8 @@
   "DND5ECOMBAT.Munitions.Tirer": "Tirer",
   "DND5ECOMBAT.Reglage.pathPreview.Nom": "Aperçu du chemin en combat",
   "DND5ECOMBAT.Reglage.pathPreview.Aide": "Montre le chemin qui sera emprunté sous le pointeur.",
+  "DND5ECOMBAT.Reglage.pathPreviewOutOfCombat.Nom": "Aperçu du chemin hors combat",
+  "DND5ECOMBAT.Reglage.pathPreviewOutOfCombat.Aide": "Affiche le trajet et son coût avant un déplacement ou une approche pour atteindre la portée d'une action.",
   "DND5ECOMBAT.Reglage.releaseTargets.Nom": "Relâcher les cibles automatiquement",
   "DND5ECOMBAT.Reglage.releaseTargets.Aide": "Les cibles désignées sont relâchées une fois l'action jugée (attaque, sauvegardes), et à la fin de son tour.",
   "DND5ECOMBAT.DemandeSauvegardeJoueur": "{name} : jet de sauvegarde demandé ({item}).",

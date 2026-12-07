@@ -1044,6 +1044,7 @@ export function registerPointer() {
   client("fastAttack", { type: Boolean, default: true });
   client("quickRolls", { type: Boolean, default: true });
   client("pathPreview", { type: Boolean, default: true });
+  client("pathPreviewOutOfCombat", { type: Boolean, default: true });
   client("releaseTargets", { type: Boolean, default: true });
   client("closeSheetOnUse", { type: Boolean, default: true });
   client("teleportPlanning", { type: Boolean, default: true });

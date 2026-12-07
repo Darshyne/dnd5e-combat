@@ -520,7 +520,7 @@ export const onPointerMove = foundry.utils.throttle(event => {
   if ( id === lastHoverKey ) return;
   lastHoverKey = id;
 
-  const preview = inCombat() && setting("pathPreview");
+  const preview = setting(inCombat() ? "pathPreview" : "pathPreviewOutOfCombat");
   let plan = null;
   let cursor = null;
   hideHitChance();

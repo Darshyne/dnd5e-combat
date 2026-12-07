@@ -630,6 +630,7 @@
     "overrideVisibility",
     "passivePerception",
     "pathPreview",
+    "pathPreviewOutOfCombat",
     "perfWarnMs",
     "portent",
     "potionHealing",

@@ -1,14 +1,11 @@
 /**
  * BG3-style range: whenever an action has a range (targeting, area placement, hovering an action in the menu or neighboring bar), its
- * outline around the acting token — a circle by default; with `rangeShape` set to “grid”, stepped according to the scene diagonal rule on
- * the scene (square for 1-1-1, octagon for 5-10-5…) or a hexagon on a hex grid. Solid outline: normal range; pale:
- * long range (disadvantage). The setting changes only the drawing: applied range always follows the scene rule.
- * Client settings: `rangeDisplay`, `rangeDisplayOutOfCombat`, `rangeShape`.
+ * circular outline around the acting token. Solid outline: normal range; pale: long range (disadvantage).
+ * Applied range still follows the scene rule. Area shapes remain part of targeting, not the hover preview.
+ * Client settings: `rangeDisplay`, `rangeDisplayOutOfCombat`.
  */
 
 import { MODULE_ID } from "../constants.mjs";
-import { reachRows, rowsOutline } from "../core/range-shape.mjs";
-import { footprintOf } from "../adapter/movement.mjs";
 import { committedPosition, combatantFor } from "../adapter/turn.mjs";
 import { reachCells } from "../runtime/actions.mjs";
 
@@ -23,33 +20,14 @@ const readSetting = (key, fallback) => {
   catch { return fallback; }
 };
 
-/** The name of the scene diagonal rule (`EQUIDISTANT`, `ALTERNATING_1`…). */
-function ruleName(grid) {
-  return Object.entries(CONST.GRID_DIAGONALS).find(([, v]) => v === grid.diagonals)?.[0] ?? "EQUIDISTANT";
-}
-
-/** The outline `cells` cells from a token: a polygon (square grid) or a circle `{ x, y, radius }`. */
-export function rangeShapeOf(token, cells, { circle=readSetting("rangeShape", "circle") !== "grid" }={}) {
+/** The circular range outline, independent of the action's area of effect. */
+export function rangeShapeOf(token, cells) {
   const grid = token.parent.grid;
-  if ( grid.isSquare && !circle ) {
-    const origin = grid.getTopLeftPoint({ i: 0, j: 0 });
-    return { points: rowsOutline(reachRows(footprintOf(token), cells, ruleName(grid)), { w: grid.sizeX, h: grid.sizeY }, origin) };
-  }
   const pos = committedPosition(token);
   const w = (pos.width ?? token._source.width ?? 1) * grid.sizeX;
   const h = (pos.height ?? token._source.height ?? 1) * grid.sizeY;
   const x = pos.x + (w / 2);
   const y = pos.y + (h / 2);
-  if ( grid.isHexagonal && !circle ) {
-    const radius = (cells * grid.size) + (Math.max(w, h) / 2);
-    const qOriented = [CONST.GRID_TYPES.HEXODDQ, CONST.GRID_TYPES.HEXEVENQ].includes(grid.type);
-    const offset = qOriented ? 0 : (Math.PI / 6);
-    const points = Array.from({ length: 6 }, (_, index) => {
-      const angle = offset + ((index * Math.PI) / 3);
-      return [x + (radius * Math.cos(angle)), y + (radius * Math.sin(angle))];
-    }).flat();
-    return { points };
-  }
   return { x, y, radius: (cells * grid.size) + (Math.max(w, h) / 2) };
 }
 
@@ -61,8 +39,7 @@ function wanted(token) {
 }
 
 function draw(graphics, shape) {
-  if ( shape.points ) graphics.drawPolygon(shape.points);
-  else graphics.drawCircle(shape.x, shape.y, shape.radius);
+  graphics.drawCircle(shape.x, shape.y, shape.radius);
 }
 
 /**

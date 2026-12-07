@@ -9,9 +9,10 @@ describe("plan de la fenêtre de réglages", () => {
   it("includes approach and display settings in mouse-setting groups", () => {
     const mouse = SETTINGS_TABS.find(tab => tab.id === "mouse");
     const targeting = mouse.groups.find(group => group.id === "targeting");
-    expect(targeting.keys).toEqual(expect.arrayContaining(["rangeDisplay", "rangeDisplayOutOfCombat", "rangeShape"]));
+    expect(targeting.keys).toEqual(expect.arrayContaining(["rangeDisplay", "rangeDisplayOutOfCombat"]));
     expect(targeting.sub.rangeDisplayOutOfCombat).toEqual({ parent: "rangeDisplay", off: [false] });
-    expect(targeting.sub.rangeShape).toEqual({ parent: "rangeDisplay", off: [false] });
+    expect(targeting.keys).not.toContain("rangeShape");
+    expect(targeting.keys).not.toContain("situationalCursor");
   });
   it("les onglets ont un id unique et une icône", () => {
     expect(new Set(SETTINGS_TABS.map(t => t.id)).size).toBe(SETTINGS_TABS.length);

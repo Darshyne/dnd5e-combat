@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-393 fonctions dans 36 groupes, relevées sur l'objet réel du module chargé. La description est le
+394 fonctions dans 36 groupes, relevées sur l'objet réel du module chargé. La description est le
 commentaire de la fonction dans le code (début seulement) ; le fichier est relatif à `module/scripts/`. Les valeurs non
 fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de test du connecteur, MJ seulement.
 
@@ -239,7 +239,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | Chemin | Signature | Fichier | Description |
 |---|---|---|---|
 | `api.heroic.has` | `(actor)` | `adapter/heroic.mjs` | Le personnage joueur a-t-il l'Inspiration héroïque ? |
-| `api.heroic.mode` | `()` | `adapter/heroic.mjs` | Le réglage de ce client : « on », « failure » ou « off » (« on » s'il n'est pas lisible). |
+| `api.heroic.mode` | `(kind=null)` | `adapter/heroic.mjs` | This client's category override, otherwise the existing default timing (also used for unknown kinds). |
 | `api.heroic.set` | `(actor, on)` | `dnd5e-combat.mjs` | MJ : donne (`on` vrai) ou retire l'Inspiration héroïque d'un personnage joueur, avec une carte de chat → vrai si elle a changé. |
 
 ## `api.mastery`
@@ -552,6 +552,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.ui.potion` | `(activity)` | `ui/api.mjs` | Issue #31 : `potion(activity)` — la règle maison des potions de soins (réglage `potionHealing`) : null si elle ne s'applique pas (réglage coupé, autre chose qu'une potion de soins en action Bonus) ; sinon `{ ask, mode,… |
 | `api.ui.quickConditions` | `(target)` | `ui/quick-conditions.mjs` | The public reading of the drawer (`api.ui.quickConditions(token)`), for an interface that offers it elsewhere than on the map: the same rows, plus `toggle(id)` (sets or removes the condition on that token; a cover condi… |
 | `api.ui.ritual` | `(activity)` | `ui/api.mjs` | §139 : comment ce sort se lancerait maintenant — « ritual » : en rituel d'office (sans emplacement, même non préparé avec Savoir rituel) ; « ask » : le joueur choisira rituel ou emplacement ; « none » : comme d'habitude… |
+| `api.ui.setHeroicPicker` | `(fn)` | `adapter/heroic.mjs` | Registers (or removes with null) on this client the picker `fn(actor, { kind, prompt, failed, options, signal })` that replaces the Heroic Inspiration window (a house module's pill, for instance). `options`: `[{ id, lab… |
 | `api.ui.showTokenMenu` | `(target, point=null)` | `ui/pointer-menu.mjs` | Opens the engine's context menu of `target` for the token in hand, as a right-click on it does (its own menu on itself), at `point` (`{ clientX, clientY }`; absent: on the token). Returns the menu's element, or null whe… |
 | `api.ui.spellWeapons` | `(actor)` | `ui/api.mjs` | §554: the actor's active spell weapons (a spell that puts an attack in hand while it lasts: Flame Blade, Produce Flame) — `[{ uuid, item, itemId, activityId, effect, name, img, level, favorite }]`, `uuid` the attack act… |
 | `api.ui.targeting` | `()` | `ui/pointer.mjs` | §118 : la visée que ce client attend, pour les modules voisins (`api.ui.targeting()`) — tant qu'elle est ouverte, le clic gauche est au moteur, quel que soit ce qu'il y a sous la souris (cadavre, coffre, marchand). `{ t… |

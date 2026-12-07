@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-156 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
+163 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
 `client` = ce poste, `user` = ce joueur. **Onglet** : celui de la fenêtre de réglages DAS (`core/settings-layout.mjs`) ; sans onglet,
 le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêtre dédiée). Le libellé est celui de `lang/fr.json`.
 
@@ -50,7 +50,14 @@ le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêt
 | `fumbleMode` | Échecs critiques (1 naturel) | world | String | `"off"` | off, choice, table | `runtime/criticals.mjs` |
 | `fumbleNpc` | Table d'échecs critiques pour les PNJ aussi | world | Boolean | `false` |  | `runtime/criticals.mjs` |
 | `fumbleTable` | Table d'échecs critiques | world | String | `""` |  | `runtime/criticals.mjs` |
-| `heroicInspiration` | Inspiration héroïque (ce poste) | client | String | `"on"` | on, failure, off | `runtime/heroic.mjs` |
+| `heroicAttack` | Inspiration héroïque · jets d'attaque | client | String | `"inherit"` | inherit, on, failure, off | `runtime/heroic.mjs` |
+| `heroicCheck` | Inspiration héroïque · tests d20 (caractéristique, compétence, outil) | client | String | `"inherit"` | inherit, on, failure, off | `runtime/heroic.mjs` |
+| `heroicDamage` | Inspiration héroïque · jets de dégâts | client | String | `"inherit"` | inherit, on, failure, off | `runtime/heroic.mjs` |
+| `heroicHealing` | Inspiration héroïque · jets de soins | client | String | `"inherit"` | inherit, on, failure, off | `runtime/heroic.mjs` |
+| `heroicInitiative` | Inspiration héroïque · initiative | client | String | `"inherit"` | inherit, on, failure, off | `runtime/heroic.mjs` |
+| `heroicInspiration` | Inspiration héroïque · par défaut (ce poste) | client | String | `"on"` | on, failure, off | `runtime/heroic.mjs` |
+| `heroicPresentation` | Inspiration héroïque · présentation | client | String | `"window"` | window, pill | `runtime/heroic.mjs` |
+| `heroicSave` | Inspiration héroïque · jets de sauvegarde | client | String | `"inherit"` | inherit, on, failure, off | `runtime/heroic.mjs` |
 | `legendaryResistance` | Résistance légendaire (PNJ) | world | String | `"ask"` | ask, always, never | `runtime/basics.mjs` |
 | `masteryRules` | Bottes d'arme : nombre et changements | world | Boolean | `true` |  | `runtime/mastery-choices.mjs` |
 | `nonLethalMenu` | Coups non létaux dans le menu contextuel | world | Boolean | `false` |  | `ui/pointer.mjs` |

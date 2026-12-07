@@ -13,7 +13,7 @@
  *  - initiative (carte du cœur, MJ actif) : ici, l'Hypervigilance attend (`heroicAfter`) ;
  *  - dégâts et soins (runtime/engine-messages.mjs, `onDamageMessage`) : le joueur choisit LE dé à relancer (choix de l'utilisateur).
  *
- * Le réglage de client `heroicInspiration` filtre chez celui qui répond (adapter/heroic.mjs) : à chaque jet, seulement sur un échec (un
+ * Les réglages de client par catégorie remplacent, au choix, `heroicInspiration` chez celui qui répond (adapter/heroic.mjs) : à chaque jet, seulement sur un échec (un
  * jet de dégâts : un dé à la moitié de son maximum ou moins), jamais. Le jet d'origine n'est pas réécrit : la relance part en clair sur
  * sa propre carte, attend la fin de Dice So Nice, puis le résultat compte. Retour à toute la table : texte au-dessus du token et son.
  *
@@ -23,7 +23,7 @@
 
 import { MODULE_ID } from "../constants.mjs";
 import { rerolledD20, damageDiceLow, keptOf } from "../core/heroic.mjs";
-import { HEROIC_QUERY, HEROIC_SETTING, askHeroic, d20Facts, damageDice, hasHeroic, handleHeroicQuery, spendHeroic } from "../adapter/heroic.mjs";
+import { HEROIC_QUERY, HEROIC_SETTING, HEROIC_KIND_SETTINGS, askHeroic, d20Facts, damageDice, hasHeroic, handleHeroicQuery, spendHeroic } from "../adapter/heroic.mjs";
 import { route } from "./router.mjs";
 import { loc, log, notice, tokenOfActor, waitForDice } from "./shared.mjs";
 import { contentOf } from "../adapter/content.mjs";
@@ -69,11 +69,12 @@ function dieOption(index, { value, faces, caption, state, tooltip }) {
  * Un jet d20 de la créature, lu sur sa carte : la question, puis la relance du d20 choisi. Rend null (pas d'Inspiration, refus, réglage) ou
  * `{ total, delta, old, kept, critical, fumble }` — le jet après la relance.
  * @param {Actor} actor
- * @param {{roll: Roll, what: string, needed?: number|null, failed?: boolean|null, total?: number}} context
+ * @param {{roll: Roll, what: string, kind?: string, needed?: number|null, failed?: boolean|null, total?: number}} context
+ *   `kind`: "attack", "save", "check" or "initiative", passed to the `heroicPrompt` hook and the registered picker;
  *   `total` : le total en vigueur s'il diffère de celui du jet ; `failed` : l'issue quand le moteur la juge lui-même (une attaque contre
  *   plusieurs cibles) ; sinon déduite de `needed` (null : inconnue).
  */
-export async function offerHeroicD20(actor, { roll, what, needed=null, failed, total }={}) {
+export async function offerHeroicD20(actor, { roll, what, kind="d20", needed=null, failed, total }={}) {
   if ( !hasHeroic(actor) ) return null;
   const facts = d20Facts(roll);
   if ( !facts ) return null;
@@ -83,7 +84,7 @@ export async function offerHeroicD20(actor, { roll, what, needed=null, failed, t
   // Avantage / Désavantage : le d20 qui compte est marqué « gardé », l'autre « écarté » (un seul gardé si les deux sont égaux).
   const keptIndex = two ? facts.values.indexOf(keptOf(facts.values, facts.mode)) : 0;
   const answer = await askHeroic(actor, {
-    actor: actor.uuid, item: loc("Heroique.Nom"), failed: outcome,
+    actor: actor.uuid, item: loc("Heroique.Nom"), kind, failed: outcome,
     prompt: loc(Number.isFinite(needed) ? "Heroique.QuestionD20DD" : "Heroique.QuestionD20", { what, total: facts.total, needed }),
     // « Garder » d'abord : sans réponse dans le délai, la fenêtre retient la première option. Chaque d20 est une tuile à sa valeur.
     options: [keepOption(),
@@ -117,9 +118,10 @@ export async function offerHeroicDamage(actor, rolls) {
   const dice = damageDice(rolls);
   if ( !dice.length ) return null;
   const total = rolls.reduce((sum, r) => sum + (Number(r.total) || 0), 0);
+  const healing = rolls.every(r => r.options?.type && (r.options.type in (CONFIG.DND5E.healingTypes ?? {})));
   const typeLabel = type => CONFIG.DND5E.damageTypes?.[type]?.label ?? CONFIG.DND5E.healingTypes?.[type]?.label ?? "";
   const answer = await askHeroic(actor, {
-    actor: actor.uuid, item: loc("Heroique.Nom"), failed: damageDiceLow(dice),
+    actor: actor.uuid, item: loc("Heroique.Nom"), kind: healing ? "healing" : "damage", failed: damageDiceLow(dice),
     prompt: loc("Heroique.QuestionDegats", { total }),
     // Un dé à la moitié de son maximum ou moins ressort (le bon candidat à la relance).
     options: [keepOption(),
@@ -156,7 +158,7 @@ function onCheckRolled(rolls, { skill=null, tool=null, ability=null, subject }={
   const roll = rolls?.[0];
   if ( !subject?.isOwner || !roll || roll.options?.[MODULE_ID]?.groupRoll || !hasHeroic(subject) ) return;
   const needed = Number.isFinite(roll.options?.target) ? roll.options.target : null;
-  return remember(roll, offerHeroicD20(subject, { roll, what: checkName({ skill, tool, ability }), needed }).catch(err => {
+  return remember(roll, offerHeroicD20(subject, { roll, what: checkName({ skill, tool, ability }), kind: "check", needed }).catch(err => {
     console.warn(`${MODULE_ID} | Heroic Inspiration on a check`, err);
     return null;
   }));
@@ -177,7 +179,7 @@ function onInitiativeMessage(message) {
   const actor = combatant?.actor;
   if ( !hasHeroic(actor) ) return;
   return remember(message.id, (async () => {
-    const after = await offerHeroicD20(actor, { roll: message.rolls?.[0], what: game.i18n.localize("DND5E.Initiative"), failed: null });
+    const after = await offerHeroicD20(actor, { roll: message.rolls?.[0], what: game.i18n.localize("DND5E.Initiative"), kind: "initiative", failed: null });
     if ( !after?.delta ) return after;
     await combatant.update({ initiative: (combatant.initiative ?? after.total - after.delta) + after.delta });
     return after;
@@ -232,6 +234,19 @@ export function registerHeroic() {
     choices: { on: `DND5ECOMBAT.Reglage.${HEROIC_SETTING}.on`, failure: `DND5ECOMBAT.Reglage.${HEROIC_SETTING}.failure`,
       off: `DND5ECOMBAT.Reglage.${HEROIC_SETTING}.off` }
   });
+  game.settings.register(MODULE_ID, "heroicPresentation", {
+    name: "DND5ECOMBAT.Setting.heroicPresentation.Name", hint: "DND5ECOMBAT.Setting.heroicPresentation.Hint",
+    scope: "client", config: true, type: String, default: "window",
+    choices: { window: "DND5ECOMBAT.Setting.heroicPresentation.window", pill: "DND5ECOMBAT.Setting.heroicPresentation.pill" }
+  });
+  for ( const key of Object.values(HEROIC_KIND_SETTINGS) ) {
+    game.settings.register(MODULE_ID, key, {
+      name: `DND5ECOMBAT.Setting.${key}.Name`, hint: "DND5ECOMBAT.Heroic.RollModeHint",
+      scope: "client", config: true, type: String, default: "inherit",
+      choices: { inherit: "DND5ECOMBAT.Heroic.Inherit", on: "DND5ECOMBAT.Heroic.Always",
+        failure: "DND5ECOMBAT.Heroic.Failure", off: "DND5ECOMBAT.Heroic.Never" }
+    });
+  }
   CONFIG.queries[HEROIC_QUERY] = handleHeroicQuery;   // sur tous les clients : c'est le joueur qui répond
   // dnd5e 6.0 : documents/actor/actor.mjs — `dnd5e.roll${name}` après un test, sur le client qui l'a lancé (`subject` = l'acteur).
   for ( const hook of ["dnd5e.rollAbilityCheck", "dnd5e.rollSkill", "dnd5e.rollToolCheck"] ) {

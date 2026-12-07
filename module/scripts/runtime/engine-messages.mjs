@@ -99,7 +99,7 @@ async function heroicAttack(message, roll, targets, actor) {
   const live = targets.filter(t => !t.unaffected);
   const missed = resolveAttack(roll, live).filter(t => (t.reason === "miss") || (t.reason === "fumble"));
   const acs = (missed.length ? missed : live).map(t => t.ac).filter(Number.isFinite);
-  const after = await offerHeroicD20(actor, { roll: message.rolls?.[0], what: loc("Inspiration.Attaque"), total: roll.total,
+  const after = await offerHeroicD20(actor, { roll: message.rolls?.[0], what: loc("Inspiration.Attaque"), kind: "attack", total: roll.total,
     needed: acs.length ? Math.min(...acs) : null, failed: missed.length > 0 });
   if ( !after ) return roll;
   log(`${actor.name}: Heroic Inspiration, attack ${roll.total} → ${after.total}`);
@@ -112,6 +112,12 @@ async function heroicAttack(message, roll, targets, actor) {
 export async function onAttackMessage(message) {
   const attack = readAttackMessage(message);
   if ( !attack?.targets.length ) {   // sans cible désignée, le jet reste un jet simple
+    const roll = message.rolls?.[0];
+    const actor = message.getAssociatedActor?.();
+    if (roll && hasHeroic(actor)) {
+      await waitForDice(message);
+      await offerHeroicD20(actor, { roll, what: loc("Inspiration.Attaque"), kind: "attack", failed: attack?.roll.isFumble ? true : null });
+    }
     log("attack without a designated target: plain roll, nothing to resolve");
     return;
   }
@@ -209,12 +215,21 @@ export async function onSaveMessage(message) {
   const carrierId = save?.actor ? carrierOfSave(save) : null;
   const carrier = game.messages.get(carrierId);
   const resolution = resolutionOn(carrier);
-  if ( !resolution ) return;   // sauvegarde libre, hors de toute résolution
+  if ( !resolution ) {
+    const roll = message.rolls?.[0];
+    if (!save?.actor || !roll || roll.options?.[MODULE_ID]?.groupRoll || message.getFlag(MODULE_ID, "groupRollResult")) return;
+    const actor = await fromUuid(save.actor);
+    if (!hasHeroic(actor)) return;
+    await waitForDice(message);
+    const dc = Number.isFinite(roll.options?.target) ? roll.options.target : null;
+    await offerHeroicD20(actor, { roll, what: loc("Inspiration.Sauvegarde"), kind: "save", needed: dc });
+    return;
+  }
   await waitForDice(message);
   const dc = resolution.plan?.save?.dc;
   // §282 : l'Inspiration héroïque d'abord (un personnage joueur : pas de Résistance légendaire à départager).
   const saver = await fromUuid(save.actor);
-  const heroic = hasHeroic(saver) ? await offerHeroicD20(saver, { roll: message.rolls?.[0], what: loc("Inspiration.Sauvegarde"), needed: dc }) : null;
+  const heroic = hasHeroic(saver) ? await offerHeroicD20(saver, { roll: message.rolls?.[0], what: loc("Inspiration.Sauvegarde"), kind: "save", needed: dc }) : null;
   if ( heroic ) save.total = heroic.total;
   // Arcana family 3 (`lowersSave`, Tenacious Spell): a success against a spell — its caster may subtract a die from it, once per cast,
   // before anything else decides on the save (Legendary Resistance and the helps below then see the lowered total).

@@ -92,6 +92,7 @@ import { registerFollowUps } from "./runtime/follow-ups.mjs";
 import { registerManeuverDice } from "./runtime/maneuver-dice.mjs";
 import { registerRollBonus } from "./runtime/roll-bonus.mjs";
 import { registerHeroic, setHeroic } from "./runtime/heroic.mjs";
+import { registerHeroicUI } from "./ui/heroic-prompt.mjs";
 import { registerSuccessAtCost, atCostApi } from "./runtime/success-at-cost.mjs";
 import { registerSuccessAtCostUI } from "./ui/success-at-cost.mjs";
 import { hasHeroic, heroicMode } from "./adapter/heroic.mjs";
@@ -618,6 +619,7 @@ Hooks.once("init", () => {
   gated(registerSkillAidUi);   // §113 : section « Aides » de la fenêtre de jet d'un test
   gated(registerGroupRollUI);   // §242 : fenêtre de demande, dé de la barre d'outils, HUD du token, carte
   gated(registerSuccessAtCostUI);   // issue #32 : pastille du MJ, boutons et marques des cartes
+  gated(registerHeroicUI);
   gated(registerPlayerWaitsUI);   // §290 : fenêtre de suivi du MJ (qui il attend, forcer)
   gated(registerCombatLaunchUI);   // §397 : fenêtre « Lancer un combat » et son bouton
   gated(registerCorrectionUi);   // §395 / §396 : « Lancer sans DAS » et « Correction du MJ » dans le menu d'un objet de la fiche

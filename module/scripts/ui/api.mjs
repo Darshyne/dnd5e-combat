@@ -30,6 +30,7 @@ import { startTimer } from "./timers.mjs";
 import { awaitingState } from "./awaiting.mjs";
 import { climbingOf } from "../adapter/climb.mjs";
 import { coverPreviewOf } from "../adapter/cover-preview.mjs";
+import { setHeroicPicker } from "../adapter/heroic.mjs";
 import { currentTheme, currentThemeClasses, applyTheme } from "./theme.mjs";
 
 /**
@@ -269,6 +270,13 @@ export const uiApi = {
   /** #33 : `cover(attacker, target, activity, { posA?, attackMode? })` — l'aperçu de l'abri pour ce client (voir plus haut). */
   cover,
   targeting: pendingTargeting,
+  /**
+   * `setHeroicPicker(fn|null)`: on this client, replaces the Heroic Inspiration window with
+   * `fn(actor, { kind, prompt, failed, options, signal })`; `kind`: "attack", "save", "check", "initiative", "damage" or "healing";
+   * `options`: `[{ id, label, caption?, tooltip? }]`, "keep" first. `fn` returns the chosen id, or null to keep the roll; `signal`
+   * (AbortSignal) warns when the answer is no longer awaited. On failure, the engine window. Null removes it.
+   */
+  setHeroicPicker,
   /**
    * §636: `usages()` — the uses open on this client, from the first `dnd5e.preUseActivity` of an activity to its card or its giving
    * up: `[{ id, kind, activity, item, actor, token, since }]` (uuids; `kind` `spell` / `attack` / `other`). Their beginning and end

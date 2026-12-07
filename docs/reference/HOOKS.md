@@ -4,7 +4,7 @@
 
 ## Hooks émis par le moteur
 
-50 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
+51 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
 `Hooks.call` — un écouteur qui rend `false` arrête la suite. La description est le commentaire placé juste avant la constante
 qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a un) ; les § renvoient au journal.
 
@@ -34,6 +34,7 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 | `dnd5e-combat.groundMenu` |  | `entries, context` | `ui/pointer-menu.mjs` | §243 | §243 : sur le client qui construit le menu d'une case (clic droit, `api.ui.groundMenu`) : `(entries, { token, point })` — pousser `{ icon, label, run(event) }`, placées avant celles du moteur ; rien d'autre (le hook par… |
 | `dnd5e-combat.groupRoll` |  | `{ ...shown, final, cancelled }` | `runtime/group-roll.mjs` | §242 | §242 : sur chaque client, à chaque changement d'une carte de jets demandés : le point de la carte (DD retiré pour un joueur quand il est caché), avec `final` (vrai une fois, quand tous ont lancé ou que c'est annulé) et… |
 | `dnd5e-combat.groupRollPrompt` |  | `prompt` | `runtime/group-roll.mjs` | §242 | §242 : chez le joueur qui doit lancer, avant d'ouvrir la fenêtre de jet : `(prompt)` (champs décrits plus haut). Une interface qui prend la demande met dans `prompt.result` la promesse de son issue ; sans preneur, la fe… |
+| `dnd5e-combat.heroicPrompt` | oui | `prompt` | `adapter/heroic.mjs` |  | Public hook `dnd5e-combat.heroicPrompt(prompt)`, on the answering client before the question: `{ actor, kind, failed, prompt, options }`, `kind` "attack", "save", "check", "initiative", "damage" or "healing". Returning… |
 | `dnd5e-combat.hit` |  | `decision` | `adapter/criticals.mjs` | §207 | §207: on the attacker's client, on a critical hit, before the damage: `(decision)`, `{ actor, activity, target, mode }`. A listener may change `decision.mode`: "standard" (doubled dice), "choice", "table" or "plain" (no… |
 | `dnd5e-combat.hpChange` |  | `{ actor, kind: hp.kind, value: hp.value, source, byGM, silent }` | `ui/feedback.mjs` |  | On every client, a short moment after each hit point change (the time to learn how it came): `({ actor, kind, value, source, byGM, silent })` — `kind` "damage", "healing" or "temp", `value` the signed change, `source` "… |
 | `dnd5e-combat.hpCost` |  | `{ actor, item, activity, total: roll.total, applied: before - after }` | `runtime/hp-cost.mjs` |  | Public hook, on the executor, once the cost is paid: `({ actor, item, activity, total, applied })`. |
@@ -123,7 +124,7 @@ contexte du moment) et sert de clé `on` aux déclarations de contenu.
 
 ## Hooks écoutés, dans l'ordre d'appel
 
-157 hooks, relevés par `api.routes()` sur le module chargé au niveau d'automatisation « full ». Un seul écouteur par hook
+158 hooks, relevés par `api.routes()` sur le module chargé au niveau d'automatisation « full ». Un seul écouteur par hook
 (`runtime/router.mjs`) appelle les inscrits dans cet ordre, qui est celui des `register…()` de `dnd5e-combat.mjs`. **MJ** : l'inscrit
 ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendant `false`.
 
@@ -848,6 +849,10 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 1. Mage Slayer: concentration _(stop)_
 
+### `dnd5e.preRollD20TestV2`
+
+1. Heroic Inspiration: pill not closed
+
 ### `dnd5e.preRollDamageV2`
 
 1. healing dice at their maximum _(stop)_
@@ -871,6 +876,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 19. weapon damage not added to the shot _(stop)_
 20. Toll the Dead: target's dice _(stop)_
 21. off hand: Two-Weapon Fighting _(stop)_
+22. Heroic Inspiration: pill not closed
 
 ### `dnd5e.preRollDeathSaveV2`
 
@@ -928,6 +934,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 24. ground item: area placed on use, copy kept
 25. light object: placed on cast _(stop)_
 26. light source: dnd5e consumption not skipped
+27. Heroic Inspiration: pill not closed
 
 ### `dnd5e.preUseLinkedSpell`
 

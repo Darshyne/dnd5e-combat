@@ -16,13 +16,64 @@ import { d20Keep } from "../core/d20.mjs";
 
 export const HEROIC_QUERY = `${MODULE_ID}.heroic`;
 export const HEROIC_SETTING = "heroicInspiration";
+export const HEROIC_KIND_SETTINGS = Object.freeze({
+  attack: "heroicAttack", save: "heroicSave", check: "heroicCheck",
+  initiative: "heroicInitiative", damage: "heroicDamage", healing: "heroicHealing"
+});
 
 /** Délai d'attente de la réponse d'un joueur (au-delà de celui de sa fenêtre). */
 const HEROIC_TIMEOUT = 25000;
 
-/** Le réglage de ce client : « on », « failure » ou « off » (« on » s'il n'est pas lisible). */
-export function heroicMode() {
+/** A neighbouring module's picker gets this long before the roll is kept (under the query timeout above). */
+const PICKER_SECONDS = 20;
+
+let heroicPicker = null;
+let heroicPill = null;
+
+/** The built-in discreet prompt, registered by ui/heroic-prompt.mjs independently of extension pickers. */
+export function setHeroicPill(fn) {
+  heroicPill = fn;
+}
+
+/**
+ * Registers (or removes with null) on this client the picker `fn(actor, { kind, prompt, failed, options, signal })` that replaces the
+ * Heroic Inspiration window (a house module's pill, for instance). `options`: `[{ id, label, caption?, tooltip? }]`, "keep" first; it
+ * returns the chosen id, or null to keep the roll. Returns true if registered.
+ */
+export function setHeroicPicker(fn) {
+  heroicPicker = (typeof fn === "function") ? fn : null;
+  return !!heroicPicker;
+}
+
+/** The registered picker: `{ id }`, null (kept, or timed out), or undefined (none, or it failed: the window takes over). */
+async function pickHeroic(actor, { kind=null, prompt=null, failed=null, options=[] }) {
+  const fn = heroicPicker ?? (game.settings.get(MODULE_ID, "heroicPresentation") === "pill" ? heroicPill : null);
+  if ( !fn || !options.length ) return undefined;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PICKER_SECONDS * 1000);
   try {
+    const id = await Promise.race([
+      fn(actor, { kind, prompt, failed, options: options.map(o => ({ ...o })), signal: controller.signal, seconds: PICKER_SECONDS }),
+      new Promise(resolve => controller.signal.addEventListener("abort", () => resolve(null), { once: true }))
+    ]);
+    return options.some(o => o.id === id) ? { id } : null;
+  } catch ( err ) {
+    console.error(`${MODULE_ID} | Heroic Inspiration picker failed, back to the window`, err);
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
+}
+
+/** This client's category override, otherwise the existing default timing (also used for unknown kinds). */
+export function heroicMode(kind=null) {
+  try {
+    const key = HEROIC_KIND_SETTINGS[kind];
+    if ( key ) {
+      const specific = game.settings.get(MODULE_ID, key);
+      if ( HEROIC_MODES.includes(specific) ) return specific;
+    }
     const mode = game.settings.get(MODULE_ID, HEROIC_SETTING);
     return HEROIC_MODES.includes(mode) ? mode : "on";
   }
@@ -67,11 +118,18 @@ export function damageDice(rolls) {
 }
 
 /**
- * Chez celui qui répond : son réglage d'abord (`failed` : le jet est raté — true, false, ou null quand l'issue n'est pas connue),
- * puis la fenêtre, au premier plan. Rend `{ id }` (« skip » : le réglage n'en veut pas).
+ * Chez celui qui répond : ses réglages d'abord (`failed` : true, false, ou null pour une issue inconnue), puis le sélecteur d'une
+ * extension, la pastille ou la fenêtre selon sa présentation. Rend `{ id }` (« skip » : le réglage n'en veut pas).
  */
 export async function handleHeroicQuery(payload) {
-  if ( !heroicWanted(heroicMode(), payload?.failed ?? null) ) return { id: "skip" };
+  if ( !heroicWanted(heroicMode(payload?.kind), payload?.failed ?? null) ) return { id: "skip" };
+  const actor = fromUuidSync(payload?.actor ?? "", { strict: false }) ?? null;
+  const prompt = { actor, kind: payload?.kind ?? null, failed: payload?.failed ?? null, prompt: payload?.prompt ?? null,
+    options: (payload?.options ?? []).map(o => ({ ...o })) };
+  // Public hook `dnd5e-combat.heroicPrompt(prompt)`, on the answering client before the question: `{ actor, kind, failed, prompt, options }`, `kind` "attack", "save", "check", "initiative", "damage" or "healing". Returning false declines it: the roll is kept.
+  if ( Hooks.call(`${MODULE_ID}.heroicPrompt`, prompt) === false ) return { id: "skip" };
+  const picked = await pickHeroic(actor, payload ?? {});
+  if ( picked !== undefined ) return picked;
   // Reconnaissable sans crier (retours de l'utilisateur, 2026-10-30) : étoile au titre, un filet doré, la règle en une ligne ; les dés à
   // relancer en grosses tuiles (runtime/heroic.mjs). Pas de son à l'ouverture : le retour sonore est celui de la relance.
   const heading = `<p class="dnd5e-combat-heroic-rule">${game.i18n.localize("DND5ECOMBAT.Heroique.Regle")}</p>`;

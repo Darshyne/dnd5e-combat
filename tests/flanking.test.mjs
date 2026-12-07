@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { flanks, crossesOpposite, touchesBox, cellCenters, flankingApplies } from "../module/scripts/core/flanking.mjs";
+import { flanks, crossesOpposite, touchesBox, cellCenters, flankingApplies, flankingAttackBonus } from "../module/scripts/core/flanking.mjs";
 import { attackModifiers, netMode } from "../module/scripts/core/conditions.mjs";
 
 // Espaces en cases : la cible Moyenne occupe la case (5, 5).
@@ -76,5 +76,33 @@ describe("prise en tenaille : Avantage", () => {
   });
   it("ne se cumule pas avec un autre Avantage (un seul d20 de plus)", () => {
     expect(netMode(attack({ flankedWith: "Bramo", helped: true }))).toBe(1);
+  });
+});
+
+describe("Flanking: +2 to attack rolls", () => {
+  const flanked = { attacker: [], target: [], adjacent: true, ranged: false, flankedWith: "Bramo", flankingMode: "bonus" };
+
+  it("uses the same side restrictions as Advantage mode", () => {
+    expect(flankingApplies({ mode: "bonus", side: "pc", attackerIsPc: true })).toBe(true);
+    expect(flankingApplies({ mode: "bonus", side: "pc", attackerIsPc: false })).toBe(false);
+    expect(flankingApplies({ mode: "bonus", side: "npc", attackerIsPc: false })).toBe(true);
+    expect(flankingApplies({ mode: "bonus", side: "npc", attackerIsPc: true })).toBe(false);
+  });
+
+  it("adds a flat bonus without granting Advantage or canceling Disadvantage", () => {
+    expect(flankingAttackBonus(flanked)).toBe(2);
+    expect(netMode(attackModifiers(flanked))).toBe(0);
+    expect(netMode(attackModifiers({ ...flanked, attacker: ["prone"] }))).toBe(-1);
+    expect(netMode(attackModifiers({ ...flanked, helped: true }))).toBe(1);
+  });
+
+  it("applies once on a shared roll only when every target qualifies", () => {
+    const unflanked = { ...flanked, flankedWith: null };
+    expect(flankingAttackBonus(flanked, { ...flanked, flankedWith: "Selma" })).toBe(2);
+    expect(flankingAttackBonus(flanked, unflanked)).toBe(0);
+    expect(flankingAttackBonus({ ...flanked, ranged: true })).toBe(0);
+    expect(flankingAttackBonus({ ...flanked, flankingMode: "advantage" })).toBe(0);
+    expect(flankingAttackBonus({ ...flanked, flankingMode: "off" })).toBe(0);
+    expect(flankingAttackBonus()).toBe(0);
   });
 });

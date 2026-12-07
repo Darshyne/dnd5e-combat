@@ -19,6 +19,7 @@
  */
 
 import { hitChance, saveFailChance } from "../core/hitchance.mjs";
+import { flankingAttackBonus } from "../core/flanking.mjs";
 import { attackModifiers, netMode, isAutoCritical, autoFailSave } from "../core/conditions.mjs";
 import { saveAdvantageAgainst, fightingAdvantageFor, sizeAdvantageFor, bestSaveAbility } from "./saves.mjs";
 import { critMargin } from "./criticals.mjs";
@@ -121,7 +122,7 @@ export function hitChanceOf(attacker, target, activity, { attackMode=null, posA,
   const added = coverAcBonus(cover);
   const ac = (added === null) ? null : baseAc + added + shield;
   const chance = hitChance({
-    ac, bonus: bonus.flat, dice: bonus.dice, mode,
+    ac, bonus: bonus.flat + flankingAttackBonus(context), dice: bonus.dice, mode,
     critical: activity.criticalThreshold ?? 20,
     autoCritical: isAutoCritical(context.target, context.adjacent),
     margin: critMargin()   // §207

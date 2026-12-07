@@ -26,6 +26,7 @@ import { endUsage } from "../runtime/engine/lifecycle.mjs";
 import { fireTargetAt, igniteWithActivity } from "../runtime/areas/flammable.mjs";
 import { showHitChance, showSaveChance, hideHitChance, showBadge, hitChanceShown } from "./hitchance.mjs";
 import { showAttackLine } from "./attack-line.mjs";
+import { showRange } from "./range-ring.mjs";
 import { floatNotice } from "./feedback.mjs";
 import { pendingTargeting, actingToken, busy, dashing, engageWith, exclusive, finishGroup, inCombat, interruptWalk, markTargeting, openRecall, pickTarget, picking, placing, promptTargeting, recalling, setReticleRefused, setting, stopTargeting, targetTypeRefusal, targeting } from "./pointer.mjs";
 import { closeMenu, menu, openMenu, openTargetMenu } from "./pointer-menu.mjs";
@@ -154,6 +155,11 @@ function handBackPress() {
   try { canvas.app.view.dispatchEvent(new PointerEvent("pointerdown", press)); }
   finally { handingBack = false; }
 }
+/**
+ * A center-region placement is open (`RegionLayer#placeRegion`: a spell area placed by dnd5e or a neighboring module): its
+ * confirmation click ends placement on press, and release must not become a click-movement.
+ */
+export const corePlacing = () => !!canvas?.regions?._placementContext;
 
 export function onPointerDown(event) {
   if ( handingBack ) return;
@@ -166,7 +172,7 @@ export function onPointerDown(event) {
     teleportClick(scenePoint(event));
     return;
   }
-  if ( corePlanning() || placing ) { down = null; return; }
+  if ( corePlanning() || placing || corePlacing() ) { down = null; return; }
   if ( menu && !menu.contains(event.target) ) closeMenu();
   hideHitChance();
   lastHoverKey = null;
@@ -217,7 +223,7 @@ export function onPointerUp(event) {
   const start = down;
   down = null;
   dropHeldPress();
-  if ( corePlanning() || placing ) return;
+  if ( corePlanning() || placing || corePlacing() ) return;
   if ( !start || (start.button !== event.button) || !onBoard(event) ) return;
   if ( Math.hypot(event.clientX - start.x, event.clientY - start.y) > CLICK_SLOP_PX ) return;   // c'était un glisser
   // Un appui long est le ping du cœur (500 ms) : ce n'est pas un ordre de déplacement.
@@ -505,6 +511,7 @@ export function attackPlanOf(me, hover, activity, { mode=null, usage=null }={}) 
  */
 export function previewMenuAttack(rect, me, target, activity, mode=null) {
   if ( activity?.type !== "attack" ) return hideHitChance();
+  showRange(me, activity, { mode });
   // §39.2 : l'attaque au contact d'une arme de jet ne reprend pas le « lancer » dont dnd5e se souvient — `engage` repart du mode par
   // défaut de l'arme ; l'aperçu aussi (sinon : désavantage d'une attaque à distance au corps à corps).
   if ( !mode && approaches(activity) ) {

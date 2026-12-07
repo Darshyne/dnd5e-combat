@@ -15,7 +15,7 @@ import { clearMenuOutline, outlinePointed, outlineTarget } from "./menu-outline.
 import { buildPortraits, buildTargetName, portraitKey } from "./menu-portraits.mjs";
 import { stackOf, targetOffered } from "./menu-stack.mjs";
 import { entriesOf, menuOf, squareTarget, tokenTarget } from "./menu-target.mjs";
-import { actingToken, exclusive } from "./pointer.mjs";
+import { actingToken, exclusive, syncRange } from "./pointer.mjs";
 import { clearPreview, previewMenuAttack, refusalFor } from "./pointer-mouse.mjs";
 import { buildQuickConditionsDrawer } from "./quick-conditions.mjs";
 import { applyTheme } from "./theme.mjs";
@@ -47,7 +47,8 @@ export function closeMenu() {
 function endMenuPreview() {
   if ( !menuPreview ) return;
   menuPreview = false;
-  hideHitChance();
+  clearPreview();
+  syncRange();
 }
 
 /** La ligne d'aide d'un menu dont les actions offensives sont cachées. */

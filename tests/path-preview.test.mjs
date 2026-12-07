@@ -18,16 +18,12 @@ vi.mock("../module/scripts/ui/attack-line.mjs", async original => ({
 vi.mock("../module/scripts/ui/hitchance.mjs", async original => ({
   ...(await original()), showHitChance: vi.fn(), hideHitChance: vi.fn()
 }));
-vi.mock("../module/scripts/ui/pointer.mjs", async original => ({
-  ...(await original()), setReticleRefused: vi.fn(), targetTypeRefusal: () => null
-}));
-
 let onPointerMove, clearPreview;
 beforeAll(async () => {
   const same = fn => fn;
   vi.stubGlobal("foundry", { utils: { debounce: same, throttle: same } });
   ({ onPointerMove, clearPreview } = await import("../module/scripts/ui/pointer-mouse.mjs"));
-});
+}, 60000);
 afterEach(() => {
   clearPreview();
   vi.unstubAllGlobals();

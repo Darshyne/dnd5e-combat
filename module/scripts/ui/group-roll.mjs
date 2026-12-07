@@ -14,7 +14,7 @@
  */
 
 import { MODULE_ID } from "../constants.mjs";
-import { ROLL_TYPES, normalizeRequest } from "../core/group-roll.mjs";
+import { normalizeRequest } from "../core/group-roll.mjs";
 import { requestOf, viewOf, toolLabel, testTitle } from "../adapter/group-roll.mjs";
 import { requestGroupRoll } from "../runtime/group-roll.mjs";
 import { openTracker } from "./group-roll-tracker.mjs";
@@ -27,6 +27,7 @@ import { loc, esc } from "../runtime/shared.mjs";
 /* -------------------------------------------- */
 
 /** Le dernier choix du MJ sur ce client, repris à l'ouverture suivante (sauf les personnages). */
+let savedVariant = null;
 let remembered = { type: "skill", key: "ath", dc: "", hideDc: false, mode: "normal", bonus: "", group: false };
 
 /** Ce qu'on peut lancer pour chaque type, trié par nom. */
@@ -40,14 +41,16 @@ function keyChoices(type) {
 }
 
 /** Les joueurs (non MJ) qui possèdent l'acteur. */
-const ownersOf = actor => game.users.filter(u => !u.isGM && actor.testUserPermission(u, "OWNER"));
+const ownersOf = actor => game.users.filter(u => !u.isGM && (u.character?.id === actor.id || actor.testUserPermission(u, "OWNER")));
 
 /** Les personnages proposés : le groupe de dnd5e, ceux des joueurs, puis ceux qu'on apporte (tokens sélectionnés…). */
 function candidates(extra=[]) {
   const out = new Map();
   const add = actor => { if ( actor?.system?.abilities && !out.has(actor.uuid) ) out.set(actor.uuid, actor); };
-  for ( const member of game.actors.party?.system?.members ?? [] ) add(member.actor ?? member);
-  for ( const user of game.users ) if ( !user.isGM ) add(user.character);
+  for ( const token of canvas.tokens?.placeables ?? [] ) add(token.actor);
+  for ( const actor of game.actors ) {
+    if ( actor.type === "character" && ownersOf(actor).length ) add(actor);
+  }
   for ( const actor of extra ) add(actor);
   return [...out.values()];
 }
@@ -61,23 +64,25 @@ const GroupRollApp = () => GroupRollClass ??= class GroupRollApp extends foundry
     super({ ...options, id: windowId });
     this.preset = preset.actors ?? [];
     const { ability=null, ...values } = preset.values ?? {};
-    this.values = { label: "", ...remembered, ...values };
+    this.values = { label: "", ...remembered, showCard: false, ...values };
     // §536: a non-default ability (`[[/check int ath]]`) is kept while the test stays the one that came with it.
     this.ability = ability ? { type: values.type, key: values.key, ability } : null;
-    const list = candidates(this.preset);
-    const online = list.filter(a => ownersOf(a).some(u => u.active));
-    const start = this.preset.length ? this.preset : (online.length ? online : list);
-    this.chosen = new Set(start.map(a => a.uuid));
+    this.chosen = new Set((this.preset.length ? this.preset : withSelection()).map(a => a.uuid));
+    this.multiple = false;
+    this.choices = [];
+    this.filters = { actors: "", rolls: "" };
+
   }
 
   static DEFAULT_OPTIONS = {
     classes: ["das-screen", "das-themed", "das-group-roll"],
     window: { icon: "fa-solid fa-dice-d20", resizable: true },
-    position: { width: 520, height: "auto" },
+    position: { width: 850, height: "auto" },
     actions: {
       send: GroupRollApp.#send,
       macro: GroupRollApp.#macro,
       tracker: () => openTracker(),
+      variant: GroupRollApp.#variant,
       pick: GroupRollApp.#pick
     }
   };
@@ -88,62 +93,96 @@ const GroupRollApp = () => GroupRollClass ??= class GroupRollApp extends foundry
 
   async _renderHTML() {
     const v = this.values;
-    // §397 : l'initiative se demande par le lancement du combat (ui/combat-launch.mjs), pas ici.
-    const types = ROLL_TYPES.filter(t => t !== "initiative").map(t => `<option value="${t}" ${v.type === t ? "selected" : ""}>${esc(loc(`JetGroupe.Type.${t}`))}</option>`).join("");
-    const keys = keyChoices(v.type);
-    if ( !keys.some(k => k.value === v.key) ) v.key = keys[0]?.value ?? "";
-    const keyOptions = keys.map(k => `<option value="${esc(k.value)}" ${v.key === k.value ? "selected" : ""}>${esc(k.label)}</option>`).join("");
+    const text = key => esc(loc("JetGroupe." + key));
+    const groups = ["save", "skill", "check", "tool", "Other"].map(type => {
+      const entries = type === "Other" ? [{ value: "init", kind: "initiative", label: loc("JetGroupe.Type.initiative") },
+        ...["concentration", "spellAttack", "rangedAttack"].map(kind => ({ value: kind, kind, label: loc("JetGroupe." + kind) }))] : keyChoices(type);
+
+      const rows = entries.map(({ value, label, kind = type }) => `<label class="check" data-search-row>
+        <input type="${this.multiple ? "checkbox" : "radio"}" name="test" data-type="${kind}" value="${esc(value)}" ${(this.multiple ? this.choices.some(c => c.type === kind && c.key === value) : v.type === kind && value === v.key) ? "checked" : ""}>${esc(label)}</label>`);
+      if ( type === "Other" ) {
+        const variant = this.ability ? " · " + esc(testTitle(this.ability)) : "";
+        rows.push(`<button type="button" data-search-row data-action="variant">${text("Variant")}${variant}</button>`);
+      }
+      return `<section><strong>${text(type === "Other" ? type : "Type." + type)}</strong>${rows.join("")}</section>`;
+    }).join("");
     const modes = ["advantage", "normal", "disadvantage"].map(m => `<label class="das-group-roll__mode">
       <input type="radio" name="mode" value="${m}" ${v.mode === m ? "checked" : ""}> ${esc(loc(`JetGroupe.Mode.${m}`))}</label>`).join("");
-    const people = candidates(this.preset).map(actor => {
+    const sorted = candidates(this.preset).sort((a, b) => Number(this.chosen.has(b.uuid)) - Number(this.chosen.has(a.uuid))
+      || a.name.localeCompare(b.name, game.i18n.lang));
+    const actorRow = actor => {
       const owners = ownersOf(actor);
       const online = owners.some(u => u.active);
       const who = owners.length ? owners.map(u => esc(u.name)).join(", ") : esc(loc("JetGroupe.SansJoueur"));
       const on = this.chosen.has(actor.uuid);
-      return `<label class="das-group-roll__actor${on ? " on" : ""}">
+      return `<label data-search-row class="das-group-roll__actor${on ? " on" : ""}">
         <input type="checkbox" data-uuid="${esc(actor.uuid)}" ${on ? "checked" : ""}>
         <img src="${esc(actor.img)}" alt="">
         <span class="name">${esc(actor.name)}<small><i class="fa-solid fa-circle ${online ? "online" : "offline"}"></i> ${who}</small></span>
       </label>`;
+    };
+    const people = ["pc", "npc"].map(side => {
+      const members = sorted.filter(actor => (actor.type === "character") === (side === "pc"));
+      return members.length ? `<section><strong>${text(side)}</strong>${members.map(actorRow).join("")}</section>` : "";
     }).join("");
     return `<form class="das-group-roll__body" autocomplete="off">
       <div class="das-group-roll__row">
         <label class="wide">${esc(loc("JetGroupe.Libelle"))}
           <input type="text" name="label" value="${esc(v.label)}"></label>
-      </div>
-      <div class="das-group-roll__row">
-        <label>${esc(loc("JetGroupe.TypeJet"))}<select name="type">${types}</select></label>
-        <label class="wide">${esc(loc(`JetGroupe.Cle.${v.type}`))}<select name="key">${keyOptions}</select></label>
-      </div>
-      <div class="das-group-roll__row">
-        <label>${esc(loc("JetGroupe.DD"))}<input type="number" name="dc" min="0" max="40" value="${esc(v.dc)}" placeholder="—"></label>
-        <label class="check"><input type="checkbox" name="hideDc" ${v.hideDc ? "checked" : ""}> ${esc(loc("JetGroupe.DDCache"))}</label>
-        <label>${esc(loc("JetGroupe.Bonus"))}<input type="number" name="bonus" min="-20" max="20" value="${esc(v.bonus)}" placeholder="0"></label>
+        <label>${text("DD")}<input type="number" name="dc" min="0" value="${esc(v.dc)}" placeholder="—"></label>
+        <label>${text("Bonus")}<input type="number" name="bonus" value="${esc(v.bonus)}" placeholder="0"></label>
       </div>
       <div class="das-group-roll__row modes">${modes}</div>
-      <label class="check"><input type="checkbox" name="group" ${v.group ? "checked" : ""}> ${esc(loc("JetGroupe.Groupe"))}</label>
-      <p class="das-muted">${esc(loc("JetGroupe.GroupeAide"))}</p>
-      <fieldset class="das-group-roll__actors">
-        <legend>${esc(loc("JetGroupe.Personnages"))}
-          <button type="button" class="das-link" data-action="pick" data-pick="online">${esc(loc("JetGroupe.Connectes"))}</button>
-          <button type="button" class="das-link" data-action="pick" data-pick="all">${esc(loc("JetGroupe.Tous"))}</button>
-          <button type="button" class="das-link" data-action="pick" data-pick="none">${esc(loc("JetGroupe.Aucun"))}</button>
-        </legend>
-        ${people || `<p class="das-muted">${esc(loc("JetGroupe.AucunPersonnage"))}</p>`}
-      </fieldset>
+      <div class="das-group-roll__columns">
+        <div><input type="search" data-filter="actors" aria-label="${text("FindActor")}" placeholder="${text("FindActor")}" value="${esc(this.filters.actors)}">
+          <div class="das-group-roll__row">
+            <button type="button" data-action="pick" data-pick="pcs">${text("PCs")}</button>
+            <button type="button" data-action="pick" data-pick="online">${text("OnlinePCs")}</button>
+          </div>
+          <div class="das-group-roll__scroll" data-list="actors">${people || text("AucunPersonnage")}</div></div>
+        <div><input type="search" data-filter="rolls" aria-label="${text("FindRoll")}" placeholder="${text("FindRoll")}" value="${esc(this.filters.rolls)}">
+          <label class="check"><input type="checkbox" name="multiple" ${this.multiple ? "checked" : ""}>${text("Multi")}</label>
+          <div class="das-group-roll__scroll" data-list="rolls">${groups}</div></div>
+        <div>
+          <label class="check"><input type="checkbox" name="showCard" ${v.showCard ? "checked" : ""}>${text("ShowCard")}</label>
+          <label class="check"><input type="checkbox" name="blind" ${v.blind ? "checked" : ""}>${text("Blind")}</label>
+          <label class="check"><input type="checkbox" name="showDc" ${v.hideDc ? "" : "checked"}>${text("ShowDC")}</label>
+          <label class="check"><input type="checkbox" name="group" ${v.group ? "checked" : ""}>${text("Groupe")}</label>
+          <label>${text("Criterion")}<select name="criterion" ${v.group ? "" : "disabled"}>
+            <option value="half">${text("Half")}</option><option value="mean" ${v.criterion === "mean" ? "selected" : ""}>${text("Mean")}</option></select></label>
+          <label class="check"><input type="checkbox" name="merge" ${v.merge ? "checked" : ""} ${v.group ? "" : "disabled"}>${text("Merge")}</label>
+          <label class="check"><input type="checkbox" name="reroll" ${v.reroll === false ? "" : "checked"}>${text("Reroll")}</label>
+        </div>
+      </div>
       <footer class="das-group-roll__foot">
         <button type="button" class="das-button ghost" data-action="tracker"><i class="fa-solid fa-list-check"></i>${esc(loc("JetGroupe.Suivi.Bouton"))}</button>
-        <button type="button" class="das-button ghost" data-action="macro" ${this.chosen.size ? "" : "disabled"}
+        <button type="button" class="das-button ghost" data-action="macro" ${this.chosen.size && (!this.multiple || this.choices.length) ? "" : "disabled"}
           data-tooltip="${esc(loc("JetGroupe.MacroAide"))}"><i class="fa-solid fa-code"></i>${esc(loc("JetGroupe.Macro"))}</button>
-        <button type="button" class="das-button" data-action="send" ${this.chosen.size ? "" : "disabled"}>
+        <button type="button" class="das-button" data-action="send" ${this.chosen.size && (!this.multiple || this.choices.length) ? "" : "disabled"}>
           <i class="fa-solid fa-dice-d20"></i>${esc(loc("JetGroupe.Demander", { count: this.chosen.size }))}</button>
       </footer>
     </form>`;
   }
 
   _replaceHTML(result, content) {
+    const scrollTop = content.scrollTop;
+    const offsets = new Map(Array.from(content.querySelectorAll("[data-list]"), list => [list.dataset.list, list.scrollTop]));
     content.innerHTML = result;
     const form = content.querySelector("form");
+    const filter = input => {
+      const key = input.dataset.filter;
+      this.filters[key] = input.value;
+      const list = form.querySelector(`[data-list="${key}"]`);
+      const term = input.value.trim().toLocaleLowerCase();
+      for ( const row of list.querySelectorAll("[data-search-row]") ) row.hidden = !row.textContent.toLocaleLowerCase().includes(term);
+      for ( const section of list.querySelectorAll("section") ) section.hidden = !section.querySelector("[data-search-row]:not([hidden])");
+    };
+    for ( const input of form.querySelectorAll("[data-filter]") ) {
+      filter(input);
+      input.addEventListener("input", () => filter(input));
+    }
+    for ( const list of form.querySelectorAll("[data-list]") ) list.scrollTop = offsets.get(list.dataset.list) ?? 0;
+    content.scrollTop = scrollTop;
     form.addEventListener("submit", event => event.preventDefault());
     form.addEventListener("change", event => {
       const input = event.target;
@@ -151,9 +190,29 @@ const GroupRollApp = () => GroupRollClass ??= class GroupRollApp extends foundry
         if ( input.checked ) this.chosen.add(input.dataset.uuid);
         else this.chosen.delete(input.dataset.uuid);
       }
+      if ( input.name === "group" ) {
+        form.elements.merge.disabled = !input.checked;
+        form.elements.criterion.disabled = !input.checked;
+      }
+      if ( input.name === "multiple" ) {
+        this.multiple = input.checked;
+        this.choices = [{ type: this.values.type, key: this.values.key, ability: this.ability?.ability }];
+      }
+      if ( input.name === "test" ) {
+        if ( this.multiple ) {
+          this.choices = this.choices.filter(c => c.type !== input.dataset.type || c.key !== input.value);
+          if ( input.checked ) this.choices.push({ type: input.dataset.type, key: input.value });
+        }
+        this.values.type = input.dataset.type;
+        this.values.key = input.value;
+        this.ability = null;
+        form.querySelector('[data-action="variant"]').textContent = loc("JetGroupe.Variant");
+        const disabled = !this.chosen.size || (this.multiple && !this.choices.length);
+        for ( const action of ["macro", "send"] ) form.querySelector(`[data-action="${action}"]`).disabled = disabled;
+      }
       this.#read(form);
       // Le type change la liste de ce qu'on lance ; une case cochée change le compte du bouton.
-      if ( (input.name === "type") || input.dataset.uuid ) this.render();
+      if ( (input.name === "multiple") || input.dataset.uuid ) this.render();
     });
   }
 
@@ -161,15 +220,41 @@ const GroupRollApp = () => GroupRollClass ??= class GroupRollApp extends foundry
   #read(form) {
     const f = form.elements;
     Object.assign(this.values, {
-      label: f.label.value, type: f.type.value, key: f.key.value, dc: f.dc.value, hideDc: f.hideDc.checked, bonus: f.bonus.value,
+      showCard: f.showCard.checked, blind: f.blind.checked, label: f.label.value, dc: f.dc.value, criterion: f.criterion.value, merge: f.merge.checked, reroll: f.reroll.checked, hideDc: !f.showDc.checked, bonus: f.bonus.value,
       mode: form.querySelector("input[name=mode]:checked")?.value ?? "normal", group: f.group.checked
     });
   }
 
+  static async #variant() {
+    this.#read(this.element.querySelector("form"));
+    const field = (type, key) => `<label>${esc(loc("JetGroupe.Type." + type))}<select name="${type}">${keyChoices(type).map(entry =>
+      `<option value="${esc(entry.value)}" ${entry.value === key ? "selected" : ""}>${esc(entry.label)}</option>`).join("")}</select></label>`;
+    const choice = await foundry.applications.api.DialogV2.prompt({
+      window: { title: loc("JetGroupe.Variant") },
+      content: field("check", savedVariant?.ability) + field("skill", savedVariant?.key)
+        + `<label><input type="checkbox" name="remember" ${savedVariant ? "checked" : ""}>${esc(loc("JetGroupe.Remember"))}</label>`,
+      rejectClose: false, ok: { callback: (_, button) => {
+        const f = button.form.elements;
+        return { key: f.skill.value, ability: f.check.value, remember: f.remember.checked };
+      } }
+    });
+    if ( !choice ) return;
+    this.values.type = "skill";
+    this.values.key = choice.key;
+    this.ability = { type: "skill", key: choice.key, ability: choice.ability };
+    if ( this.multiple ) {
+      this.choices = this.choices.filter(c => c.type !== "skill" || c.key !== choice.key);
+      this.choices.push(this.ability);
+    }
+    savedVariant = choice.remember ? this.ability : null;
+    this.render();
+  }
+
   static #pick(event, target) {
     const list = candidates(this.preset);
-    const which = target.dataset.pick;
-    this.chosen = new Set(list.filter(a => (which === "all") || ((which === "online") && ownersOf(a).some(u => u.active))).map(a => a.uuid));
+    const onlineOnly = target.dataset.pick === "online";
+    this.chosen = new Set(list.filter(actor => actor.type === "character"
+      && (!onlineOnly || ownersOf(actor).some(user => user.active))).map(actor => actor.uuid));
     this.#read(this.element.querySelector("form"));
     this.render();
   }
@@ -178,7 +263,7 @@ const GroupRollApp = () => GroupRollClass ??= class GroupRollApp extends foundry
   #request() {
     this.#read(this.element.querySelector("form"));
     const v = this.values;
-    return { actors: [...this.chosen], type: v.type, key: v.key, dc: v.dc, hideDc: v.hideDc, bonus: v.bonus, label: v.label, group: v.group,
+    return { actors: [...this.chosen], type: v.type, key: v.key, ability: this.ability?.ability, showCard: v.showCard, blind: v.blind, ...(this.multiple ? { ...this.choices[0], choices: this.choices } : {}), criterion: v.criterion, merge: v.merge, reroll: v.reroll, dc: v.dc, hideDc: v.hideDc, bonus: v.bonus, label: v.label, group: v.group,
       advantage: v.mode === "advantage", disadvantage: v.mode === "disadvantage" };
   }
 
@@ -206,17 +291,15 @@ const GroupRollApp = () => GroupRollClass ??= class GroupRollApp extends foundry
   }
 
   static async #send() {
-    this.#read(this.element.querySelector("form"));
-    const v = this.values;
-    const actors = [...this.chosen].map(uuid => fromUuidSync(uuid)).filter(Boolean);
-    if ( !actors.length ) return;
-    const { label, ...kept } = v;   // le libellé ne se garde pas d'une demande à l'autre
+    if ( this.sending ) return;
+    this.sending = true;
+    const input = this.#request();
+    if ( !input.actors.length ) { this.sending = false; return; }
+    const { label, ...kept } = this.values;
     remembered = kept;
     this.close();
     try {
-      const ability = ((this.ability?.type === v.type) && (this.ability?.key === v.key)) ? this.ability.ability : null;
-      await requestGroupRoll({ actors, type: v.type, key: v.key, ability, dc: v.dc, hideDc: v.hideDc, bonus: v.bonus, label: v.label, group: v.group,
-        advantage: v.mode === "advantage", disadvantage: v.mode === "disadvantage" });
+      await requestGroupRoll(input);
     } catch(err) {
       console.error(err);
       ui.notifications.error(loc("JetGroupe.Erreur"));
@@ -254,12 +337,28 @@ export function groupRollEntry(target) {
 /*  Carte                                       */
 /* -------------------------------------------- */
 
+function groupCardMembers(root, entries) {
+  const list = root.querySelector(".targets ul");
+  if ( !list ) return;
+  list.querySelectorAll(".das-group-roll__side").forEach(header => header.remove());
+  const rows = new Map([...list.querySelectorAll("li[data-uuid]")].map(row => [row.dataset.uuid, row]));
+  for ( const side of ["pc", "npc"] ) {
+    const members = entries.filter(entry => entry.side === side && rows.has(entry.uuid));
+    if ( !members.length ) continue;
+    const header = document.createElement("li");
+    header.className = "das-group-roll__side roboto-condensed-upper";
+    header.textContent = loc("JetGroupe." + side);
+    list.append(header, ...members.map(entry => rows.get(entry.uuid)));
+  }
+}
+
 function onRenderCard(message, html) {
   if ( !requestOf(message) ) return;
   const view = viewOf(message);
   const root = html instanceof HTMLElement ? html : html?.[0];
   if ( !view || !root ) return;
   root.classList.add("das-group-roll-card");
+  groupCardMembers(root, view.entries);
   const gm = game.user.isGM;
   const { request } = view;
   const lines = [];
@@ -267,6 +366,10 @@ function onRenderCard(message, html) {
   if ( request.dc !== null ) {
     const dc = (request.hideDc && !gm) ? loc("JetGroupe.CarteDDCache") : loc(request.hideDc ? "JetGroupe.CarteDDCacheMJ" : "JetGroupe.CarteDD", { dc: request.dc });
     lines.push(`<p class="das-group-roll__dc">${esc(dc)}</p>`);
+  }
+  if ( request.blind && !gm ) {
+    root.querySelectorAll(".targets .status:not(:has(button)), .das-group-roll__verdict").forEach(element => element.remove());
+    return;
   }
   const tags = [];
   if ( request.advantage ) tags.push(loc("JetGroupe.Mode.advantage"));

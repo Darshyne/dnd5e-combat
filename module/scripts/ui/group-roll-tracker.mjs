@@ -24,6 +24,13 @@ const DONE_KEEP_MS = 6000;
 /** Les demandes retirées à la main, sur ce client. */
 const dismissed = new Set();
 
+function cohortText(cohort) {
+  const values = [loc("JetGroupe." + cohort.side)];
+  if ( cohort.average !== null ) values.push(loc("JetGroupe.Average") + " " + new Intl.NumberFormat(game.i18n.lang, { maximumFractionDigits: 2 }).format(cohort.average));
+  if ( cohort.success !== null ) values.push(loc(cohort.success ? "JetGroupe.Pass" : "JetGroupe.Fail"));
+  return values.join(" · ");
+}
+
 const AID_KEYS = { guidance: "JetGroupe.Suivi.AideAssistance", inspiration: "JetGroupe.Suivi.AideInspiration", help: "JetGroupe.Suivi.AideSoutien" };
 
 /** Le moment où une demande a été achevée (son dernier jet), ou null tant qu'elle ne l'est pas. */
@@ -88,6 +95,7 @@ const TrackerApp = () => TrackerClass ??= class GroupRollTracker extends foundry
     return `<article class="das-tracker__person ${rolled ? "rolled" : "waiting"} ${outcome}">
       <img class="das-tracker__portrait" src="${esc(entry.img ?? "icons/svg/mystery-man.svg")}" alt="">
       <strong class="das-tracker__name">${esc(entry.name)}</strong>
+      ${entry.choice ? `<small>${esc(testTitle(entry.choice))}</small>` : ""}
       <small class="das-tracker__player"><i class="fa-solid fa-circle ${online ? "online" : "offline"}"></i> ${who}</small>
       ${d20Svg(rolled || entry.deciding ? (entry.d20 ?? "") : "?", !rolled)}
       <div class="das-tracker__total">${rolled ? esc(entry.total)
@@ -105,7 +113,8 @@ const TrackerApp = () => TrackerClass ??= class GroupRollTracker extends foundry
     const r = view.request;
     const dc = (r.dc === null) ? "" : `<span class="das-tracker__dc">${esc(loc(r.hideDc ? "JetGroupe.CarteDDCacheMJ" : "JetGroupe.CarteDD", { dc: r.dc }))}</span>`;
     let verdict = "";
-    if ( view.success !== null ) {
+    if ( view.cohorts ) verdict = view.cohorts.map(c => `<p class="das-tracker__ribbon">${esc(cohortText(c))}</p>`).join("");
+    else if ( view.success !== null ) {
       const key = r.group ? (view.success ? "VerdictGroupeReussi" : "VerdictGroupeRate") : (view.success ? "VerdictReussi" : "VerdictRate");
       verdict = `<p class="das-tracker__ribbon ${view.success ? "success" : "failure"}">${esc(loc(`JetGroupe.${key}`,
         { successes: view.successes, count: view.entries.length }))}</p>`;
@@ -114,7 +123,7 @@ const TrackerApp = () => TrackerClass ??= class GroupRollTracker extends foundry
     return `<section class="das-tracker__request${view.done ? " done" : ""}">
       <header>
         ${r.label ? `<p class="das-tracker__label">${esc(r.label)}</p>` : ""}
-        <h3>${esc(testTitle(r))}</h3>
+        <h3>${esc(r.choices?.length > 1 ? r.choices.map(testTitle).join(" / ") : testTitle(r))}</h3>
         <p class="das-tracker__meta">${dc}${r.group ? `<span>${esc(loc("JetGroupe.CarteGroupe"))}</span>` : ""}
           <span>${esc(loc("JetGroupe.Suivi.Compte", { rolled: view.rolled, count: view.entries.length }))}</span></p>
         <button type="button" class="das-tracker__dismiss" data-action="dismiss" data-card="${esc(view.id)}"

@@ -30,6 +30,9 @@ export function abilityOf(request, actor=null) {
   if ( (request.type === "check") || (request.type === "save") ) return request.key;
   // §397 : l'initiative se lance avec la caractéristique de la fiche (Dextérité par défaut).
   if ( request.type === "initiative" ) return actor?.system?.attributes?.init?.ability || CONFIG.DND5E.defaultAbilities?.initiative || "dex";
+  if ( request.type === "concentration" ) return actor?.system?.attributes?.concentration?.ability || "con";
+  if ( request.type === "spellAttack" ) return actor?.system?.attributes?.spellcasting || "int";
+  if ( request.type === "rangedAttack" ) return "dex";
   if ( request.ability ) return request.ability;
   if ( request.type === "skill" ) return actor?.system?.skills?.[request.key]?.ability ?? CONFIG.DND5E.skills?.[request.key]?.ability ?? "";
   return actor?.system?.tools?.[request.key]?.ability ?? CONFIG.DND5E.tools?.[request.key]?.ability ?? "int";
@@ -38,6 +41,7 @@ export function abilityOf(request, actor=null) {
 /** Le titre du test, dans les mots de dnd5e : « Test de Sagesse (Perspicacité) », « Sauvegarde de Force »… */
 export function testTitle(request) {
   const ability = abilityLabel(abilityOf(request));
+  if ( ["spellAttack", "rangedAttack", "concentration"].includes(request.type) ) return game.i18n.localize("DND5ECOMBAT.JetGroupe." + request.type);
   switch ( request.type ) {
     case "check": return game.i18n.format("DND5E.AbilityPromptTitle", { ability });
     case "save": return game.i18n.format("DND5E.SavePromptTitle", { ability });
@@ -49,6 +53,7 @@ export function testTitle(request) {
 
 /** Le nom court de ce qu'on lance : la compétence, l'outil ou la caractéristique. */
 export function keyLabel(request) {
+  if ( ["spellAttack", "rangedAttack", "concentration"].includes(request.type) ) return testTitle(request);
   if ( request.type === "skill" ) return skillLabel(request.key);
   if ( request.type === "tool" ) return toolLabel(request.key);
   if ( request.type === "initiative" ) return game.i18n.localize("DND5E.Initiative");
@@ -96,13 +101,13 @@ export function rollArguments(request, { requestId, actor, showDc=true, extra={}
   // (runtime/group-roll.mjs), pas par runtime/roll-bonus.mjs.
   config.rolls = [{ ...(request.bonus ? { parts: [String(request.bonus)] } : {}), options: { [MODULE_ID]: { groupRoll: requestId } } }];
   const flavor = request.label ? `${request.label} — ${testTitle(request)}` : testTitle(request);
-  const message = { data: {
+  const message = { ...(request.blind ? { rollMode: "blindroll" } : {}), data: {
     flavor,
     // `flags` : ce qu'une interface ajoute au message du jet (Combat UI : `dice-so-nice.skip`, ses dés remplacent ceux de Dice So Nice).
     // `groupRollPending` : le test n'est pas conclu tant que les dés d'après le jet (Inspiration bardique…) ne sont pas tranchés
     // (runtime/group-roll.mjs `bonusAfterRoll` le lève) — la carte, le verdict du groupe et le suivi du MJ attendent.
     flags: { ...flags, [MODULE_ID]: { groupRollResult: requestId, groupRollActor: actor.uuid, groupRollAids: extra.aids ?? [],
-      groupRollForced: extra.mode ?? null, groupRollPending: true } }
+      groupRollChoice: { type: request.type, key: request.key, ability: request.ability }, groupRollForced: extra.mode ?? null, groupRollPending: !request.blind } }
   } };
   return [config, message];
 }
@@ -152,7 +157,17 @@ export function systemModeOf(actor, request) {
 /** La méthode de jet de dnd5e pour ce type. */
 export function rollMethodOf(actor, type) {
   if ( type === "initiative" ) return actor?.getInitiativeRollConfig ? (config, dialog, message) => rollInitiativeOf(actor, config, dialog, message) : null;
-  const name = { check: "rollAbilityCheck", save: "rollSavingThrow", skill: "rollSkill", tool: "rollToolCheck" }[type];
+  if ( type === "spellAttack" || type === "rangedAttack" ) return (config, dialog, message) => {
+    const ability = abilityOf({ type }, actor);
+    const bonus = actor.system.bonuses?.[type === "spellAttack" ? "rsak" : "rwak"]?.attack;
+    const extra = config.rolls[0];
+    const parts = [String(actor.system.abilities[ability]?.mod ?? 0), String(actor.system.attributes.prof ?? 0), ...(bonus ? [bonus] : []), ...(extra.parts ?? [])];
+    return CONFIG.Dice.D20Roll.build({ evaluate: true, subject: actor, rolls: [{ parts, data: actor.getRollData(),
+      options: { ...extra.options, advantage: config.advantage, disadvantage: config.disadvantage, targetValue: config.target } }] },
+      { configure: dialog.configure, options: { title: testTitle({ type }) } },
+      { ...message, create: true, data: { ...message.data, speaker: ChatMessage.implementation.getSpeaker({ actor }) } });
+  };
+  const name = { concentration: "rollConcentration", check: "rollAbilityCheck", save: "rollSavingThrow", skill: "rollSkill", tool: "rollToolCheck" }[type];
   return actor?.[name]?.bind(actor) ?? null;
 }
 
@@ -174,7 +189,7 @@ async function rollInitiativeOf(actor, config, dialog, message) {
   return CONFIG.Dice.D20Roll.build(
     { evaluate: true, hookNames: ["initiativeDialog", "abilityCheck", "d20Test"], rolls: [rollConfig], subject: actor },
     { configure: !!dialog?.configure, options: { title: game.i18n.localize("DND5E.InitiativeRoll") } },
-    { create: true, rollMode: CONFIG.Dice.BasicRoll.getMessageMode?.(),
+    { create: true, rollMode: message?.rollMode ?? CONFIG.Dice.BasicRoll.getMessageMode?.(),
       data: { ...(message?.data ?? {}), speaker: ChatMessage.implementation.getSpeaker({ actor }) } }
   );
 }
@@ -246,10 +261,13 @@ export function breakdownOf(actor, request) {
 
   let source = null;
   if ( request.type === "check" ) source = system.abilities[ability]?.check;
-  else if ( request.type === "save" ) source = system.abilities[ability]?.save;
+  else if ( request.type === "save" || request.type === "concentration" ) source = system.abilities[ability]?.save;
   else if ( request.type === "skill" ) source = system.skills?.[request.key];
   else if ( request.type === "initiative" ) source = system.attributes?.init;
   else source = system.tools?.[request.key];
+  if ( request.type === "spellAttack" || request.type === "rangedAttack" ) {
+    tiles.push({ kind: "proficiency", label: keyLabel(request), value: signed(Number(system.attributes.prof ?? 0)) });
+  }
   const prof = source?.prof;
   if ( prof && (Number(prof.multiplier) > 0) && (Number(prof.flat) !== 0) ) {
     tiles.push({ kind: "proficiency", label: keyLabel(request), value: signed(Number(prof.flat)), multiplier: Number(prof.multiplier) });
@@ -325,7 +343,8 @@ export function viewOf(message) {
     const deciding = result?.getFlag?.(MODULE_ID, "groupRollPending") === true;
     const total = (Number.isFinite(roll?.total) && !deciding) ? roll.total + (Number(bonus?.total) || 0) : null;
     // Ce que le jet a eu : Avantage / Désavantage (D20Roll#hasAdvantage, dice/d20-roll.mjs), aides accordées, mode forcé.
-    return { uuid: t.actor, actor, name: actor?.name ?? "?", img: actor?.img ?? null, user: t.user?.id ?? null, total,
+    return { uuid: t.actor, side: actor?.type === "character" ? "pc" : "npc", actor, name: actor?.name ?? "?", img: actor?.img ?? null, user: t.user?.id ?? null, total,
+      choice: result?.getFlag?.(MODULE_ID, "groupRollChoice") ?? null,
       d20: roll?.d20?.total ?? null, message: result?.id ?? null,
       advantage: !!roll?.hasAdvantage, disadvantage: !!roll?.hasDisadvantage,
       aids: [...(result?.getFlag?.(MODULE_ID, "groupRollAids") ?? []), ...(bonus?.parts ?? []).filter(p => p.helper)],

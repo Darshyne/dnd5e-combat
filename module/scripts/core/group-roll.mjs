@@ -7,7 +7,7 @@
  * Pur : aucune dépendance à Foundry.
  */
 
-export const ROLL_TYPES = Object.freeze(["check", "save", "skill", "tool", "initiative"]);
+export const ROLL_TYPES = Object.freeze(["check", "save", "skill", "tool", "initiative", "concentration", "spellAttack", "rangedAttack"]);
 
 /** §397 : la clé d'une demande d'initiative (le jet d'initiative de la fiche, sa caractéristique comprise). */
 export const INITIATIVE_KEY = "init";
@@ -45,6 +45,15 @@ export function normalizeRequest(input={}) {
   const ability = ((type === "skill") || (type === "tool")) && input.ability ? String(input.ability) : null;
   return {
     request: {
+      ...(input.showCard === true ? { showCard: true } : {}),
+      ...(input.blind ? { blind: true } : {}),
+      ...(Array.isArray(input.choices) && input.choices.length > 1 ? { choices: input.choices.flatMap(choice => {
+        if ( !choice || !ROLL_TYPES.includes(choice.type) || !choice.key ) return [];
+        return [{ type: choice.type, key: String(choice.key), ability: choice.ability ? String(choice.ability) : null }];
+      }) } : {}),
+      ...(input.group && input.criterion === "mean" && !initiative ? { criterion: "mean" } : {}),
+      ...(input.group && input.merge && !initiative ? { merge: true } : {}),
+      ...(input.reroll === false ? { reroll: false } : {}),
       type, key, ability, dc, hideDc: (dc !== null) && !!input.hideDc, advantage, disadvantage, bonus,
       label: String(input.label ?? "").trim().slice(0, 120), group: !initiative && !!input.group,
       ...(initiative ? { combat: input.combat ? String(input.combat) : null } : {})
@@ -91,7 +100,27 @@ export function tally(request, entries) {
     else if ( failures > 0 ) success = false;
     else if ( done ) success = true;
   }
-  return { entries: out, rolled, waiting, successes, failures, done, success };
+  const cohorts = [];
+  if ( request.group && (request.criterion === "mean" || out.some(e => e.side)) ) {
+    for ( const side of (request.merge || !out.some(e => e.side)) ? ["combined"] : ["pc", "npc"] ) {
+      const members = out.filter(e => side === "combined" || e.side === side);
+      if ( !members.length ) continue;
+      const results = members.filter(e => e.status === "rolled");
+      const passed = results.filter(e => e.success === true).length;
+      const needed = Math.ceil(members.length / 2);
+      let verdict = null;
+      const sum = results.reduce((total, entry) => total + entry.total, 0);
+      if ( request.criterion === "mean" ) {
+        if ( dc !== null && results.length === members.length ) verdict = sum >= dc * members.length;
+      }
+      else if ( dc !== null && passed >= needed ) verdict = true;
+      else if ( dc !== null && passed + members.length - results.length < needed ) verdict = false;
+      cohorts.push({ side, count: members.length, successes: passed, success: verdict,
+        average: results.length ? sum / results.length : null });
+    }
+    success = cohorts.length === 1 ? cohorts[0].success : null;
+  }
+  return { entries: out, rolled, waiting, successes, failures, done, success, ...(cohorts.length ? { cohorts } : {}) };
 }
 
 /**
@@ -100,11 +129,18 @@ export function tally(request, entries) {
  * @param {{gm: boolean}} viewer
  */
 export function visibleTo(view, { gm }) {
-  if ( gm || !view?.request?.hideDc ) return view;
+  if ( gm || !view ) return view;
+  if ( view.request?.blind ) {
+    return { ...view, request: { ...view.request, dc: view.request.hideDc ? null : view.request.dc },
+      entries: view.entries.map(e => ({ uuid: e.uuid, name: e.name, status: e.status, total: null, success: null })),
+      cohorts: [], successes: null, failures: null, success: null };
+  }
+  if ( !view.request?.hideDc ) return view;
   return {
     ...view,
     request: { ...view.request, dc: null },
     entries: view.entries.map(e => ({ ...e, success: null })),
+    ...(view.cohorts ? { cohorts: view.cohorts.map(c => ({ ...c, successes: null, success: null })) } : {}),
     successes: null, failures: null, success: null
   };
 }

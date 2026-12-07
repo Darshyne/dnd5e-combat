@@ -727,6 +727,10 @@ body[data-dnd5e-combat-cursor="invalid"] #board { cursor: url("../assets/cursors
 .das-group-roll__actor .online { color: var(--das-ok); font-size: 0.6em; }
 .das-group-roll__actor .offline { color: var(--das-muted); font-size: 0.6em; opacity: 0.5; }
 .das-group-roll__foot { display: flex; justify-content: flex-end; padding-top: 0.4em; border-top: 1px solid var(--das-line); }
+.das-roll-choice .form-footer { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.das-roll-choice .form-footer button { flex: 1 1 9rem; display: flex; flex-direction: column; height: auto; padding: 0.75rem; white-space: normal; }
+.das-roll-choice .form-footer button strong { font-size: 1.4em; }
+.das-roll-choice .form-footer button small { font-size: 0.8em; color: var(--das-muted); }
 .das-group-roll-card .das-group-roll__head { margin-bottom: 0.3em; }
 .das-group-roll-card .das-group-roll__head p { margin: 0.1em 0; }
 .das-group-roll-card .das-group-roll__label { font-weight: bold; font-size: 1.1em; }
@@ -1221,3 +1225,9 @@ dialog.dnd5e2.dialog.das-themed > .window-header .window-title { visibility: vis
 .das-effect-applier__last { flex: 1; font-size: 0.88em; color: var(--das-muted); }
 .das-effect-applier__foot .das-button { width: auto; }
 .das-effect-applier__foot .das-button i { margin-right: 0.4em; }
+
+.das-group-roll__columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr); gap: 1rem; }
+.das-group-roll__columns > div { display: flex; flex-direction: column; gap: .45rem; }
+.das-group-roll__scroll { max-height: 48vh; overflow-y: auto; }
+.das-group-roll__scroll section + section { margin-top: .65rem; }
+.das-group-roll__columns [hidden] { display: none !important; }

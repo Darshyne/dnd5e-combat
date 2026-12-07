@@ -25,7 +25,7 @@ import { MODULE_ID } from "../constants.mjs";
 import { fromTrusted } from "../core/requests.mjs";
 import { normalizeRequest, visibleTo } from "../core/group-roll.mjs";
 import {
-  GROUP_FLAG, GROUP_HANDLER, rollArguments, rollMethodOf, canRoll, testTitle, keyLabel, breakdownOf, requestOf, viewOf, systemModeOf,
+  GROUP_FLAG, GROUP_HANDLER, rollArguments, rollMethodOf, canRoll, testTitle, keyLabel, abilityOf, breakdownOf, requestOf, viewOf, systemModeOf,
   CLOSED_FLAG, isClosed
 } from "../adapter/group-roll.mjs";
 import { rollerFor } from "../adapter/concentration.mjs";
@@ -36,7 +36,7 @@ import { offerHeroicD20 } from "./heroic.mjs";
 import { requestSkillAid } from "./skill-aid.mjs";
 import { levelAtLeast } from "./levels.mjs";
 import { route } from "./router.mjs";
-import { log, loc, sleep, isExecutor } from "./shared.mjs";
+import { log, loc, esc, sleep, isExecutor } from "./shared.mjs";
 import { markAwaiting } from "../adapter/awaiting.mjs";
 import { tokenArt } from "../adapter/token-art.mjs";
 
@@ -55,6 +55,7 @@ const announced = new Set();
  * la carte, un autre propriétaire a lancé), la fenêtre se ferme sans relancer — vu en jeu le 2026-10-24 : deux jets pour une même ligne.
  */
 const open = new Map();
+const prompts = new Map();
 const openKey = (messageId, actorUuid) => `${messageId}|${actorUuid}`;
 
 /* -------------------------------------------- */
@@ -87,7 +88,7 @@ export async function requestGroupRoll({ actors, ...input }={}) {
   const list = actorsOf(actors).filter(a => canRoll(a, request));
   if ( !list.length ) throw new Error(`${MODULE_ID} | group roll: no character can make this roll`);
 
-  const { message, targets, promise } = await postRequestCard(list, request);
+  const { message, targets, promise } = await postRequestCard(list, request, { gmOnly: !request.showCard });
 
   // Les joueurs en parallèle ; ce client lance pour les autres, sans fenêtre.
   for ( const [i, actor] of list.entries() ) {
@@ -102,11 +103,12 @@ export async function requestGroupRoll({ actors, ...input }={}) {
  * Posts dnd5e's request card for these actors and keeps its final-tally promise on this client.
  * @returns {Promise<{message: ChatMessage, targets: object[], promise: Promise<object>}>}
  */
-async function postRequestCard(list, request) {
+async function postRequestCard(list, request, { gmOnly=false }={}) {
   const targets = list.map(actor => ({ actor: actor.uuid, user: rollerFor(actor) }));
   const title = testTitle(request);
   const message = await ChatMessage.implementation.create({
     type: "request",
+    ...(gmOnly ? { whisper: game.users.filter(user => user.isGM).map(user => user.id) } : {}),
     speaker: { alias: title },
     content: "",
     system: { handler: GROUP_HANDLER, button: { icon: "fa-solid fa-dice-d20", label: keyLabel(request) }, targets },
@@ -143,7 +145,7 @@ export async function requestOwnRoll({ actors, ...input }={}) {
 function askPlayer(userId, message, actor) {
   const seconds = answerSeconds();
   // Sans limite côté joueur : la requête attend une heure (il peut aussi lancer plus tard depuis la carte).
-  const timeout = (seconds ? seconds + 30 : 3600) * 1000;
+  const timeout = (requestOf(message)?.choices?.length > 1 ? 3600 : seconds ? seconds + 30 : 3600) * 1000;
   game.users.get(userId).query(GROUP_ROLL_QUERY, { request: message.id, actor: actor.uuid }, { timeout })
     .then(answer => {
       if ( answer === "cancelled" ) log(`group roll: ${actor.name}'s player closed the roll window (the card button stays)`);
@@ -167,8 +169,23 @@ function resultOf(message, actor) {
  * @param {{configure?: boolean, advantage?: boolean, disadvantage?: boolean}} [options]
  * @returns {Promise<ChatMessage|true|null>}  Le message du jet (true s'il n'est pas lisible), ou null (fenêtre fermée).
  */
-async function rollFor(message, actor, { configure=false, advantage=false, disadvantage=false, mode=null, aids=[], flags={}, deferBonus=false }={}) {
-  const request = requestOf(message);
+function optionsFor(request, actor) {
+  return (request.choices ?? []).map(choice => {
+    const option = { ...request, ...choice };
+    const breakdown = breakdownOf(actor, option);
+    const score = breakdown.filter(tile => !tile.reserve).reduce((sum, tile) => sum + (Number(tile.value) || 0), 0);
+    const multiplier = breakdown.find(tile => tile.kind === "proficiency")?.multiplier ?? 0;
+    const ability = abilityOf(option, actor);
+    const label = option.type === "skill"
+      ? `${keyLabel(option)} (${game.i18n.localize(CONFIG.DND5E.abilities[ability]?.label ?? ability)})`
+      : testTitle(option);
+    return { option, score, multiplier, label };
+  }).sort((a, b) => b.score - a.score);
+}
+
+async function rollFor(message, actor, { selected=null, configure=false, advantage=false, disadvantage=false, mode=null, aids=[], flags={}, deferBonus=false }={}) {
+  const base = requestOf(message);
+  const request = selected ?? optionsFor(base, actor)[0]?.option ?? base;
   const method = rollMethodOf(actor, request?.type);
   if ( !method ) return null;
   const [config, messageConfig] = rollArguments(request, { requestId: message.id, actor, showDc: !request.hideDc,
@@ -202,11 +219,11 @@ async function bonusAfterRoll(message, actor, posted) {
 
 async function decideBonus(message, actor, posted) {
   const none = { added: 0, parts: [] };
-  const request = requestOf(message);
+  const request = { ...requestOf(message), ...posted.getFlag(MODULE_ID, "groupRollChoice") };
   const roll = posted?.rolls?.[0];
   if ( !request || !Number.isFinite(roll?.total) || posted.getFlag(MODULE_ID, "groupRollBonus") ) return none;
   // §397 : l'initiative n'a pas de DD — aucun dé « après avoir vu le jet » n'est proposé (le jet donne l'ordre du tour, rien d'autre).
-  if ( request.type === "initiative" ) return none;
+  if ( request.type === "initiative" || request.blind ) return none;
   const dc = request.dc;
   const shownDc = request.hideDc ? null : dc;
   const what = keyLabel(request);
@@ -214,14 +231,14 @@ async function decideBonus(message, actor, posted) {
   let added = 0;
   // §282 : l'Inspiration héroïque d'abord, avant l'issue — un d20 relancé ; ce qui change (en plus ou en moins) compte dans la demande.
   // DD caché : l'issue est connue du moteur, pas dite au joueur.
-  const heroic = await offerHeroicD20(actor, { roll, what: (request.type === "save") ? testTitle(request) : what, needed: shownDc,
+  const heroic = request.reroll !== false && await offerHeroicD20(actor, { roll, what: (request.type === "save") ? testTitle(request) : what, needed: shownDc,
     failed: (dc === null) ? null : (roll.total < dc) });
   if ( heroic?.delta ) { added += heroic.delta; parts.push({ kind: "heroic", value: heroic.delta, img: actor.img ?? null }); }
   if ( (dc !== null) && ((roll.total + added) >= dc) ) return finish();
   // Hors combat, le joueur a le temps de lire : le délai de la demande (au moins 20 s), pas celui des fenêtres de combat (10 s — vu par
   // l'utilisateur : la question se refermait avant qu'il puisse s'en servir).
   const seconds = Math.max(20, answerSeconds() || 60);
-  if ( request.type !== "save" ) {
+  if ( ["check", "skill", "tool"].includes(request.type) ) {
     const n = await offerRollBonus(actor, { kind: "check", what, total: roll.total + added, needed: shownDc,
       skill: request.type === "skill" ? request.key : null, d20: heroic?.kept ?? keptD20(roll), seconds });
     if ( n ) { added += n; parts.push({ kind: "feature", value: n }); }
@@ -264,6 +281,15 @@ async function untilApplied(test, ms=10000) {
  * @returns {Promise<"rolled"|"cancelled">}
  */
 export async function promptGroupRoll(message, actor) {
+  const key = openKey(message?.id, actor?.uuid);
+  if ( prompts.has(key) ) return prompts.get(key);
+  const task = Promise.resolve().then(() => queueGroupRoll(message, actor));
+  prompts.set(key, task);
+  try { return await task; }
+  finally { prompts.delete(key); }
+}
+
+async function queueGroupRoll(message, actor) {
   if ( isClosed(game.messages.get(message?.id) ?? message) ) return "cancelled";
   if ( !requestOf(message) || !actor || resultOf(message, actor) ) return promptGroupRollNow(message, actor);
   // §381 : la table voit qu'on attend ce jet (sablier au-dessus du token) jusqu'à ce qu'il parte, soit pris ailleurs ou expire.
@@ -285,7 +311,7 @@ export async function promptGroupRoll(message, actor) {
 }
 
 async function promptGroupRollNow(message, actor, { onRolled=null }={}) {
-  const request = requestOf(message);
+  let request = requestOf(message);
   if ( !request || !actor ) return "cancelled";
   if ( resultOf(message, actor) ) return "rolled";
   const seconds = answerSeconds();
@@ -305,10 +331,11 @@ async function promptGroupRollNow(message, actor, { onRolled=null }={}) {
   };
   const roll = async ({ advantage=false, disadvantage=false, mode=null, configure=false, flags={}, deferBonus=false }={}) => {
     if ( done ) return done;
+    if ( entry.rolling ) return null;
     if ( resultOf(game.messages.get(message.id), actor) ) return null;   // déjà lancé ailleurs : pas de second jet
     entry.rolling = true;
     deferred = deferBonus;
-    try { done = await rollFor(message, actor, { configure, advantage, disadvantage, mode, aids: granted, flags, deferBonus }); }
+    try { done = await rollFor(message, actor, { selected: request, configure, advantage, disadvantage, mode, aids: granted, flags, deferBonus }); }
     finally { entry.rolling = !!done; }
     if ( done ) onRolled?.();
     return done;
@@ -317,6 +344,52 @@ async function promptGroupRollNow(message, actor, { onRolled=null }={}) {
   finally { open.delete(key); }
 
   async function runPrompt() {
+    const options = optionsFor(request, actor);
+    if ( options.length > 1 ) {
+      let dialog;
+      const abort = () => dialog?.close();
+      const choice = foundry.applications.api.DialogV2.wait({
+        classes: ["das-themed", "das-roll-choice"],
+        window: { title: loc("JetGroupe.Choose") },
+        content: `<p>${esc(actor.name)}</p>`,
+        rejectClose: false,
+        buttons: options.map(({ label }, index) => ({
+          action: String(index),
+          label,
+          callback: () => index
+        })),
+        render: (_event, app) => {
+          dialog = app;
+          const document = app.element.ownerDocument;
+          for ( const [index, { label, score, multiplier }] of options.entries() ) {
+            const button = app.element.querySelector(`button[data-action="${index}"]`);
+            const title = document.createElement("span");
+            title.textContent = label;
+            const bonus = document.createElement("strong");
+            bonus.textContent = `${score >= 0 ? "+" : ""}${score}`;
+            button.replaceChildren(title, bonus);
+            if ( multiplier ) {
+              const proficiency = document.createElement("small");
+              proficiency.textContent = game.i18n.localize(CONFIG.DND5E.proficiencyLevels[multiplier]);
+              button.append(proficiency);
+            }
+          }
+          if ( controller.signal.aborted ) abort();
+        }
+      });
+      controller.signal.addEventListener("abort", abort, { once: true });
+      let index;
+      try { index = await Promise.race([choice, takenElsewhere]); }
+      finally { controller.signal.removeEventListener("abort", abort); }
+      if ( controller.signal.aborted ) return "rolled";
+      if ( !Number.isInteger(index) || !options[index] ) return "cancelled";
+      request = { ...options[index].option };
+      delete request.choices;
+    }
+    if ( request.blind ) {
+      await roll();
+      return done ? "rolled" : "cancelled";
+    }
     const test = { skill: request.type === "skill" ? request.key : null, tool: request.type === "tool" ? request.key : null };
     const aids = ((test.skill || test.tool) && levelAtLeast("full")) ? aidsFor(actor, test) : [];
     const askedKinds = new Set();
@@ -451,7 +524,7 @@ function link(result) {
  */
 async function initiativeFrom(message, actorUuid, result) {
   const request = requestOf(message);
-  if ( request?.type !== "initiative" ) return;
+  if ( (result.getFlag(MODULE_ID, "groupRollChoice")?.type ?? request?.type) !== "initiative" ) return;
   const total = result.rolls?.[0]?.total;
   if ( !Number.isFinite(total) ) return;
   const combat = game.combats.get(request.combat ?? "") ?? game.combat;

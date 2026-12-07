@@ -72,3 +72,26 @@ describe("§242 : ce que voit un joueur", () => {
     expect(visibleTo(shown, { gm: false })).toBe(shown);
   });
 });
+
+describe("group success criteria", () => {
+  const members = [
+    { side: "pc", total: 14 }, { side: "pc", total: 2 },
+    { side: "npc", total: 17 }, { side: "npc", total: 7 }
+  ];
+  it("preserves explicit public card visibility for saved macros and keeps new requests private by default", () => {
+    expect(req({}).showCard).toBeFalsy();
+    expect(req({ showCard: true }).showCard).toBe(true);
+    expect(req({ showCard: false }).showCard).toBeFalsy();
+  });
+  it("uses at least half by default, calculated independently for PCs and NPCs", () => {
+    const view = tally({ group: true, dc: 10 }, members);
+    expect(view.cohorts.map(c => [c.average, c.success])).toEqual([[8, true], [12, true]]);
+  });
+  it("can instead compare each mean with the DC, or pool both groups", () => {
+    const rule = { group: true, dc: 10, criterion: "mean" };
+    expect(tally(rule, members).cohorts.map(c => c.success)).toEqual([false, true]);
+    expect(tally({ ...rule, merge: true }, members).success).toBe(true);
+    expect(tally(rule, [{ side: "pc", total: 20 }, { side: "pc", total: null }]).success).toBeNull();
+    expect(tally({ ...rule, dc: null }, members).cohorts.every(c => c.success === null)).toBe(true);
+  });
+});

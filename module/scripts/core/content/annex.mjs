@@ -199,6 +199,7 @@ export function validateCarriedLight(l, at, errors) {
   if ( ("angle" in l) && !(Number.isFinite(l.angle) && (l.angle > 0) && (l.angle <= 360)) ) errors.push(`${at}.angle: degrees, > 0 and <= 360`);
   if ( ("color" in l) && !((typeof l.color === "string") && /^#[0-9a-fA-F]{6}$/.test(l.color)) ) errors.push(`${at}.color: "#rrggbb"`);
   if ( ("alpha" in l) && !(Number.isFinite(l.alpha) && l.alpha >= 0 && l.alpha <= 1) ) errors.push(`${at}.alpha: between 0 and 1`);
+  if ( ("sunlight" in l) && (l.sunlight !== true) ) errors.push(`${at}.sunlight: true or absent`);
   if ( ("animation" in l) && (!isObject(l.animation) || (typeof l.animation.type !== "string")) ) errors.push(`${at}.animation: { type, speed?, intensity? }`);
   // §121 : durée d'une unité (torche, bougie) ou d'une flasque (lampe, lanterne), et le combustible (identifiant de l'item).
   if ( ("burn" in l) && !(isObject(l.burn) && Number.isFinite(l.burn.value) && (l.burn.value > 0) && ["second", "minute", "hour"].includes(l.burn.units)
@@ -210,7 +211,7 @@ export function validateCarriedLight(l, at, errors) {
   if ( ("hooded" in l) && !(isObject(l.hooded) && ["bright", "dim"].every(k => Number.isFinite(l.hooded[k]) && (l.hooded[k] >= 0))
     && Object.keys(l.hooded).every(k => ["bright", "dim"].includes(k))) ) errors.push(`${at}.hooded: { bright, dim }`);
   if ( ("whileEnchanted" in l) && !isId(l.whileEnchanted) ) errors.push(`${at}.whileEnchanted: effect id (16 characters)`);
-  for ( const key of Object.keys(l) ) if ( !["bright", "dim", "units", "angle", "color", "alpha", "animation", "burn", "fuel", "hooded", "whileEnchanted"].includes(key) ) errors.push(`${at}.${key}: unknown key`);
+  for ( const key of Object.keys(l) ) if ( !["bright", "dim", "units", "angle", "color", "alpha", "sunlight", "animation", "burn", "fuel", "hooded", "whileEnchanted"].includes(key) ) errors.push(`${at}.${key}: unknown key`);
 }
 
 export function validateEmanation(e, at, errors) {

@@ -143,6 +143,9 @@ describe("§52 : sources de lumière portées", () => {
   });
   it("carriedLight et kindles se valident", () => {
     expect(validateEntry({ carriedLight: { bright: 20, dim: 40, units: "ft", animation: { type: "torch" } } })).toEqual([]);
+    expect(validateEntry({ carriedLight: { bright: 15, dim: 30, units: "ft", sunlight: true } })).toEqual([]);
+    expect(validateEntry({ carriedLight: { bright: 15, dim: 30, units: "ft", sunlight: "bright" } }))
+      .toEqual(["carriedLight.sunlight: true or absent"]);
     expect(validateEntry({ carriedLight: { bright: 60, dim: 120, units: "ft", angle: 53 } })).toEqual([]);
     expect(validateEntry({ carriedLight: { bright: 20, units: "ft" } })).toHaveLength(1);
     expect(validateEntry({ carriedLight: { bright: 20, dim: 40, units: "ft", angle: 400 } })).toHaveLength(1);

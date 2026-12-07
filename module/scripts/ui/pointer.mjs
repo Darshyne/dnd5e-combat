@@ -24,7 +24,7 @@ import { askStorm } from "./storm.mjs";
 import { contentOf, rangeUnitsOf, identifierOf } from "../adapter/content.mjs";
 import { projectilesOf, projectileCount, targetCount } from "../adapter/projectiles.mjs";
 import { concentrationOn, summonChoicesOf } from "../adapter/summons.mjs";
-import { engage, castOnTargets, lineDashOf } from "../runtime/actions.mjs";
+import { engage, castOnTargets, lineDashOf, approach, rangedApproachOn } from "../runtime/actions.mjs";
 import { movableZoneOf, moveZone, tooFarForZone } from "../runtime/zones.mjs";
 import { askAnyway } from "../runtime/turn.mjs";
 import { castWithPicks } from "../runtime/projectiles.mjs";
@@ -54,6 +54,7 @@ import { loc, log } from "../runtime/shared.mjs";
 import { registerHitChance, hideHitChance, placeHitChance } from "./hitchance.mjs";
 import { registerAttackLine } from "./attack-line.mjs";
 import { showRange, clearRange, onRangeTokenUpdate } from "./range-ring.mjs";
+import { clearRangePlacementPreview, rangePlacementPlan } from "./range-placement.mjs";
 import { floatNotice } from "./feedback.mjs";
 import { isSpellCast } from "../adapter/scrolls.mjs";
 import { potionCastsOnDrinker } from "../adapter/usage.mjs";
@@ -754,6 +755,7 @@ function onPreTemplate(activity) {
   if ( lineDashOf(activity) ) { rangedPlacementActivity = null; return; }
   const ranged = rangedAreaOf(activity);
   rangedPlacementActivity = ranged ? activity : null;
+  clearRangePlacementPreview();
   if ( ranged ) showRange(ranged.token, activity);
   // §162 : un mur, par points.
   const wall = wallAreaOf(activity);
@@ -783,6 +785,7 @@ function onCreateTemplate(activity, regionData) {
   const area = rangedAreaOf(activity);
   if ( !area ) return;
   if ( rangedPlacementActivity === activity ) rangedPlacementActivity = null;
+  clearRangePlacementPreview();
   clearPreview();
   clearRange();
   const shapes = (regionData ?? []).flatMap(d => d.shapes ?? []);
@@ -794,13 +797,37 @@ function onCreateTemplate(activity, regionData) {
   // §411 (issue #44, lot 4) : plus de refus sec — la fenêtre le dit ; forcé, la zone est créée là où elle a été posée (comme dnd5e l'aurait
   // fait, canvas/template-placement.mjs:175-187), le MJ prévenu ; renoncé, la pose se rouvre comme avant. Le hook est synchrone : on annule,
   // on demande, puis on crée.
-  const data = foundry.utils.deepClone(regionData).map(d => foundry.utils.mergeObject(d, { [`flags.${MODULE_ID}.forcedPlacement`]: true }, { inplace: false }));
-  askAnyway(`${activity.item.name} — ${activity.actor?.name ?? ""}`, [loc(key, { item: activity.item.name, max: area.max, units: area.units })],
-    { actor: activity.actor, item: activity.item, token: activity.getUsageToken?.() ?? null }).then(async go => {
-    if ( !go ) return dnd5e.canvas.TemplatePlacement.fromActivity(activity);
+  const prompt = issue => askAnyway(`${activity.item.name} — ${activity.actor?.name ?? ""}`,
+    [loc(issue, { item: activity.item.name, max: area.max, units: area.units })],
+    { actor: activity.actor, item: activity.item, token: activity.getUsageToken?.() ?? null });
+  const create = async forced => {
+    const data = foundry.utils.deepClone(regionData).map(d => forced
+      ? foundry.utils.mergeObject(d, { [`flags.${MODULE_ID}.forcedPlacement`]: true }, { inplace: false }) : d);
     const created = await canvas.scene.createEmbeddedDocuments("Region", data);
     Hooks.callAll("dnd5e.postCreateMeasuredTemplate", activity, created);
-  }).catch(err => console.error(`${MODULE_ID} | ranged area placement`, err));
+  };
+  const reopen = () => {
+    rangedPlacementActivity = activity;
+    showRange(area.token, activity);
+    return dnd5e.canvas.TemplatePlacement.fromActivity(activity);
+  };
+  const forceOrReopen = async issue => {
+    if ( await prompt(issue) ) return create(true);
+    return reopen();
+  };
+  if ( (problem === "far") && rangedApproachOn() ) {
+    const candidate = rangePlacementPlan(area, shapes);
+    if ( candidate?.plan.arrives ) {
+      void (async () => {
+        const moved = await approach(area.token, { cells: candidate.cells, level: candidate.level });
+        const after = rangedPlacementProblem(area, shapes);
+        if ( moved.arrived && !after ) return create(false);
+        return forceOrReopen(after ? { far: "Zone.HorsPortee", hidden: "Zone.SansChemin", apart: "Zone.NonContigue" }[after] : key);
+      })().catch(err => console.error(`${MODULE_ID} | ranged area approach`, err));
+      return false;
+    }
+  }
+  forceOrReopen(key).catch(err => console.error(`${MODULE_ID} | ranged area placement`, err));
   return false;
 }
 
@@ -945,9 +972,9 @@ export function pickTarget(hover) {
   const chained = (picking.group && picking.picks.length && chainOf(picking.activity.item)) ? { [MODULE_ID]: { chainFrom: picking.picks[0] } } : null;
   // §411 (issue #44, lot 4) : une créature refusée (hors de portée, mauvais type…) compte quand même — son refus est dit au départ, dans la
   // fenêtre de légalité (Renoncer, ou faire quand même : le MJ prévenu). Ce que la légalité ne relève pas part avec l'utilisation (`issues`).
-  const refusal = refusalFor(picking.token, hover, picking.activity, chained);
+  const refusal = refusalFor(picking.token, hover, picking.activity, chained, null, { approach: false });
   if ( refusal ) {
-    const issues = refusalIssues(picking.token, hover, picking.activity, chained, { blind: true });
+    const issues = refusalIssues(picking.token, hover, picking.activity, chained, { blind: true, approach: false });
     if ( issues.length ) {
       const [config, ...rest] = picking.usage;
       const own = config?.[MODULE_ID] ?? {};
@@ -984,6 +1011,7 @@ export function stopTargeting() {
   hideReticle();
   targeting = null;
   rangedPlacementActivity = null;
+  clearRangePlacementPreview();
   if ( placing ) { canvas.regions?._cancelPlacement?.(); placing.cancel?.(); }
   placing = null;
   promptText = null;
@@ -1049,6 +1077,7 @@ export function registerPointer() {
   client("closeSheetOnUse", { type: Boolean, default: true });
   client("teleportPlanning", { type: Boolean, default: true });
   client("targetingBanner", { type: Boolean, default: true, onChange: () => announceTargeting() });
+  client("rangedApproach", { ...settingText("rangedApproach"), type: Boolean, default: true, onChange: () => replayHover() });
   client("rangeDisplay", { ...settingText("rangeDisplay"), type: Boolean, default: true, onChange: () => announceTargeting() });
   client("rangeDisplayOutOfCombat", { ...settingText("rangeDisplayOutOfCombat"), type: Boolean, default: true, onChange: () => announceTargeting() });
   client("rangeShape", { ...settingText("rangeShape"), type: String, default: "circle", onChange: () => announceTargeting(),
@@ -1100,6 +1129,7 @@ export function registerPointer() {
     document.addEventListener("keydown", event => {
       if ( (event.key === "Escape") && (canvas.regions?._placementContext || rangedPlacementActivity) ) {
         rangedPlacementActivity = null;
+        clearRangePlacementPreview();
         clearPreview();
         clearRange();
       }

@@ -3156,5 +3156,7 @@
   "DND5ECOMBAT.Setting.rangeShape.Name": "Forma do alcance",
   "DND5ECOMBAT.Setting.rangeShape.Hint": "Um círculo ao redor do token, ou o contorno exato pela regra de diagonais da cena (um quadrado com 1-1-1). Só altera o desenho: o alcance aplicado sempre segue a regra da cena.",
   "DND5ECOMBAT.Setting.rangeShape.circle": "Círculo",
-  "DND5ECOMBAT.Setting.rangeShape.grid": "Regra da cena"
+  "DND5ECOMBAT.Setting.rangeShape.grid": "Regra da cena",
+  "DND5ECOMBAT.Setting.rangedApproach.Name": "Aproximar para ações à distância",
+  "DND5ECOMBAT.Setting.rangedApproach.Hint": "Se um ataque ou magia à distância estiver fora de alcance, mova-se até um espaço alcançável com linha de visão para o alvo. Desativado: mostra o trajeto sem se mover."
 }

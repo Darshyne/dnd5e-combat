@@ -3457,5 +3457,7 @@
   "DND5ECOMBAT.Setting.rangeShape.Name": "Forme de la portée",
   "DND5ECOMBAT.Setting.rangeShape.Hint": "Un cercle autour du token, ou le contour exact selon la règle de diagonale de la scène (carré en 1-1-1). Ne change que le dessin : la portée appliquée suit toujours la règle de la scène.",
   "DND5ECOMBAT.Setting.rangeShape.circle": "Cercle",
-  "DND5ECOMBAT.Setting.rangeShape.grid": "Règle de la scène"
+  "DND5ECOMBAT.Setting.rangeShape.grid": "Règle de la scène",
+  "DND5ECOMBAT.Setting.rangedApproach.Name": "Approcher pour les actions à distance",
+  "DND5ECOMBAT.Setting.rangedApproach.Hint": "Si une attaque ou un sort à distance est hors de portée, avance jusqu'à une case atteignable où la cible est visible. Désactivé : le trajet reste affiché, sans déplacement."
 }

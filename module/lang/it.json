@@ -3078,5 +3078,7 @@
   "DND5ECOMBAT.Setting.rangeShape.Name": "Forma della gittata",
   "DND5ECOMBAT.Setting.rangeShape.Hint": "Un cerchio attorno al token, oppure il contorno esatto secondo la regola delle diagonali della scena (un quadrato con 1-1-1). Cambia solo il disegno: la gittata applicata segue sempre la regola della scena.",
   "DND5ECOMBAT.Setting.rangeShape.circle": "Cerchio",
-  "DND5ECOMBAT.Setting.rangeShape.grid": "Regola della scena"
+  "DND5ECOMBAT.Setting.rangeShape.grid": "Regola della scena",
+  "DND5ECOMBAT.Setting.rangedApproach.Name": "Avvicinarsi per le azioni a distanza",
+  "DND5ECOMBAT.Setting.rangedApproach.Hint": "Se un attacco o un incantesimo a distanza è fuori gittata, avanza fino a uno spazio raggiungibile da cui il bersaglio è visibile. Disattivata: mostra il percorso senza muoversi."
 }

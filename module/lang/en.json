@@ -3457,5 +3457,7 @@
   "DND5ECOMBAT.Setting.rangeShape.Name": "Range shape",
   "DND5ECOMBAT.Setting.rangeShape.Hint": "A circle around the token, or the exact outline from the scene's diagonal rule (a square with 1-1-1). Drawing only: the enforced range always follows the scene's rule.",
   "DND5ECOMBAT.Setting.rangeShape.circle": "Circle",
-  "DND5ECOMBAT.Setting.rangeShape.grid": "Scene rule"
+  "DND5ECOMBAT.Setting.rangeShape.grid": "Scene rule",
+  "DND5ECOMBAT.Setting.rangedApproach.Name": "Approach for ranged actions",
+  "DND5ECOMBAT.Setting.rangedApproach.Hint": "When a ranged attack or spell is out of range, move into range if a reachable space with line of sight exists. When disabled, show the route without moving."
 }

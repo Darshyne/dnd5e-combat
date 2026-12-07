@@ -8,6 +8,7 @@ describe("plan de la fenêtre de réglages", () => {
   });
   it("includes approach and display settings in mouse-setting groups", () => {
     const mouse = SETTINGS_TABS.find(tab => tab.id === "mouse");
+    expect(mouse.groups.find(group => group.id === "clickAttack").keys).toContain("rangedApproach");
     const targeting = mouse.groups.find(group => group.id === "targeting");
     expect(targeting.keys).toEqual(expect.arrayContaining(["rangeDisplay", "rangeDisplayOutOfCombat", "rangeShape"]));
     expect(targeting.sub.rangeDisplayOutOfCombat).toEqual({ parent: "rangeDisplay", off: [false] });

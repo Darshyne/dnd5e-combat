@@ -1045,14 +1045,11 @@ export function registerPointer() {
   client("quickRolls", { type: Boolean, default: true });
   client("pathPreview", { type: Boolean, default: true });
   client("releaseTargets", { type: Boolean, default: true });
-  client("situationalCursor", { type: Boolean, default: true });
   client("closeSheetOnUse", { type: Boolean, default: true });
   client("teleportPlanning", { type: Boolean, default: true });
   client("targetingBanner", { type: Boolean, default: true, onChange: () => announceTargeting() });
   client("rangeDisplay", { ...settingText("rangeDisplay"), type: Boolean, default: true, onChange: () => announceTargeting() });
   client("rangeDisplayOutOfCombat", { ...settingText("rangeDisplayOutOfCombat"), type: Boolean, default: true, onChange: () => announceTargeting() });
-  client("rangeShape", { ...settingText("rangeShape"), type: String, default: "circle", onChange: () => announceTargeting(),
-    choices: { circle: "DND5ECOMBAT.Setting.rangeShape.circle", grid: "DND5ECOMBAT.Setting.rangeShape.grid" } });
   // §208 : « Sauter en hauteur ici » dans le menu contextuel — bêta, décidé par le MJ pour la table, désactivé par défaut.
   game.settings.register(MODULE_ID, HIGH_JUMP_MENU_SETTING, { scope: "world", config: true, type: Boolean, default: false,
     name: `DND5ECOMBAT.Reglage.${HIGH_JUMP_MENU_SETTING}.Nom`, hint: `DND5ECOMBAT.Reglage.${HIGH_JUMP_MENU_SETTING}.Aide` });

@@ -267,7 +267,7 @@ export function forgetHover() {
  * curseur SVG du module sur le canevas (`#board`). null : le curseur de Foundry (ou la mire de la visée).
  */
 export function setCursor(kind) {
-  const wanted = (kind && setting("situationalCursor")) ? kind : null;
+  const wanted = kind || null;
   if ( (document.body.dataset.dnd5eCombatCursor ?? null) === wanted ) return;
   if ( wanted ) document.body.dataset.dnd5eCombatCursor = wanted;
   else delete document.body.dataset.dnd5eCombatCursor;

@@ -85,14 +85,12 @@ function compendium(spells, onRender) {
     forType: vi.fn(() => list)
   } } });
   vi.stubGlobal("fromUuid", vi.fn(async value => entries.find(entry => entry.uuid === value)));
-  Hooks.on = vi.fn((_name, callback) => callback);
-  Hooks.off = vi.fn();
   settings.mockImplementation(scope => scope === "dnd5e" ? "modern" : "compendium");
   return Browser;
 }
 
 function submit(browser, spells) {
-  Hooks.on.mock.calls.at(-1)[1](browser, new Set(spells.map(uuid)));
+  routes.get("dnd5e.compendiumBrowserSelection")(browser, new Set(spells.map(uuid)));
   browser.dispatchEvent(new Event("close"));
 }
 

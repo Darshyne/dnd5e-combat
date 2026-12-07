@@ -8,6 +8,7 @@ import { esc, loc, log } from "../runtime/shared.mjs";
 
 const QUERY = `${MODULE_ID}.spellPreparationRest`;
 const openDialogs = new Set();
+const browserSubmissions = new WeakMap();
 const text = (key, data) => loc(`SpellPreparation.${key}`, data);
 
 function spellRow(spell) {
@@ -108,12 +109,18 @@ function spellAvailable(spell, group, list) {
 }
 
 function alignSpells(group, list) {
-  const indexes = list.indexes.filter(spell => spellAvailable(spell, group, list.identifiers));
-  const byUuid = new Map(indexes.map(item => [item.uuid, item]));
+  const identifiers = list.identifiers;
+  const byUuid = new Set();
+  const byIdentifier = new Map();
+  for ( const item of list.indexes ) {
+    if ( !spellAvailable(item, group, identifiers) ) continue;
+    byUuid.add(item.uuid);
+    const id = item.system.identifier;
+    byIdentifier.set(id, byIdentifier.has(id) ? undefined : item.uuid);
+  }
   const spells = group.spells.map(spell => {
     if ( spell.uuid && byUuid.has(spell.uuid) ) return spell;
-    const matches = indexes.filter(item => item.system.identifier === spell.identifier);
-    return { ...spell, uuid: matches.length === 1 ? matches[0].uuid : undefined };
+    return { ...spell, uuid: byIdentifier.get(spell.identifier) };
   });
   return { ...group, spells };
 }
@@ -149,10 +156,8 @@ function browseSpells(group) {
   return new Promise((resolve, reject) => {
     let submitted = null;
     // dnd5e's static select() also returns a checked selection when the window was closed without submitting.
-    const hook = Hooks.on("dnd5e.compendiumBrowserSelection", (instance, selected) => {
-      if ( instance === browser ) submitted = new Set(selected);
-    });
-    const cleanup = () => Hooks.off("dnd5e.compendiumBrowserSelection", hook);
+    browserSubmissions.set(browser, selected => { submitted = new Set(selected); });
+    const cleanup = () => browserSubmissions.delete(browser);
     browser.addEventListener("close", () => { cleanup(); resolve(submitted); }, { once: true });
     Promise.resolve().then(() => browser.render({ force: true })).catch(error => { cleanup(); reject(error); });
   });
@@ -353,6 +358,8 @@ export function registerSpellPreparation() {
     choices: Object.fromEntries(preparationSources.map(source => [source, `DND5ECOMBAT.SpellPreparation.${source}`]))
   });
   CONFIG.queries[QUERY] = handleQuery;
+  route("dnd5e.compendiumBrowserSelection", (browser, selected) => browserSubmissions.get(browser)?.(selected),
+    { always: true, label: "Spell preparation selection not received" });
   route("dnd5e.getItemContextOptions", spellContext, { label: "Spell preparation lock not offered" });
   route("renderItemSheet5e", renderClassSettings, { label: "Class preparation options not shown" });
   route("dnd5e.restCompleted", onRestCompleted, { label: "Long Rest spell preparation not offered" });

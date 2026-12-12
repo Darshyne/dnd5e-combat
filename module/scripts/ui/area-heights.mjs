@@ -1,0 +1,140 @@
+/**
+ * Issue #416, step H1: while the "Show area heights" key is held (H by default, rebindable in Foundry's controls), each area placed from
+ * an activity that this client already sees gets a small label: its name and how high and how low it reaches, counted from the floor of
+ * the level shown (as Foundry shows token elevations, client/canvas/placeables/token.mjs:1869-1873). Nothing is read or drawn while the
+ * key is up; nothing is written; each client draws for itself, on `canvas.interface`, in the attack line's label style.
+ *
+ * What a player never gets: a hidden area, an area on another level (Foundry draws only the viewed level's regions,
+ * client/canvas/layers/base/placeables-layer.mjs:349), an area its own visibility setting keeps from them (`isVisible`), or a label
+ * whose point is out of the player's sight (Foundry masks area drawings outside a player's vision, client/canvas/layers/regions.mjs:193).
+ * The heights are the engine's own (the region's band, the true ball, the true Cone: adapter/movement/space.mjs), read, never recomputed.
+ * `areaHeightLabels()` returns the texts as if the key were held: the drawing uses it, and so does the bench scenario
+ * `zone-hauteur-etiquettes` (through a dynamic import of this file).
+ */
+
+import { MODULE_ID } from "../constants.mjs";
+import { route } from "../runtime/router.mjs";
+import { loc } from "../runtime/shared.mjs";
+import { sphereOf, coneOf } from "../adapter/movement/space.mjs";
+import { heightLabel, labelShown } from "../core/areas/area-height.mjs";
+
+let held = false;
+let layer = null;
+let pending = false;
+
+/** A height in the scene's units, signed like the token's elevation ("+20 ft", "−5 ft", "0 ft"). */
+function formatHeight(value, units) {
+  const text = value.toLocaleString(game.i18n.lang, { signDisplay: "exceptZero", maximumFractionDigits: 2 });
+  return units ? `${text} ${units}` : text;
+}
+
+/** The engine's view of one area, in the scene's units: its band, and its true ball or Cone when it has one. */
+function areaOf(doc) {
+  const activityUuid = doc.getFlag("dnd5e", "activity");
+  const activity = activityUuid ? fromUuidSync(activityUuid, { strict: false }) : null;
+  const originUuid = doc.getFlag("dnd5e", "origin");
+  const origin = originUuid ? fromUuidSync(originUuid, { strict: false }) : null;
+  const grid = doc.parent.grid;
+  const px = grid.size / grid.distance;
+  const ball = activity ? sphereOf(doc, activity, origin) : null;
+  const cone = (activity && !ball) ? coneOf(doc, activity, origin) : null;
+  // A player reads the spell's name only for an item they may already look at; otherwise the heights alone.
+  const item = activity?.item ?? null;
+  const named = game.user.isGM || !!item?.testUserPermission?.(game.user, "OBSERVER");
+  return {
+    name: named ? (item?.name ?? doc.name) : "", band: doc.elevation, hidden: doc.hidden,
+    sphere: ball ? { centre: ball.z / px, radius: ball.radius / px } : null,
+    cone: cone ? { point: cone.z / px, length: cone.length / px, angle: cone.angle } : null
+  };
+}
+
+/**
+ * The labels this client would draw: `{ id, x, y, lines }` for each area shown, `lines` already localized.
+ * @returns {{id: string, x: number, y: number, lines: string[]}[]}
+ */
+export function areaHeightLabels() {
+  if ( !canvas?.ready || !canvas.scene ) return [];
+  const isGM = game.user.isGM;
+  const base = canvas.level?.elevation?.base ?? 0;
+  const units = canvas.scene.grid.units ?? "";
+  const labels = [];
+  for ( const region of canvas.regions?.placeables ?? [] ) {
+    const doc = region.document;
+    const fromActivity = !!doc.getFlag("dnd5e", "activity");
+    if ( !fromActivity ) continue;
+    const at = region.center;
+    const inSight = isGM || (canvas.visibility?.testVisibility?.(at, { tolerance: 2 }) === true);
+    if ( !labelShown({ fromActivity, drawn: region.isVisible, hidden: doc.hidden, inSight }, isGM) ) continue;
+    const label = heightLabel(areaOf(doc), base);
+    const text = ({ key, data }) => loc(`HauteurZones.${key}`,
+      Object.fromEntries(Object.entries(data).map(([k, v]) => [k, formatHeight(v, units)])));
+    labels.push({ id: doc.id, x: at.x, y: at.y, lines: [label.name, ...label.lines.map(text)].filter(Boolean) });
+  }
+  return labels;
+}
+
+function ensureLayer() {
+  if ( layer && !layer.destroyed ) return layer;
+  layer = new PIXI.Container();
+  layer.eventMode = "none";
+  layer.zIndex = 50;
+  canvas.interface?.addChild(layer);
+  return layer;
+}
+
+function draw() {
+  pending = false;
+  if ( !canvas?.ready ) return;
+  const root = ensureLayer();
+  root.removeChildren().forEach(c => c.destroy({ children: true }));
+  if ( !held ) return;
+  const { PreciseText } = foundry.canvas.containers;
+  const size = canvas.dimensions.size;
+  const style = PreciseText.getTextStyle({ fill: 0xffffff, fontSize: Math.max(16, size / 4), stroke: 0x000000, strokeThickness: 4,
+    align: "center" });
+  for ( const label of areaHeightLabels() ) {
+    const text = new PreciseText(label.lines.join("\n"), style);
+    text.anchor.set(0.5, 0.5);
+    text.position.set(label.x, label.y);
+    root.addChild(text);
+  }
+}
+
+/** Redraw at the next frame, once, however many events. */
+function schedule() {
+  if ( pending ) return;
+  pending = true;
+  requestAnimationFrame(draw);
+}
+
+/** Shows or hides the labels; the window losing focus hides them (Foundry forgets held keys then, with no release event). */
+function show(on) {
+  if ( held === on ) return;
+  held = on;
+  schedule();
+}
+
+export function registerAreaHeights() {
+  game.keybindings?.register?.(MODULE_ID, "areaHeights", {
+    name: "DND5ECOMBAT.HauteurZones.Raccourci", hint: "DND5ECOMBAT.HauteurZones.RaccourciAide",
+    editable: [{ key: "KeyH" }],
+    onDown: () => {
+      if ( !canvas?.ready ) return false;
+      show(true);
+      return true;
+    },
+    onUp: () => {
+      show(false);
+      return false;
+    }
+  });
+  globalThis.window?.addEventListener?.("blur", () => show(false));
+  globalThis.document?.addEventListener?.("visibilitychange", () => { if ( globalThis.document.hidden ) show(false); });
+  // While the key is held only: an area or a token that moves, a vision that changes.
+  const redraw = () => { if ( held ) schedule(); };
+  const label = { label: "area heights: labels redrawn" };
+  for ( const hook of ["createRegion", "updateRegion", "deleteRegion", "updateToken", "sightRefresh", "canvasReady"] ) {
+    route(hook, redraw, label);
+  }
+  route("canvasTearDown", () => { layer?.destroy?.({ children: true }); layer = null; }, { label: "area heights: layer removed" });
+}

@@ -143,6 +143,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 10. awaiting: hourglass not redrawn with the canvas
 11. ethereal: view not updated
 12. sneak: cones redrawn
+13. area heights: labels redrawn
 
 ### `canvasTearDown`
 
@@ -156,6 +157,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 8. perception: hearing mark not drawn
 9. ethereal: gray filter removed
 10. sneak: layer removed
+11. area heights: layer removed
 
 ### `clientSettingChanged`
 
@@ -378,6 +380,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 11. perception: Devil's Sight or blind hearing not granted after an update
 12. perception: display not refreshed
 13. wall: ring side not asked
+14. area heights: labels redrawn
 
 ### `createSequencerEffect`
 
@@ -527,6 +530,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 10. vision: sources to rebuild
 11. perception: Devil's Sight or blind hearing not granted after an update
 12. perception: display not refreshed
+13. area heights: labels redrawn
 
 ### `deleteTile`
 
@@ -1251,6 +1255,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 1. perception: Devil's Sight or blind hearing not granted again
 2. perception: hearing mark not drawn
 3. sneak: cones redrawn
+4. area heights: labels redrawn
 
 ### `stopToken`
 
@@ -1385,6 +1390,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 6. vision: sources to rebuild
 7. perception: Devil's Sight or blind hearing not granted after an update
 8. perception: display not refreshed
+9. area heights: labels redrawn
 
 ### `updateScene`
 
@@ -1421,6 +1427,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 18. perception: Devil's Sight or blind hearing not granted after an update
 19. perception: Devil's Sight or blind hearing not granted after an update
 20. sneak: cones redrawn
+21. area heights: labels redrawn
 
 ### `updateWall`
 

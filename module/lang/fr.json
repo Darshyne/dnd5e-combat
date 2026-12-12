@@ -3503,5 +3503,14 @@
   "DND5ECOMBAT.HitInstead.Notice": "{activity} : pas de dégâts",
   "DND5ECOMBAT.Souci.hitInstead.notRanged": "{item} : ce n'est pas une attaque à distance.",
   "DND5ECOMBAT.Souci.hitInstead.noSingleTarget": "{item} : il faut exactement une cible.",
-  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item} : la cible n'est pas une créature."
+  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item} : la cible n'est pas une créature.",
+  "DND5ECOMBAT.HauteurZones.Raccourci": "Hauteur des zones (DAS)",
+  "DND5ECOMBAT.HauteurZones.RaccourciAide": "Tant que la touche est tenue, chaque zone d’effet visible indique jusqu’où elle monte et descend, comptée depuis le sol du niveau affiché.",
+  "DND5ECOMBAT.HauteurZones.Band": "de {bottom} à {top}",
+  "DND5ECOMBAT.HauteurZones.From": "à partir de {bottom}",
+  "DND5ECOMBAT.HauteurZones.UpTo": "jusqu’à {top}",
+  "DND5ECOMBAT.HauteurZones.NoLimit": "sans limite de hauteur",
+  "DND5ECOMBAT.HauteurZones.Sphere": "de {bottom} à {top} au centre",
+  "DND5ECOMBAT.HauteurZones.Cone": "pointe à {point} · au bout de {bottom} à {top}",
+  "DND5ECOMBAT.HauteurZones.Hidden": "(cachée)"
 }

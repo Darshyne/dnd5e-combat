@@ -226,6 +226,7 @@ import { coneOf } from "./adapter/vision/cone.mjs";
 import { canHear as hearingCanHear } from "./adapter/vision/hearing.mjs";
 import { registerStealthMode, stealthApi } from "./runtime/vision/stealth.mjs";
 import { registerStealthUI } from "./ui/stealth.mjs";
+import { registerAreaHeights } from "./ui/area-heights.mjs";
 import { registerFactionsUI, openFactions } from "./ui/factions.mjs";
 import { registerSettingsWindow, openSettings, registerWindow } from "./ui/settings.mjs";
 import { openDiagnostic } from "./ui/diagnostic.mjs";
@@ -629,6 +630,7 @@ Hooks.once("init", () => {
   gated(registerMasteryUI);   // §222 : pastille de botte sur la fiche, fenêtre des bottes
   gated(registerFactionsUI);   // §181 : fenêtre, outil de la barre, HUD du token
   gated(registerStealthUI);   // §183 : raccourci du mode furtif, cônes dessinés chez le joueur
+  gated(registerAreaHeights);   // issue #416: area heights shown while a key is held
   gated(registerDebugReport);   // §380 : fenêtre du rapport de bug, pastille, avis, entrée du menu
   gated(registerConnectionTest);   // §388 : « Tester la connexion (DAS) » dans le menu de la liste des joueurs
   gated(registerSettingsWindow);   // la fenêtre de réglages : en dernier, elle range au `setup` ce que les autres ont déclaré

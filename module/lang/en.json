@@ -3503,5 +3503,14 @@
   "DND5ECOMBAT.HitInstead.Notice": "{activity}: no damage",
   "DND5ECOMBAT.Souci.hitInstead.notRanged": "{item}: this is not a ranged attack.",
   "DND5ECOMBAT.Souci.hitInstead.noSingleTarget": "{item}: this needs exactly one target.",
-  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: the target is not a creature."
+  "DND5ECOMBAT.Souci.hitInstead.notCreature": "{item}: the target is not a creature.",
+  "DND5ECOMBAT.HauteurZones.Raccourci": "Show area heights (DAS)",
+  "DND5ECOMBAT.HauteurZones.RaccourciAide": "While held, each area of effect you can see shows how high and how low it reaches, counted from the floor of the level shown.",
+  "DND5ECOMBAT.HauteurZones.Band": "{bottom} to {top}",
+  "DND5ECOMBAT.HauteurZones.From": "from {bottom} up",
+  "DND5ECOMBAT.HauteurZones.UpTo": "up to {top}",
+  "DND5ECOMBAT.HauteurZones.NoLimit": "no height limit",
+  "DND5ECOMBAT.HauteurZones.Sphere": "{bottom} to {top} at its centre",
+  "DND5ECOMBAT.HauteurZones.Cone": "point at {point} · far end {bottom} to {top}",
+  "DND5ECOMBAT.HauteurZones.Hidden": "(hidden)"
 }

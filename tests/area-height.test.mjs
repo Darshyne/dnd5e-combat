@@ -6,7 +6,7 @@ import { bandLine, sphereLine, coneLine, heightLabel, labelShown } from "../modu
 const ANGLE = 2 * Math.atan(0.5) * (180 / Math.PI);
 
 describe("area height labels — the band (issue #416)", () => {
-  it("a Cylinder's band gives its bottom and top (Moonbeam, 0 to 40 ft)", () => {
+  it("a Cylinder's band gives its bottom and top (0 to 40 ft)", () => {
     expect(bandLine({ bottom: 0, top: 40 })).toEqual({ key: "Band", data: { bottom: 0, top: 40 } });
   });
   it("heights are counted from the floor of the level shown (a level based at 30 ft)", () => {

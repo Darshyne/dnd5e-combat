@@ -72,6 +72,10 @@
       "AOE-52": { "kind": "partial", "reason": "to be rewritten by the volumes study (issue #380)" },
       "AOE-70": { "kind": "partial", "reason": "the player side is checked by hand only" },
       "AOE-101": { "kind": "partial", "reason": "the snapping to the grid and the red colour need a real mouse, not played" },
+      "AOE-169": { "kind": "partial", "reason": "holding and releasing a real key is checked by hand only" },
+      "AOE-170": { "kind": "partial", "reason": "nothing drawn while the key is up: read in the code and checked by hand only" },
+      "AOE-171": { "kind": "partial", "reason": "the window losing focus needs a real window, checked by hand only" },
+      "AOE-179": { "kind": "partial", "reason": "the redraw rate is checked by hand only" },
       "AOE-124": { "kind": "partial", "reason": "\"from areas only\" is not tested, partial as VIS-10 (Weather region, issue 382)" }
     },
     "EFFECTS.md": {

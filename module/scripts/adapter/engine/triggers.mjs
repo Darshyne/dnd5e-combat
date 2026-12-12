@@ -17,6 +17,7 @@ import { exclusiveWeaponHindrances } from "../../core/attack/attack.mjs";
 import { isVanilla } from "../table/vanilla-state.mjs";
 import { shownActivityOf, usesHolderOf } from "../turn/uses.mjs";
 import { tidyDice } from "../../core/rolls/formula-tidy.mjs";
+import { spentInCast } from "../spells/once-per-cast.mjs";
 export { factsFor, originItemOf, tokenOf, comesFromItemEffect } from "./facts.mjs";
 
 /**
@@ -324,6 +325,8 @@ export function bonusTypeChoicesFor({ actor, activity, sourceToken, targetTokens
     if ( !targetToken?.actor ) continue;
     const facts = factsFor({ actor, source: actor, target: targetToken.actor, activity, sourceToken, targetToken, pickedType });
     for ( const d of select(declarations, "preDamageRoll", facts) ) {
+      // Core#358: a once-per-turn part already spent this turn is not rolled again (runtime/engine/triggers.mjs): no type to ask.
+      if ( (d.oncePerTurn === true) && bonusSpent(actor, bonusKeyOf(d)) ) continue;
       const types = [stepsOf(d, "damage")[0]?.damageType].flat().filter(t => t && (t !== "weapon"));
       if ( (types.length > 1) && !out.has(bonusKeyOf(d)) ) out.set(bonusKeyOf(d), { key: bonusKeyOf(d), name: d.name, types, ask: !!d.ask });
     }
@@ -338,12 +341,25 @@ export function bonusTypeChoicesFor({ actor, activity, sourceToken, targetTokens
  * @returns {Array<{key: string, name: string, formula: string, damageType: string|null, uses: Activity|null, left: number,
  *   crit?: true}>}  `crit`: the choice makes the hit a Critical Hit (step `crit`), no damage part.
  */
-export function optionalBonusesFor({ actor, activity, sourceToken, targetToken, pickedType=null }) {
-  if ( !actor || !targetToken?.actor ) return [];
-  const facts = factsFor({ actor, source: actor, target: targetToken.actor, activity, sourceToken, targetToken, pickedType });
+export function optionalBonusesFor({ actor, activity, sourceToken, targetToken=null, targetTokens=null, pickedType=null, cast=null }) {
+  // Core#358: a save or area spell asks once for all its targets (`targetTokens`); like the roll (DAMAGE.md DAM-04), a part is offered
+  // only when every target justifies it — one for one target only (DAM-11), when one does.
+  const targets = (targetTokens ?? [targetToken]).filter(t => t?.actor);
+  if ( !actor || !targets.length ) return [];
+  const holding = targets.map(t => select(declarationsOf(actor), "preDamageRoll",
+    factsFor({ actor, source: actor, target: t.actor, activity, sourceToken, targetToken: t, pickedType })));
   const out = [];
-  for ( const d of select(declarationsOf(actor), "preDamageRoll", facts) ) {
+  // Core#358 (DAM-11): a part for one target only is offered when one target justifies it, for those targets only.
+  const all = [...new Map(holding.flat().map(d => [bonusKeyOf(d), d])).values()];
+  for ( const d of all ) {
+    // The caster in its own area is never the one target: the roll leaves the origin out (runtime/engine/triggers.mjs).
+    const self = sourceToken?.document ?? sourceToken;
+    const holders = targets.filter((t, i) => holding[i].some(o => bonusKeyOf(o) === bonusKeyOf(d))
+      && ((d.oneTarget !== true) || !self || (t.uuid !== self.uuid)));
+    if ( (d.oneTarget === true) ? !holders.length : (holders.length < targets.length) ) continue;
     if ( !d.ask || ((d.oncePerTurn === true) && bonusSpent(actor, bonusKeyOf(d))) ) continue;
+    // Core#358 (DAM-05): a once-per-cast part the cast already used (`cast`: its first usage message) is not offered again.
+    if ( (d.oncePerCast === true) && spentInCast(cast, bonusKeyOf(d)) ) continue;
     const item = fromUuidSync(d.item ?? "", { strict: false });
     // §438 : l'activité visible à ce niveau, et ce qui tient son compte (ses utilisations, ou celles de l'item : Manuel 3.0.0).
     const uses = (d.ask.uses && item) ? shownActivityOf(item, d.ask.uses) : null;
@@ -355,7 +371,8 @@ export function optionalBonusesFor({ actor, activity, sourceToken, targetToken, 
     const damageType = [stepsOf(d, "damage")[0]?.damageType].flat()[0] ?? null;
     // Arcana family 5: `crit` — the choice turns the hit into a Critical Hit instead of adding damage (adapter/engine/messages.mjs).
     const crit = stepsOf(d, "crit").length > 0;
-    out.push({ key: bonusKeyOf(d), name: d.name, formula, damageType, uses, left, ...(crit ? { crit: true } : {}) });
+    const one = (d.oneTarget === true) ? { targets: holders.map(t => ({ uuid: t.uuid, name: t.name })) } : {};
+    out.push({ key: bonusKeyOf(d), name: d.name, formula, damageType, uses, left, ...(crit ? { crit: true } : {}), ...one });
   }
   return out;
 }

@@ -20,7 +20,7 @@
  * (scene.mjs:793) — un plancher est un plancher, quel que soit le niveau où il est affiché.
  */
 
-import { regionElevationFor, originPointOfShapes, withinSphere, rectOfShape, pointInRect, anyShapeTakes } from "../../core/movement/space.mjs";
+import { regionElevationFor, originPointOfShapes, withinSphere, withinCone, rectOfShape, pointInRect, anyShapeTakes } from "../../core/movement/space.mjs";
 import { committedPosition, tokenCenter } from "../turn/turn.mjs";
 import { readUnitFactors, lengthIn } from "./units.mjs";
 import { eyeElevation, isBuried } from "../attack/cover.mjs";
@@ -170,31 +170,92 @@ function sphereAt(region, activity, origin) {
  * @param {TokenDocument|null} originToken
  * @param {TokenDocument} token
  */
-export function shapesReach(region, activity, originToken, token) {
+export function shapesReach(region, activity, originToken, token, pos=committedPosition(token)) {
   const round = (templateOf(activity)?.type === "sphere") || (templateOf(activity)?.type === "circle");
-  const center = tokenCenter(token);
+  const center = tokenCenter(token, pos);
   // 14.370 : une forme « trou » (cases épargnées) ne prend personne — le cœur l'a déjà retirée de l'appartenance.
   return anyShapeTakes(region.shapes.map(s => s.toObject?.() ?? s).filter(s => !s.hole).map(shape => {
     const origin = originOfShapes(region, [shape], originToken);
     const sphere = (available && round) ? sphereAt(region, activity, origin) : null;
     const rect = rectOfShape(shape);
-    const inShape = sphere ? insideSphere(sphere, token) : (rect ? pointInRect(center, rect) : null);
-    return { inShape, lineOfEffect: reachesFromPoint(origin, token) };
+    const inShape = sphere ? insideSphere(sphere, token, pos) : (rect ? pointInRect(center, rect) : null);
+    return { inShape, lineOfEffect: reachesFromPoint(origin, token, pos) };
   }));
 }
 
 /** La créature est-elle dans la sphère (et pas seulement dans le cylindre de la région) ? null sans sphère. */
-export function insideSphere(sphere, token) {
+export function insideSphere(sphere, token, pos=committedPosition(token)) {
   if ( !sphere || !token?.parent ) return null;
+  return withinSphere(sphere, bodyBox(token, pos));
+}
+
+/** A token's box in pixels, feet to head (`depth`), at this position (its committed one by default). */
+function bodyBox(token, pos=committedPosition(token)) {
   const grid = token.parent.grid;
-  const pos = committedPosition(token);
   const pxPerUnit = grid.size / grid.distance;
-  const box = {
+  return {
     x0: pos.x, x1: pos.x + (Math.max(pos.width ?? 1, 0.5) * grid.sizeX),
     y0: pos.y, y1: pos.y + (Math.max(pos.height ?? 1, 0.5) * grid.sizeY),
     z0: (pos.elevation ?? 0) * pxPerUnit, z1: ((pos.elevation ?? 0) + ((pos.depth ?? 1) * grid.distance)) * pxPerUnit
   };
-  return withinSphere(sphere, box);
+}
+
+/**
+ * Issue #380, step 1: the true Cone of an area, in pixels — the region's one core cone shape (point, direction, opening, length),
+ * its point at the middle of the region's height band (the caster's mid-height, `regionElevationFor`). null when the activity's area
+ * is not a Cone, when the region holds anything else than one cone shape (a rectangle drawn for it, several shapes), or without a band.
+ * @param {RegionDocument} region
+ * @param {Activity} activity
+ * @param {TokenDocument|null} originToken
+ * @returns {{x: number, y: number, z: number, rotation: number, angle: number, length: number}|null}
+ */
+export function coneOf(region, activity, originToken=null) {
+  if ( !available || (templateOf(activity)?.type !== "cone") ) return null;
+  const shapes = region.shapes.map(s => s.toObject?.() ?? s).filter(s => !s.hole);
+  const shape = (shapes.length === 1) && (shapes[0].type === "cone") ? shapes[0] : null;
+  if ( !shape || !(shape.radius > 0) || !(shape.angle > 0) ) return null;
+  const { bottom, top } = region.elevation;
+  if ( !Number.isFinite(bottom) || !Number.isFinite(top) ) return null;
+  const origin = areaOriginOf(region, originToken);
+  const scene = region.parent;
+  const pxPerUnit = scene.grid.size / scene.grid.distance;
+  return { x: shape.x, y: shape.y, z: origin.elevation * pxPerUnit, rotation: shape.rotation ?? 0, angle: shape.angle, length: shape.radius };
+}
+
+/** Is the creature in the true Cone (and not only in the region's flat drawing and band)? null without a cone. */
+export function insideCone(cone, token, pos=committedPosition(token)) {
+  if ( !cone || !token?.parent ) return null;
+  return withinCone(cone, bodyBox(token, pos));
+}
+
+/**
+ * Issue #380, step 2: does an area that lasts reach this creature — at `at` (a waypoint, a square crossed), else where it stands —
+ * with the tests made when it appeared (`readActivityRegion`): its true ball or Cone, and no floor or ceiling between its point of
+ * origin and the creature. true for a region that is not an activity's area, or without what the tests need. Made for the creature
+ * the area acts on only: two uuid lookups, one shape test and one surface test per call.
+ * @param {RegionDocument} region
+ * @param {TokenDocument} token
+ * @param {object|null} [at]  A position of the token (x, y, elevation…); its missing fields are the committed position's.
+ * @returns {boolean}
+ */
+export function areaReachesAt(region, token, at=null) {
+  if ( !available || !token?.parent || !region?.parent ) return true;
+  const activityUuid = region.getFlag("dnd5e", "activity");
+  const activity = activityUuid ? fromUuidSync(activityUuid, { strict: false }) : null;
+  if ( !activity ) return true;
+  const originUuid = region.getFlag("dnd5e", "origin");
+  const originToken = originUuid ? fromUuidSync(originUuid, { strict: false }) : null;
+  const given = at ? Object.fromEntries(Object.entries(at).filter(([, v]) => v !== undefined)) : {};
+  const pos = { ...committedPosition(token), ...given };
+  // §286: the `count` templates of one cast in one region — each its own origin (as at placement).
+  const shapes = region.shapes.filter(s => !s.hole).length;
+  if ( ((Number(activity.target?.template?.count) || 1) > 1) && (shapes > 1) ) {
+    const r = shapesReach(region, activity, originToken, token, pos);
+    return (r.inVolume !== false) && (r.lineOfEffect !== false);
+  }
+  const sphere = sphereOf(region, activity, originToken);
+  const inVolume = sphere ? insideSphere(sphere, token, pos) : insideCone(coneOf(region, activity, originToken), token, pos);
+  return (inVolume !== false) && (reachesFromPoint(areaOriginOf(region, originToken), token, pos) !== false);
 }
 
 /**
@@ -204,12 +265,11 @@ export function insideSphere(sphere, token) {
  * @param {TokenDocument} token
  * @returns {boolean|null}
  */
-export function reachesFromPoint(origin, token) {
+export function reachesFromPoint(origin, token, pos=committedPosition(token)) {
   if ( !available || !origin || !token?.parent || (typeof token.parent.testSurfaceCollision !== "function") ) return null;
-  const pos = committedPosition(token);
   // §589: a creature buried in the ground is out of reach of an area whose origin is above that ground (RAW: total cover).
   if ( isBuried(token, pos) && ((origin.elevation ?? 0) >= groundUnder(token, pos) - 1e-6) ) return false;
-  const c = tokenCenter(token);
+  const c = tokenCenter(token, pos);
   const eyes = { x: c.x, y: c.y, elevation: eyeElevation(token, pos) };
   return token.parent.testSurfaceCollision(origin, eyes, { type: "move", mode: "any" }) !== true;
 }

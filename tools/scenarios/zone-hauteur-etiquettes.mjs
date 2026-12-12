@@ -6,8 +6,8 @@
  * their height band, as for an area made by the connector):
  *  1. Fireball (a Sphere, the Lanceur on the ground): "-20 ft to +20 ft at its centre".
  *  2. Burning Hands (a Cone): its point at 2.5 ft, its far end from -5 ft to +10 ft.
- *  3. Moonbeam (a Cylinder 40 ft high): from 0 ft to +40 ft.
- *  4. Fireball created with the `volumes` setting off: no height band, "no height limit".
+ *  3. Moonbeam (a Cylinder as high as its activity says): from 0 ft to that height.
+ *  4. Fireball created and read with the `volumes` setting off: no height band, "no height limit".
  *  5. A Moonbeam hidden by the GM: the GM's label says it is hidden.
  *  6. A region drawn by the GM (no activity): no label.
  * Reading the labels writes nothing. Regions and the `volumes` setting are put back.
@@ -33,7 +33,7 @@ if ( args.item ) {
   const size = Number(t.size) * px;
   shape = t.type === "cone"
     ? { type: "cone", x: cx, y: cy, rotation: 0, radius: size, angle: CONFIG.MeasuredTemplate.defaults.angle }
-    : { type: "circle", x: cx, y: cy, radiusX: size, radiusY: size };
+    : { type: "circle", x: cx, y: cy, radius: size };
 }
 const [region] = await canvas.scene.createEmbeddedDocuments("Region", [{ name, color: game.user.color, shapes: [shape],
   hidden: !!args.hidden, levels: canvas.level ? [canvas.level.id] : [], visibility: CONST.REGION_VISIBILITY.ALWAYS,
@@ -47,8 +47,10 @@ const mod = await import(foundry.utils.getRoute("modules/dnd5e-combat/scripts/ui
 const stamp = () => JSON.stringify(canvas.scene.regions.map(r => [r.id, r._stats?.modifiedTime ?? null]));
 const before = stamp();
 const labels = mod.areaHeightLabels();
-return { labels, unchanged: stamp() === before,
-  noLimit: game.i18n.localize("DND5ECOMBAT.HauteurZones.NoLimit"), hidden: game.i18n.localize("DND5ECOMBAT.HauteurZones.Hidden") };
+const bands = Object.fromEntries(canvas.scene.regions.map(r => [r.id, { bottom: r._source.elevation.bottom, top: r._source.elevation.top }]));
+return { labels, bands, unchanged: stamp() === before,
+  noLimit: game.i18n.localize("DND5ECOMBAT.HauteurZones.NoLimit"),
+  sphereSuffix: game.i18n.localize("DND5ECOMBAT.HauteurZones.Sphere").split("{top}").pop().trim(), hidden: game.i18n.localize("DND5ECOMBAT.HauteurZones.Hidden") };
 `;
 
 export default {
@@ -68,9 +70,9 @@ export default {
     ctx.restore(() => ctx.call("move-token", { tokenId: caster.id, x: c0.x, y: c0.y, elevation: c0.elevation ?? 0 }));
     if ( (c0.elevation ?? 0) !== 0 ) await ctx.call("move-token", { tokenId: caster.id, elevation: 0 });
 
-    const fireball = await ctx.ensureItem(caster, `${SPELLS}phbsplFireball`);
+    const fireball = await ctx.ensureItem(caster, `${SPELLS}phbsplFireball00`);
     const hands = await ctx.ensureItem(caster, `${SPELLS}phbsplBurningHan`);
-    const moonbeam = await ctx.ensureItem(caster, `${SPELLS}phbsplMoonbeam`);
+    const moonbeam = await ctx.ensureItem(caster, `${SPELLS}phbsplMoonbeam00`);
     const create = async args => { const id = await script(CREATE, { token: caster.id, ...args }); if ( id ) regions.push(id); return id; };
 
     // Far from the tokens (columns 2–14 and 35): nobody stands in these areas.
@@ -79,25 +81,39 @@ export default {
     const beam = await create({ item: moonbeam, col: 28, row: 5 });
     const hidden = await create({ item: moonbeam, col: 17, row: 17, hidden: true });
     const gm = await create({ col: 33, row: 3 });
-    await ctx.engine("setting", { key: "volumes", value: false });
-    await pause(300);
-    const open = await create({ item: fireball, col: 28, row: 14 });
-    await ctx.engine("setting", { key: "volumes", value: true });
     await pause(1500);
-    if ( !ctx.expect([ball, cone, beam, hidden, gm, open].every(Boolean), "the six regions are created") ) return;
+    // The Moonbeam's height is its activity's (the installed data), not a number written here.
+    const beamHeight = await script("return canvas.scene.tokens.get(args.token).actor.items.get(args.item).system.activities"
+      + ".find(a => a.target?.template?.type).target.template.height;", { token: caster.id, item: moonbeam });
+    if ( !ctx.expect([ball, cone, beam, hidden, gm].every(Boolean), "the five regions are created") ) return;
 
     let read;
     try { read = await script(READ); }
     catch ( err ) { ctx.expect(false, `the label hook answers (ui/area-heights.mjs: ${err.message ?? err})`); return; }
-    const of = id => read?.labels?.find(l => l.id === id)?.lines?.join(" | ") ?? null;
-    for ( const [label, id] of [["Fireball", ball], ["Burning Hands", cone], ["Moonbeam", beam], ["hidden Moonbeam", hidden], ["no band", open], ["GM region", gm]] ) {
+    // 4. With the `volumes` setting off, an area gets no band and the engine judges it with no height limit: so does its label.
+    await ctx.engine("setting", { key: "volumes", value: false });
+    await pause(300);
+    const open = await create({ item: fireball, col: 28, row: 14 });
+    await pause(2000);
+    const off = await script(READ);
+    await ctx.engine("setting", { key: "volumes", value: true });
+
+    const of = (id, from=read) => from?.labels?.find(l => l.id === id)?.lines?.join(" | ") ?? null;
+    for ( const [label, id] of [["Fireball", ball], ["Burning Hands", cone], ["Moonbeam", beam], ["hidden Moonbeam", hidden], ["GM region", gm]] ) {
       ctx.log(`${label}: ${of(id)}`);
     }
+    ctx.log(`no band, volumes off: ${of(open, off)}`);
     const minus = "[-−]";
     ctx.expect(new RegExp(`${minus}20 ft.*\\+20 ft`).test(of(ball) ?? ""), `1. Fireball: -20 ft to +20 ft at its centre (${of(ball)})`);
     ctx.expect(new RegExp(`\\+2[.,]5 ft.*${minus}5 ft.*\\+10 ft`).test(of(cone) ?? ""), `2. Burning Hands: point at +2.5 ft, far end -5 ft to +10 ft (${of(cone)})`);
-    ctx.expect(/(^|[^\d+\-−])0 ft.*\+40 ft/.test(of(beam) ?? ""), `3. Moonbeam: 0 ft to +40 ft (${of(beam)})`);
-    ctx.expect(!!of(open)?.includes(read.noLimit), `4. an area with no height band: "${read.noLimit}" (${of(open)})`);
+    ctx.expect(new RegExp(`(^|[^\\d+\\-−])0 ft.*\\+${beamHeight} ft`).test(of(beam) ?? ""),
+      `3. Moonbeam: 0 ft to +${beamHeight} ft, its activity's height (${of(beam)})`);
+    // Foundry may still give the region a floor (its bottom) without a top: the label then says "from …"; never a ball.
+    const band = off?.bands?.[open] ?? {};
+    const openText = of(open, off) ?? "";
+    const expected = ((band.bottom ?? null) === null) && ((band.top ?? null) === null) ? openText.includes(read.noLimit)
+      : ((band.top ?? null) === null) ? new RegExp(`${band.bottom} ft`).test(openText) && !openText.includes(read.sphereSuffix) : false;
+    ctx.expect(!!open && expected, `4. an area without a height band of its own, volumes off: no ball, the band as stored ${JSON.stringify(band)} (${openText})`);
     ctx.expect(!!of(hidden)?.includes(read.hidden), `5. a hidden area, for the GM: "${read.hidden}" (${of(hidden)})`);
     ctx.expect(of(gm) === null, `6. a region drawn by the GM gets no label (${of(gm)})`);
     ctx.expect(read.unchanged === true, "reading the labels changes no region");

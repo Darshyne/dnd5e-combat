@@ -3512,5 +3512,6 @@
   "DND5ECOMBAT.HauteurZones.NoLimit": "no height limit",
   "DND5ECOMBAT.HauteurZones.Sphere": "{bottom} to {top} at its centre",
   "DND5ECOMBAT.HauteurZones.Cone": "point at {point} · far end {bottom} to {top}",
+  "DND5ECOMBAT.HauteurZones.Column": "{bottom} to {top} under the pointer",
   "DND5ECOMBAT.HauteurZones.Hidden": "(hidden)"
 }

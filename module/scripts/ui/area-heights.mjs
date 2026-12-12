@@ -8,6 +8,8 @@
  * client/canvas/layers/base/placeables-layer.mjs:349), an area its own visibility setting keeps from them (`isVisible`), or a label
  * whose point is out of the player's sight (Foundry masks area drawings outside a player's vision, client/canvas/layers/regions.mjs:193).
  * The heights are the engine's own (the region's band, the true ball, the true Cone: adapter/movement/space.mjs), read, never recomputed.
+ * Step H3: with the key held, the label of the area under the pointer also gives its true ball's or Cone's column at that point; the
+ * pointer is followed only while the key is held, and only for an area whose label this client already gets.
  * `areaHeightLabels()` returns the texts as if the key were held: the drawing uses it, and so does the bench scenario
  * `zone-hauteur-etiquettes` (through a dynamic import of this file).
  */
@@ -16,11 +18,12 @@ import { MODULE_ID } from "../constants.mjs";
 import { route } from "../runtime/router.mjs";
 import { loc } from "../runtime/shared.mjs";
 import { sphereOf, coneOf } from "../adapter/movement/space.mjs";
-import { heightLabel, labelShown } from "../core/areas/area-height.mjs";
+import { heightLabel, labelShown, sphereColumn, coneColumn, columnLine } from "../core/areas/area-height.mjs";
 
 let held = false;
 let layer = null;
 let pending = false;
+let pointerView = null;
 
 /** A height in the scene's units, signed like the token's elevation ("+20 ft", "−5 ft", "0 ft"). */
 function formatHeight(value, units) {
@@ -44,15 +47,22 @@ function areaOf(doc) {
   return {
     name: named ? (item?.name ?? doc.name) : "", band: doc.elevation, hidden: doc.hidden,
     sphere: ball ? { centre: ball.z / px, radius: ball.radius / px } : null,
-    cone: cone ? { point: cone.z / px, length: cone.length / px, angle: cone.angle } : null
+    cone: cone ? { point: cone.z / px, length: cone.length / px, angle: cone.angle } : null,
+    // Step H3: the column under a point of the map, in scene units; null outside the true shape, or without one.
+    columnAt: at => {
+      const column = ball ? sphereColumn(ball, at) : (cone ? coneColumn(cone, at) : null);
+      return column ? { bottom: column.bottom / px, top: column.top / px } : null;
+    }
   };
 }
 
 /**
- * The labels this client would draw: `{ id, x, y, lines }` for each area shown, `lines` already localized.
+ * The labels this client would draw: `{ id, x, y, lines }` for each area shown, `lines` already localized. With `point` (the
+ * pointer, in canvas pixels), the label of each area whose drawing holds it also gives the true ball's or Cone's column there (H3).
+ * @param {{x: number, y: number}|null} [point]
  * @returns {{id: string, x: number, y: number, lines: string[]}[]}
  */
-export function areaHeightLabels() {
+export function areaHeightLabels(point=null) {
   if ( !canvas?.ready || !canvas.scene ) return [];
   const isGM = game.user.isGM;
   const base = canvas.level?.elevation?.base ?? 0;
@@ -65,7 +75,10 @@ export function areaHeightLabels() {
     const at = region.center;
     const inSight = isGM || (canvas.visibility?.testVisibility?.(at, { tolerance: 2 }) === true);
     if ( !labelShown({ fromActivity, drawn: region.isVisible, hidden: doc.hidden, inSight }, isGM) ) continue;
-    const label = heightLabel(areaOf(doc), base);
+    const area = areaOf(doc);
+    const label = heightLabel(area, base);
+    const column = (point && doc.polygonTree?.testPoint?.(point)) ? area.columnAt(point) : null;
+    if ( column ) label.lines.splice(1, 0, columnLine(column, base));
     const text = ({ key, data }) => loc(`HauteurZones.${key}`,
       Object.fromEntries(Object.entries(data).map(([k, v]) => [k, formatHeight(v, units)])));
     labels.push({ id: doc.id, x: at.x, y: at.y, lines: [label.name, ...label.lines.map(text)].filter(Boolean) });
@@ -92,7 +105,7 @@ function draw() {
   const size = canvas.dimensions.size;
   const style = PreciseText.getTextStyle({ fill: 0xffffff, fontSize: Math.max(16, size / 4), stroke: 0x000000, strokeThickness: 4,
     align: "center" });
-  for ( const label of areaHeightLabels() ) {
+  for ( const label of areaHeightLabels(canvas.mousePosition) ) {
     const text = new PreciseText(label.lines.join("\n"), style);
     text.anchor.set(0.5, 0.5);
     text.position.set(label.x, label.y);
@@ -111,7 +124,15 @@ function schedule() {
 function show(on) {
   if ( held === on ) return;
   held = on;
+  follow(on);
   schedule();
+}
+
+/** Step H3: the pointer is followed only while the key is held; no listener with the key up. */
+function follow(on) {
+  pointerView?.removeEventListener("pointermove", schedule);
+  pointerView = on ? (canvas?.app?.view ?? null) : null;
+  pointerView?.addEventListener("pointermove", schedule);
 }
 
 export function registerAreaHeights() {
@@ -137,5 +158,10 @@ export function registerAreaHeights() {
   for ( const hook of ["createRegion", "updateRegion", "deleteRegion", "updateToken", "sightRefresh", "canvasReady"] ) {
     route(hook, redraw, label);
   }
-  route("canvasTearDown", () => { layer?.destroy?.({ children: true }); layer = null; }, { label: "area heights: layer removed" });
+  route("canvasTearDown", () => {
+    held = false;
+    follow(false);
+    layer?.destroy?.({ children: true });
+    layer = null;
+  }, { label: "area heights: layer removed" });
 }

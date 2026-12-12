@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { bandLine, sphereLine, coneLine, heightLabel, labelShown } from "../module/scripts/core/areas/area-height.mjs";
+import { bandLine, sphereLine, coneLine, heightLabel, labelShown, sphereColumn, coneColumn, columnLine } from "../module/scripts/core/areas/area-height.mjs";
 
 // Issue #416, step H1 (draft rows AOE-H06 to AOE-H10): the text of an area's height label. Heights in the scene's units.
 // The rule's cone is as wide as it is far: full angle 2 × atan(1/2), computed here rather than copied.
@@ -65,5 +65,54 @@ describe("area height labels — who sees one (issue #416)", () => {
     expect(labelShown({ ...area, hidden: true }, false)).toBe(false);
     expect(labelShown({ ...area, inSight: false }, false)).toBe(false);
     expect(labelShown({ ...area, hidden: true, inSight: false }, true)).toBe(true);
+  });
+});
+
+// Step H3 (draft row AOE-H12): the column of the true ball or Cone at the pointer. Same units everywhere (pixels in the engine).
+describe("area height labels — the column under the pointer (issue #416, step H3)", () => {
+  const near = (column, bottom, top) => {
+    expect(column.bottom).toBeCloseTo(bottom, 6);
+    expect(column.top).toBeCloseTo(top, 6);
+  };
+  const BALL = { x: 0, y: 0, z: 0, radius: 100 };
+  const CONE = { x: 0, y: 0, z: 0, rotation: 0, angle: ANGLE, length: 100 };
+
+  it("a ball's column is full at its centre and shrinks towards its edge", () => {
+    near(sphereColumn(BALL, { x: 0, y: 0 }), -100, 100);
+    near(sphereColumn(BALL, { x: 60, y: 0 }), -80, 80);
+    near(sphereColumn(BALL, { x: 0, y: -99 }), -Math.sqrt(199), Math.sqrt(199));
+  });
+
+  it("a ball's column is a single height on its rim and nothing outside it", () => {
+    near(sphereColumn(BALL, { x: 100, y: 0 }), 0, 0);
+    expect(sphereColumn(BALL, { x: 101, y: 0 })).toBeNull();
+    expect(sphereColumn(BALL, { x: 80, y: 80 })).toBeNull();
+  });
+
+  it("near a Cone's point its column is thin; it widens with the opening", () => {
+    near(coneColumn(CONE, { x: 1, y: 0 }), -0.5, 0.5);
+    near(coneColumn(CONE, { x: 10, y: 0 }), -5, 5);
+    near(coneColumn(CONE, { x: 80, y: 0 }), -40, 40);
+    near(coneColumn(CONE, { x: 40, y: 10 }), -Math.sqrt(300), Math.sqrt(300));
+  });
+
+  it("towards its far end the Cone's round end cuts the column, down to nothing at its tip", () => {
+    near(coneColumn(CONE, { x: 90, y: 0 }), -Math.sqrt(1900), Math.sqrt(1900));
+    near(coneColumn(CONE, { x: 100, y: 0 }), 0, 0);
+  });
+
+  it("outside a Cone's drawing there is no column: behind its point, beside its opening, past its length", () => {
+    expect(coneColumn(CONE, { x: -10, y: 0 })).toBeNull();
+    expect(coneColumn(CONE, { x: 10, y: 10 })).toBeNull();
+    expect(coneColumn(CONE, { x: 101, y: 0 })).toBeNull();
+  });
+
+  it("a Cone follows its rotation and its point's height", () => {
+    near(coneColumn({ ...CONE, rotation: 90, z: 30 }, { x: 0, y: 50 }), 5, 55);
+    expect(coneColumn({ ...CONE, rotation: 90 }, { x: 50, y: 0 })).toBeNull();
+  });
+
+  it("the column's line is counted from the floor of the level shown, rounded to the hundredth", () => {
+    expect(columnLine({ bottom: 25, top: 47.123 }, 30)).toEqual({ key: "Column", data: { bottom: -5, top: 17.12 } });
   });
 });

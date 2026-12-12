@@ -67,6 +67,46 @@ export function heightLabel({ name, band=null, sphere=null, cone=null, hidden=fa
 }
 
 /**
+ * Step H3: the column of a true ball at a point of the map, `{ bottom, top }` (same units as the ball), or null outside its footprint.
+ * @param {{x: number, y: number, z: number, radius: number}} ball  As `sphereOf` gives it (pixels).
+ * @param {{x: number, y: number}} at
+ */
+export function sphereColumn(ball, at) {
+  const d2 = ((at.x - ball.x) ** 2) + ((at.y - ball.y) ** 2);
+  const room = (ball.radius ** 2) - d2;
+  if ( room < 0 ) return null;
+  const half = Math.sqrt(room);
+  return { bottom: ball.z - half, top: ball.z + half };
+}
+
+/**
+ * Step H3: the column of a true Cone at a point of the map, `{ bottom, top }`, or null where the Cone reaches nothing. The Cone of
+ * `withinCone` (core/movement/space.mjs): point at (x, y, z), level axis along `rotation`, full opening `angle`, round end at `length`.
+ * Both the opening (s² + w² ≤ k²t²) and the length (t² + s² + w² ≤ length²) bound w, the height from the point, so the column is one
+ * interval. A tilted Cone (issue #380, step 5) is still convex, so its column stays one interval: only this function's inside changes.
+ * @param {{x: number, y: number, z: number, rotation: number, angle: number, length: number}} cone  As `coneOf` gives it (pixels).
+ * @param {{x: number, y: number}} at
+ */
+export function coneColumn(cone, at) {
+  const r = (cone.rotation * Math.PI) / 180;
+  const dx = at.x - cone.x, dy = at.y - cone.y;
+  const t = (dx * Math.cos(r)) + (dy * Math.sin(r));
+  const s = (dy * Math.cos(r)) - (dx * Math.sin(r));
+  if ( t <= 0 ) return null;
+  const k = Math.tan((cone.angle * Math.PI) / 360);
+  const opening = (k * k * t * t) - (s * s);
+  const reach = (cone.length ** 2) - (t * t) - (s * s);
+  if ( (opening < 0) || (reach < 0) ) return null;
+  const half = Math.sqrt(Math.min(opening, reach));
+  return { bottom: cone.z - half, top: cone.z + half };
+}
+
+/** Step H3: the line giving the column under the pointer, already in scene units. */
+export function columnLine({ bottom, top }, base=0) {
+  return { key: "Column", data: { bottom: round(bottom - base), top: round(top - base) } };
+}
+
+/**
  * Which areas get a label on this client: only those placed from an activity (never the GM's own regions), drawn for this user, on the
  * level shown; a player also needs the label's point in sight (Foundry masks an area's drawing outside a player's vision), and never
  * gets a hidden one. Plain records, so the rule is testable without Foundry.

@@ -7,7 +7,7 @@ import { payWithoutUse } from "../../adapter/engine/reactions.mjs";
 import { concentrationOn, noteSummonExpiry, expiredSummons, replacedSummons } from "../../adapter/summons/summons.mjs";
 import { placeAreaAt } from "../../adapter/areas/self-area.mjs";
 import { positionOf as position, committedPosition, tokenCenter } from "../../adapter/turn/turn.mjs";
-import { holdZoneEffects, holdDifficultTerrain, syncZoneEffects } from "../../adapter/areas/zone-effects.mjs";
+import { holdZoneEffects, holdDifficultTerrain, syncZoneEffects, CARRIERS } from "../../adapter/areas/zone-effects.mjs";
 import { invalidateVision } from "../../adapter/vision/vision.mjs";
 import { wallSideRuleOf, isThinWall, crossesWallRegion } from "../../adapter/areas/wall-side.mjs";
 import { enqueue } from "../queue.mjs";
@@ -481,7 +481,7 @@ export function registerAreas() {
   // §191 : les effets portés par une zone (Silence, Tempête radieuse) suivent la position, téléportation comprise — après le
   // comportement du cœur, qui agit à l'entrée et à la sortie qu'il voit (une seconde plus tard : sa création ou son retrait est fait).
   route("moveToken", token => {
-    if ( !token.parent?.regions.some(r => r.behaviors.some(b => b.type === "applyActiveEffect")) ) return;
+    if ( !token.parent?.regions.some(r => r.behaviors.some(b => CARRIERS.includes(b.type))) ) return;
     setTimeout(() => {
       syncZoneEffects(token).then(n => { if ( n ) log(`${token.name}: area effects realigned with its position (${n})`); })
         .catch(err => console.error(`${MODULE_ID} | area effects`, err));

@@ -103,7 +103,7 @@ export async function holdZoneEffects(region) {
  * Issue #380, step 2: the carried-effect behaviors kept in step with the token — the core's, and dnd5e's (the Player's Handbook 3.0.0
  * Silence carries its own, dnd5e.mjs:14039; before, the sync skipped it).
  */
-const CARRIERS = Object.freeze(["applyActiveEffect", "dnd5e.applyActiveEffect"]);
+export const CARRIERS = Object.freeze(["applyActiveEffect", "dnd5e.applyActiveEffect"]);
 
 /** A copy this behavior made: the core and dnd5e note it in `origin`, dnd5e in `system.origin.behavior` when the effect has one. */
 const madeBy = (effect, behavior) => (effect.origin === behavior.uuid) || (effect.system?.origin?.behavior === behavior.uuid);

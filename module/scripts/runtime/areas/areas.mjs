@@ -429,17 +429,17 @@ export function registerAreas() {
   route("createRegion", async region => {
     const held = await holdZoneEffects(region);
     if ( held ) log(`area "${region.name}": ${held.effects.join(", ")} carried inside`);
-    // #380 step 2 (AOE-V04): the behavior gives its effects to everyone in the region at its birth; a second later, those the area
-    // does not reach (a floor in between, outside the true ball) lose them again.
-    if ( !region.behaviors.some(b => ["applyActiveEffect", "dnd5e.applyActiveEffect"].includes(b.type)) ) return;
-    setTimeout(() => {
-      for ( const token of region.parent?.tokens ?? [] ) {
-        if ( !isInside(token, region) ) continue;
-        syncZoneEffects(token).then(n => { if ( n ) log(`${token.name}: area effects realigned at the area's birth (${n})`); })
-          .catch(err => log(`${token.name}: area effects not realigned at the area's birth`, err));
-      }
-    }, 1000);
   }, { executor: true, label: "area: carried effects not applied" });
+  // #380 step 2 (AOE-V04): a region behavior gives its effect to a creature it counts inside (at the area's birth, on entering): the
+  // sync takes it back at once when the area does not reach that creature (a floor in between, outside the true ball).
+  route("createActiveEffect", async effect => {
+    const from = String(effect.system?.origin?.behavior ?? effect.origin ?? "");
+    if ( !from.includes(".RegionBehavior.") ) return;
+    for ( const token of effect.parent?.getActiveTokens?.(false, true) ?? [] ) {
+      const n = await syncZoneEffects(token);
+      if ( n ) log(`${token.name}: area effects realigned with the area's reach (${n})`);
+    }
+  }, { executor: true, label: "area: carried effects not realigned with the area's reach" });
   // §69 : terrain difficile perdu par les données (Enchevêtrement du Manuel des joueurs premium…).
   route("createRegion", async region => {
     const behavior = await holdDifficultTerrain(region);

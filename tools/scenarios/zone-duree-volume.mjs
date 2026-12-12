@@ -10,7 +10,7 @@
  *     it in Cloudkill.
  *  2. The caster's turn: the three stand where Cloudkill will be once it has moved 10 ft away from the Lanceur, outside it; the
  *     Lanceur's turn starts, the Sphere moves onto them: only the Cible lointaine "enters".
- *  3. Spike Growth (Lanceur), each square crossed: the Cible flies across a corner of it, the Cible voisine walks on a floor over it,
+ *  3. Spike Growth (Lanceur), each square crossed: the Cible flies across a corner of it (15 ft up), the Cible voisine walks on a floor over it,
  *     the Cible lointaine walks on its ground: only the Cible lointaine is hurt.
  * Before #380 step 2 the true ball and the floor were tested only when the area appeared: the three were taken each time.
  * Positions, elevations, hit points, effects, regions, surfaces, the combat and the lent spells are put back.
@@ -159,7 +159,10 @@ export default {
     // 3. Each square crossed: Spike Growth at R, square (28, 10); casting it ends Cloudkill (concentration).
     const R = 28;
     await put(control, R - 2, row - 3);
-    await put(flyer, R - 2, row + 3, 17);
+    // The core's path gives the squares between two waypoints an elevation rounded down to 5 ft: the flyer stays at 15 ft and
+    // crosses only the corner squares (R+2, row+3) and (R+3, row+2), 18 ft from the centre — the squares nearer the centre, at 15 ft,
+    // touch the ball (19.5 ft).
+    await put(flyer, R + 1, row + 4, 15);
     ctx.expect(!!(await surface("floor R", 10, R - 2, row + 1, 5, 1)), "a floor 10 ft up over the row R+1");
     await put(floored, R - 2, row + 1, 10);
     await pause(800);
@@ -167,7 +170,7 @@ export default {
     if ( !ctx.expect(!!spikes.regionId, `Spike Growth placed (${spikes.regionId})`) ) return;
     await pause(1500);
     since = await lastMessage();
-    await ctx.call("move-token", { tokenId: flyer.id, x: (R + 2) * g, y: (row + 3) * g, elevation: 17, action: "fly" });
+    await ctx.call("move-token", { tokenId: flyer.id, x: (R + 3) * g, y: (row + 2) * g, elevation: 15, action: "fly" });
     await ctx.call("move-token", { tokenId: floored.id, x: (R + 2) * g, y: (row + 1) * g, elevation: 10, action: "walk" });
     await ctx.call("move-token", { tokenId: control.id, x: (R + 2) * g, y: (row - 3) * g, elevation: 0, action: "walk" });
     await pause(3000);

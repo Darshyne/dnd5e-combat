@@ -118,10 +118,11 @@ export function registerAreaHeights() {
   game.keybindings?.register?.(MODULE_ID, "areaHeights", {
     name: "DND5ECOMBAT.HauteurZones.Raccourci", hint: "DND5ECOMBAT.HauteurZones.RaccourciAide",
     editable: [{ key: "KeyH" }],
+    // Returns false so the key is not consumed: Foundry stops at the first binding that returns true
+    // (KeyboardManager, "if ( handled ) break"), and other modules bind H too (BG3 HUD, Mass Edit).
     onDown: () => {
-      if ( !canvas?.ready ) return false;
-      show(true);
-      return true;
+      if ( canvas?.ready ) show(true);
+      return false;
     },
     onUp: () => {
       show(false);

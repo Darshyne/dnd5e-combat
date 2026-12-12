@@ -47,8 +47,10 @@ const mod = await import(foundry.utils.getRoute("modules/dnd5e-combat/scripts/ui
 const stamp = () => JSON.stringify(canvas.scene.regions.map(r => [r.id, r._stats?.modifiedTime ?? null]));
 const before = stamp();
 const labels = mod.areaHeightLabels();
+const binding = game.keybindings.actions.get("dnd5e-combat.areaHeights");
+const consumed = { down: binding?.onDown?.({}) ?? null, up: binding?.onUp?.({}) ?? null };
 const bands = Object.fromEntries(canvas.scene.regions.map(r => [r.id, { bottom: r._source.elevation.bottom, top: r._source.elevation.top }]));
-return { labels, bands, unchanged: stamp() === before,
+return { labels, bands, consumed, unchanged: stamp() === before,
   noLimit: game.i18n.localize("DND5ECOMBAT.HauteurZones.NoLimit"),
   sphereSuffix: game.i18n.localize("DND5ECOMBAT.HauteurZones.Sphere").split("{top}").pop().trim(), hidden: game.i18n.localize("DND5ECOMBAT.HauteurZones.Hidden") };
 `;
@@ -117,6 +119,8 @@ export default {
     ctx.expect(!!of(hidden)?.includes(read.hidden), `5. a hidden area, for the GM: "${read.hidden}" (${of(hidden)})`);
     ctx.expect(of(gm) === null, `6. a region drawn by the GM gets no label (${of(gm)})`);
     ctx.expect(read.unchanged === true, "reading the labels changes no region");
+    ctx.expect(read.consumed.down === false && read.consumed.up === false,
+      `7. the key is not consumed: the other bindings on H still get it (onDown ${read.consumed.down}, onUp ${read.consumed.up})`);
 
     const errors = await ctx.clientErrors();
     ctx.expect(!errors.length, `no error in the GM's console${errors.length ? ` — ${errors.map(e => e.message ?? e.text).join(" | ").slice(0, 300)}` : ""}`);

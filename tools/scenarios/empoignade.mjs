@@ -69,6 +69,12 @@ export default {
       return false;
     }
 
+    // MNU-109: the Zombi's name is hidden from the players; the grappler's mark must not print it.
+    const nameplate = value => ctx.call("update-scene-object", { type: "Token", objectId: zombi.id, data: { displayName: value } });
+    const { data: { displayName } } = await ctx.call("get-scene-object", { type: "Token", objectId: zombi.id });
+    ctx.restore(() => nameplate(displayName));
+    await nameplate(0);
+
     // 1. Le Magicien agrippe le Zombi.
     const held = await grapple(mage, zombi);
     ctx.expect(held, "le Magicien agrippe le Zombi");
@@ -102,6 +108,7 @@ export default {
     let marks = [];
     for ( const until = Date.now() + 4000; !marks.length && (Date.now() < until); await sleep(300) ) marks = await marksOf(mage);
     ctx.expect(marks.length === 1, `marque sur l'agrippeur : « ${marks[0]?.name ?? "absente"} »`);
+    ctx.expect(!!marks[0]?.name && !marks[0].name.includes(zombi.name), `hidden name: the mark does not print « ${zombi.name} » (« ${marks[0]?.name} »)`);
     const posOf = async token => (await ctx.call("get-scene-object", { type: "Token", objectId: token.id })).data;
     const before = await posOf(zombi);
     const mageAt = await posOf(mage);

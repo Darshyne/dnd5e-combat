@@ -36,7 +36,7 @@ import { combatantFor, readBudget, writeBudget, isOwnTurn, committedPosition } f
 import { readUnitFactors } from "../../adapter/movement/units.mjs";
 import { route } from "../router.mjs";
 import { log, loc, notice, rolledAndShown, tokenOfActor } from "../shared.mjs";
-import { shownName } from "../table/shown-name.mjs";
+import { publicName, shownName } from "../table/shown-name.mjs";
 
 /* -------------------------------------------- */
 /*  Tient-elle encore ?                         */
@@ -104,7 +104,8 @@ async function markGrappler(effect) {
   const victim = grappledTokenOf(effect);
   if ( !grappler || !victim ) return;
   if ( grapplingMarksOf(grappler).some(m => m.getFlag(MODULE_ID, "grappling").effect === effect.uuid) ) return;
-  await grappler.createEmbeddedDocuments("ActiveEffect", [grapplingMarkData(loc("Empoignade.Marque", { name: victim.name }), victim, effect)]);
+  // MNU-109: the effect's name is stored and read by every user who sees the grappler's sheet: the public name.
+  await grappler.createEmbeddedDocuments("ActiveEffect", [grapplingMarkData(loc("Empoignade.Marque", { name: publicName(victim) }), victim, effect)]);
   log(`grapple: ${grappler.name} grapples ${victim.name} (mark placed)`);
 }
 

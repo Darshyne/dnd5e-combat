@@ -648,8 +648,9 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 ### `dnd5e-combat.factionsChanged`
 
-1. auras: recalculation requested
-2. factions: window refresh
+1. area: carried effects not realigned with the factions _(MJ)_
+2. auras: recalculation requested
+3. factions: window refresh
 
 ### `dnd5e-combat.gmQueue`
 
@@ -1212,17 +1213,18 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 1. climbing switch: Falling status _(stop)_
 2. status icon always visible
 3. dead creatures' skull
-4. spell effect end not recorded _(stop)_
-5. weapon ability: enchantment not rewritten
-6. potion: effect not completed
-7. invisibility: not suspended
-8. light effect not completed
-9. effect: stale start not reset
-10. effect: consumable origin not kept
-11. effect: end on rest or next turn not applied
-12. antimagic: applied effect not marked magical
-13. size: change not added
-14. Flying condition: Fly Speed not added
+4. area: carried effect not checked against whom the area spares _(stop)_
+5. spell effect end not recorded _(stop)_
+6. weapon ability: enchantment not rewritten
+7. potion: effect not completed
+8. invisibility: not suspended
+9. light effect not completed
+10. effect: stale start not reset
+11. effect: consumable origin not kept
+12. effect: end on rest or next turn not applied
+13. antimagic: applied effect not marked magical
+14. size: change not added
+15. Flying condition: Fly Speed not added
 
 ### `preCreateCombatant`
 
@@ -1599,22 +1601,23 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 5. mount: rider not drawn above its mount _(MJ)_
 6. cover preview: not refreshed after a move
 7. menu HUD column: not repainted
-8. protection emanation: not ended on contact _(MJ)_
-9. auras: recalculation requested
-10. Undead Fortitude: saving throw not rolled (unlinked token) _(MJ)_
-11. feat effect not synced _(MJ)_
-12. rise at 0 Hit Points not played (unlinked token) _(MJ)_
-13. Relentless Rage not played (unlinked token) _(MJ)_
-14. grapple: does it still hold? _(MJ)_
-15. climbing: status, flip or landing not applied _(MJ)_
-16. burning: flammable zone not ignited by a burning creature _(MJ)_
-17. combat launch: seen creature not shown _(MJ)_
-18. passive perception _(MJ)_
-19. tracker: movement
-20. perception: Devil's Sight or blind hearing not granted after an update
+8. area: carried effects not realigned with a changed side _(MJ)_
+9. protection emanation: not ended on contact _(MJ)_
+10. auras: recalculation requested
+11. Undead Fortitude: saving throw not rolled (unlinked token) _(MJ)_
+12. feat effect not synced _(MJ)_
+13. rise at 0 Hit Points not played (unlinked token) _(MJ)_
+14. Relentless Rage not played (unlinked token) _(MJ)_
+15. grapple: does it still hold? _(MJ)_
+16. climbing: status, flip or landing not applied _(MJ)_
+17. burning: flammable zone not ignited by a burning creature _(MJ)_
+18. combat launch: seen creature not shown _(MJ)_
+19. passive perception _(MJ)_
+20. tracker: movement
 21. perception: Devil's Sight or blind hearing not granted after an update
-22. sneak: cones redrawn
-23. area heights: labels redrawn
+22. perception: Devil's Sight or blind hearing not granted after an update
+23. sneak: cones redrawn
+24. area heights: labels redrawn
 
 ### `updateWall`
 

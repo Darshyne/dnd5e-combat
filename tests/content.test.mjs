@@ -1066,7 +1066,7 @@ describe("§296 : repasse, lot C2 (« de votre choix », plafond, réserve)", as
     expect(CONTENT["slow"]).toMatchObject({ zoneAffects: "enemy", zoneMax: 6 });
     expect(CONTENT["preserve-life"].pickTargets).toMatchObject({ self: true, check: "allies", filter: "bloodied", radius: 30 });
     expect(CONTENT["preserve-life"].healPool).toEqual({ activities: ["dnd5eactivity000"], cap: "halfMax", choose: true });
-    expect(CONTENT["inspiring-smite"].healPool.temp).toBe(true);
+    expect(CONTENT["inspiring-smite"].healPool).toEqual({ activities: ["oBkPCmC2KsH2WUJp"], temp: true, choose: true });   // #488
     expect(CONTENT["twinned-spell"].metamagic).toEqual({ activity: "WsG9JmGU7gRGiTRq", kind: "twinned" });
     for ( const id of ["beacon-of-hope", "mass-heal", "preserve-life", "inspiring-smite", "clockwork-cavalcade", "twinned-spell", "slow"] ) {
       expect(validateEntry(CONTENT[id], { facts })).toEqual([]);

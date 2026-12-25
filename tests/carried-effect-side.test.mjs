@@ -142,6 +142,10 @@ describe("refusesCarried — an effect about to be created by dnd5e's region beh
       expect(await syncZoneEffects(ally, { sides: true })).toBe(1);
       expect(await syncZoneEffects(foe, { sides: true })).toBe(1);
       expect(written).toEqual(["ally -1", `foe +1 ${behavior.uuid}`]);
+      // Another token of the same actor, outside: its change of side leaves the area's effect alone.
+      region.tokens.delete(ally);
+      expect(await syncZoneEffects(ally, { sides: true })).toBe(0);
+      region.tokens.add(ally);
       region.flags["dnd5e-combat"].vanilla = true;
       expect(await syncZoneEffects(ally, { sides: true })).toBe(0);
     } finally { Object.assign(globalThis, kept); }

@@ -181,15 +181,17 @@ export async function syncZoneEffects(token, { sides=false }={}) {
   if ( !actor || !token.parent ) return 0;
   let fixed = 0;
   for ( const region of token.parent.regions ) {
-    // #476: `sides` — the areas whose carried effect follows their save too: a creature inside has changed side.
-    if ( (contentOf(activityOf(region)?.item).entry?.zoneEffects !== true) && !(sides && followsSave(region)) ) continue;
+    // #476: `sides` — the areas whose carried effect follows their save too: a creature inside has changed side. Only the side is judged
+    // again there: who is inside, and reached, stays dnd5e's own (its region events give and take the effect).
+    const held = contentOf(activityOf(region)?.item).entry?.zoneEffects === true;
+    if ( !held && !(sides && region.tokens?.has(token) && followsSave(region)) ) continue;
     for ( const behavior of region.behaviors ) {
       if ( !CARRIERS.includes(behavior.type) || behavior.disabled ) continue;
       const mine = actor.effects.filter(e => madeBy(e, behavior));
       const at = { x: token._source.x, y: token._source.y, elevation: token._source.elevation,
         width: token._source.width, height: token._source.height, shape: token._source.shape, level: token._source.level };
       // #380 step 2 (AOE-V04): inside means reached too — no floor or ceiling between the area's origin and it, its true ball.
-      const inside = token.testInsideRegion(region, at) && behaviorAccepts(behavior, token) && areaReachesAt(region, token, at);
+      const inside = token.testInsideRegion(region, at) && behaviorAccepts(behavior, token) && (!held || areaReachesAt(region, token, at));
       const sources = (await Promise.all(Array.from(behavior.system.effects ?? []).map(uuid => fromUuid(uuid)))).filter(Boolean);
       if ( !inside ) {
         if ( !mine.length ) continue;

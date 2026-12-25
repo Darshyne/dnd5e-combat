@@ -12,10 +12,11 @@
  *     are only logged (setting « creatures of your choice » areas on its default, `mixed`; the runner pins `never`);
  *  6. the Héros walks in after the cast: no effect, Speed unchanged;
  *  7. the Lanceur walks towards the Cible and the Allié, both outside: the Emanation reaches both, only the Cible is slowed;
- *     The Allié made hostile inside is slowed at once; friendly again, it no longer is;
+ *     The Allié made hostile inside is slowed at once; friendly again, it no longer is; the same by its faction (a relation made hostile,
+ *     then a grudge on the scene, which leaves its disposition alone), the effect created once each time;
  *  8. the Cible, a hostile creature, casts it: the Allié (its enemy) is slowed, the Cible voisine (its own side) and itself are not;
  *  9. no spared creature had the effect even for a moment: every effect created is noted on the GM client.
- * Everything is read on the live documents of the GM client. Puts back: regions, effects, the lent spells, positions, Hit Points, setting.
+ * Everything is read on the live documents of the GM client. Puts back: regions, effects, the lent spells, positions, Hit Points, settings, factions.
  */
 import { ARENE_SORTS } from "../lib/stages.mjs";
 import { watchWindows } from "../lib/faerun-f3.mjs";
@@ -62,7 +63,10 @@ export default {
     };
     const move = async (t, x, y, elevation=0) => { await ctx.call("move-token", { tokenId: t.id, x, y, elevation }); await pause(1500); };
     const choice = await ctx.engine("setting", { key: "zoneChoice", value: "mixed" });
+    const factions = await ctx.engine("factions", { op: "snapshot" });
     ctx.restore(async () => {
+      await ctx.engine("factions", { op: "restore", value: factions.value, clear: true });
+      await ctx.engine("factions", { op: "assign", tokenIds: [ally.id, caster.id], faction: null });
       await script(`if ( window.das476 ) { Hooks.off("createActiveEffect", window.das476.hook); delete window.das476; } return true;`);
       await clear();
       for ( const [actorId, itemId] of lent ) {
@@ -138,6 +142,10 @@ export default {
     for ( const t of all ) start.set(t.id, await read(t));
     const side = t => start.get(t.id).disposition;
 
+    // The Lanceur in a faction of its own, without any relation (the dispositions decide until point 7): the area notes its side at the cast.
+    const { id: own } = await ctx.engine("factions", { op: "add", name: "Caster (test)" });
+    await ctx.engine("factions", { op: "assign", tokenIds: [caster.id], faction: own });
+
     // ---- The Lanceur's cast ----
     const region = await cast(caster);
     // 1.
@@ -179,7 +187,37 @@ export default {
     await expectSlowed(ally, region, false, "7. friendly again, it no longer is");
     const turned = (await script(`return window.das476.born.filter(b => b.actor === args.actor).length;`, { actor: start.get(ally.id).actor }));
     ctx.expect(turned === 1, `7. the effect was created once on it, by the change of side (${turned})`);
-    await script(`const { born } = window.das476; born.splice(0, born.length, ...born.filter(b => b.actor !== args.actor)); return true;`, { actor: start.get(ally.id).actor });
+    const forget = () => script(`const { born } = window.das476; born.splice(0, born.length, ...born.filter(b => b.actor !== args.actor)); return true;`, { actor: start.get(ally.id).actor });
+    await forget();
+
+    // The same by the factions: a relation made hostile, then a grudge noted on the scene (the disposition does not move).
+    const { id: other } = await ctx.engine("factions", { op: "add", name: "Side change (test)" });
+    await ctx.engine("factions", { op: "assign", tokenIds: [ally.id], faction: other });
+    const relate = async relation => { await ctx.engine("factions", { op: "relation", a: other, b: own, relation }); await pause(2000); };
+    const once = async what => {
+      const n = await script(`return window.das476.born.filter(b => b.actor === args.actor).length;`, { actor: start.get(ally.id).actor });
+      ctx.expect(n === 1, `7. the effect was created once, by ${what} (${n})`);
+      await forget();
+    };
+    await relate("allied");
+    await expectSlowed(ally, region, false, "7. in an allied faction, the ally is not slowed");
+    await relate("hostile");
+    await expectSlowed(ally, region, true, "7. its faction made hostile, it is slowed");
+    await once("the relation");
+    await relate("allied");
+    await turn(side(ally));
+    await expectSlowed(ally, region, false, "7. its faction allied again, it no longer is");
+    const grudge = clear => script(`await game.modules.get("dnd5e-combat").api.factions.grudge(args.a, args.b, { clear: args.clear }); return true;`, { a: other, b: own, clear });
+    await grudge(false); await pause(2000);
+    ctx.expect((await read(ally)).disposition === side(ally), "7. the grudge leaves its disposition alone");
+    await expectSlowed(ally, region, true, "7. a grudge between the two factions, it is slowed");
+    await once("the grudge");
+    await grudge(true); await pause(2000);
+    await expectSlowed(ally, region, false, "7. the grudge lifted, it no longer is");
+    await ctx.engine("factions", { op: "restore", value: factions.value, clear: true });
+    await ctx.engine("factions", { op: "assign", tokenIds: [ally.id, caster.id], faction: null });
+    await turn(side(ally));
+    await forget();
 
     // 8. A hostile caster: the sides are read from the caster, not from the players.
     await clear();

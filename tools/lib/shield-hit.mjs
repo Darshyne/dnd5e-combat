@@ -1,5 +1,5 @@
 /**
- * Core#452 — what the two Shield scenarios share (`shield-every-hit`, `shield-every-hit-player`): the table, the AC of a creature set
+ * Core#452 — what the scenarios of the reactions that raise the AC share (`shield-every-hit`, its `-player`, `ac-reactions-cover-crit`): the table, the AC of a creature set
  * exactly, one attack with a forced d20, and the reaction window read where it opens.
  */
 import { pause, unrig } from "./faerun-f3.mjs";
@@ -9,15 +9,16 @@ export const SHIELD = "Compendium.dnd5e.spells24.Item.phbsplShield0000";
 export const MISS = /will miss you|vous ratera/i;
 export const LANDS = /will still land|touchera quand même/i;
 
-/** In the page: the open window that offers Shield (its buttons, the focused one = what Enter plays), or null. */
-export const FIND = `
+/** In the page: the open window that offers a reaction named like `pattern` (its buttons, the focused one = what Enter plays), or null. */
+export const finder = pattern => `
   const app = [...foundry.applications.instances.values()].find(a => a.rendered && a.element?.querySelector("button[data-action=none]")
-    && [...a.element.querySelectorAll("button[data-action^=use]")].some(b => /shield|bouclier/i.test(b.textContent)));
+    && [...a.element.querySelectorAll("button[data-action^=use]")].some(b => /${pattern}/i.test(b.textContent)));
   const buttons = app ? [...app.element.querySelectorAll("button[data-action^=use], button[data-action=none]")] : [];
-  const yes = buttons.find(b => /shield|bouclier/i.test(b.textContent));
+  const yes = buttons.find(b => /${pattern}/i.test(b.textContent));
   const seen = app ? { label: yes.textContent.trim(), focused: app.element.ownerDocument.activeElement?.dataset?.action ?? null,
     byDefault: buttons.find(b => b.autofocus)?.dataset.action ?? null, defaultLabel: buttons.find(b => b.autofocus)?.textContent.trim() ?? null,
     labels: buttons.map(b => b.textContent.trim()) } : null;`;
+export const FIND = finder("shield|bouclier");
 
 /** The reaction windows asked to everyone, long enough to be read; put back afterwards. */
 export async function openTable(ctx) {
@@ -68,7 +69,7 @@ export const stateOf = (ctx, token) => script(ctx, `const s = canvas.tokens.get(
  * answered (`answer`: "yes" or "none"). With `watch: false` the window is left alone (someone else answers).
  * @returns {Promise<{shown: object|null, target: object|null, total: number|null, ac: number, slots: number, hp: number}>}
  */
-export async function strike(ctx, { attacker, target, item, face=null, dice=1, answer="none", hp=60, type="attack", watch=true }) {
+export async function strike(ctx, { attacker, target, item, face=null, dice=1, answer="none", hp=60, type="attack", watch=true, find=FIND }) {
   if ( hp !== null ) await ctx.setHp(target, hp);
   await unrig(ctx);
   if ( face !== null ) await ctx.engine("rigD20", { face, count: dice });
@@ -82,7 +83,7 @@ export async function strike(ctx, { attacker, target, item, face=null, dice=1, a
   })();
   let shown = null;
   for ( const stop = Date.now() + 20000; watch && !shown && !over && (Date.now() < stop); await pause(250) ) {
-    shown = await script(ctx, `${FIND}
+    shown = await script(ctx, `${find}
       if ( app ) { await new Promise(r => setTimeout(r, 400)); seen.focused = app.element.ownerDocument.activeElement?.dataset?.action ?? null;
         ((args.answer === "yes") ? yes : app.element.querySelector("button[data-action=none]")).click(); }
       return seen;`, { answer });

@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-934 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
+935 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
 tools/scenario.mjs <noms>`. **Scène** : vide = l'« Arène de test » ; sinon la scène que le scénario demande (sauté si elle manque).
 Les scénarios d'un sous-dossier ne font pas partie de la passe complète : `node tools/scenario.mjs tools/scenarios/<dossier>`. Les
 `balayage-*` ne se jouent que nommés. Choisir sans connaître les noms : `--grep <mot>`, `--section <§>`, `--scene <nom>` ; `--list` montre
@@ -22,6 +22,7 @@ la sélection sans rien jouer.
 | `abri-niveaux` | keep | §587 | creature cover is judged on the fighters' levels, not on the level shown |
 | `abri-vol` |  | §586 | an interposed creature covers only at its height (flying above the line, or under a flying target) |
 | `abri` |  |  | créature interposée, abri partiel +2 |
+| `ac-reactions-cover-crit` |  |  | reactions that raise the AC: cover counted once, a Critical Hit on a 19 can be stopped (#452) |
 | `action-au-choix` |  | §65 | Nimble Escape asks Disengage or Hide first |
 | `actions-tour` |  | §15.2 | Pointe, Dague, Dague en main secondaire |
 | `activite-sous-effet` |  | §486 | activité permise seulement sous un effet (whileEffect / unlessEffect), refus forçable |

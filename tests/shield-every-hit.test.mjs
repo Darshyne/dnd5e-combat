@@ -1,6 +1,6 @@
 /**
  * Core#452 — Shield offered on every hit: the verdict its button gives (runtime/engine/reaction-verdict.mjs) is the one the engine gives once
- * the reaction is taken, and the two errors of the old condition `hit.stoppableBy` (still used by other reactions).
+ * the reaction is taken, and so does the condition `hit.stoppableBy` of the reactions offered only when they stop the hit.
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { missesAc, raisedAc } from "../module/scripts/core/attack/attack.mjs";
@@ -66,15 +66,28 @@ describe("the verdict of the window", () => {
   });
 });
 
-describe("hit.stoppableBy (other reactions): two known errors, not corrected here", () => {
+describe("hit.stoppableBy (reactions offered only when their bonus stops the hit)", () => {
   const stoppable = (target, r, n) => factsFor({ target: actor, resolution: { attack: { roll: r }, targets: [{ token: "T1", hit: true, ...target }] } })["hit.stoppableBy"](n);
-  it.fails("calculated cover is already in the AC of the verdict: 17 against 12 is not stopped by 5", () => {
-    expect(stoppable({ ac: 12, cover: { bonus: 2, inAc: 0 } }, roll(17, 14), 5)).toBe(false);
+  it("calculated cover is already in the AC of the verdict, counted once", () => {
+    const cover = { bonus: 2, inAc: 0 };
+    expect(stoppable({ ac: 12, cover }, roll(17, 14), 5)).toBe(false);
+    expect(stoppable({ ac: 12, cover }, roll(16, 13), 5)).toBe(true);
+    expect(stoppable({ ac: null, cover }, roll(16, 13), 5)).toBe(true);    // no AC in the verdict: the sheet's (10) and the cover
+    expect(stoppable({ ac: null, cover }, roll(17, 14), 5)).toBe(false);
   });
-  it.fails("a Critical Hit on a 19 can be stopped: 22 against 20 + 5", () => {
+  it("a Critical Hit on a 19 can be stopped, not when the total reaches the AC and the bonus", () => {
     expect(stoppable({ ac: 20, critical: true }, roll(22, 19, true), 5)).toBe(true);
+    expect(stoppable({ ac: 17, critical: true }, roll(22, 19, true), 5)).toBe(false);
   });
-  it("opposite: a plain hit is read well", () => {
+  it("a natural 20 is never stopped, even turned into a normal hit (Adamantine Armor)", () => {
+    expect(stoppable({ ac: 20, critical: true }, roll(22, 20, true), 5)).toBe(false);
+    expect(stoppable({ ac: 20, critical: false, uncritted: true }, roll(22, 20, true), 5)).toBe(false);
+  });
+  it("a Critical Hit that is not the die's: unchanged, not offered", () => {
+    expect(stoppable({ ac: 10, critical: true, reason: "autoCritical" }, roll(12, 9), 5)).toBe(false);
+  });
+  it("no cover, a plain hit: as before; no roll in hand: not excluded", () => {
+    expect(factsFor({ target: actor })["hit.stoppableBy"](5)).toBe(true);
     expect(stoppable({ ac: 10 }, roll(14, 11), 5)).toBe(true);
     expect(stoppable({ ac: 10 }, roll(15, 12), 5)).toBe(false);
   });

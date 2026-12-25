@@ -32,6 +32,7 @@ import { hasSelfMenu } from "./menu-entries-self.mjs";
 import { doorTarget, squareTarget, tokenTarget } from "./menu-target.mjs";
 import { stackOf, targetBelow } from "./menu-stack.mjs";
 import { aimedToken } from "./aim-stack.mjs";
+import { unfoldedToken, unfoldPress } from "./stack-unfold.mjs";
 import { clearTargets } from "./pointer-offers.mjs";
 import { hasActorMenu, menuGesture, pressOpensHud, pressOpensMenu, rightClickToFoundry } from "./actor-menu.mjs";
 import { mayOpenHud, toggleTokenHud } from "./token-hud.mjs";
@@ -174,7 +175,10 @@ export function onPointerDown(event) {
   down = { x: event.clientX, y: event.clientY, button: event.button, at: Date.now(), me: actingToken()?.id ?? null,
     keys: pressKeys(event) };
   if ( aimingByClick() || ((event.button === 2) && cancellable()) ) return swallow(event);
-  if ( (event.button === 0) && claimedByNeighbour(event) ) { down.claimed = true; return; }   // §39.3 (ui/click-claim.mjs): not the engine's
+  // Experimental (ui/stack-unfold.mjs): a press on a chip of the unfolded stack is about that chip's token; Foundry never sees it.
+  const piled = unfoldPress(event, chip => !!actingToken() && selecting() && attackClick(event) && !!clickAttackTarget(actingToken(), chip, scenePoint(event)));
+  if ( piled ) swallow(event);
+  else if ( (event.button === 0) && claimedByNeighbour(event) ) { down.claimed = true; return; }   // §39.3 (ui/click-claim.mjs): not the engine's
   const me = actingToken();
   const hover = hoveredToken();
   // Clic droit sur son propre token agrippé ou objet piloté : le menu (S'échapper, Renvoyer) au lieu du HUD du cœur.
@@ -187,7 +191,7 @@ export function onPointerDown(event) {
   // #470 (MNU-66): the same on a token, none selected (several: Foundry's click) — the engine holds the press and opens its menu at the release of a click.
   if ( !me && hover && gmTokenClick(event, hover) ) {
     down.handless = hover.id;
-    holdPress(event);
+    if ( !piled ) holdPress(event);
     return swallow(event);
   }
   // §18.25 : clic gauche sur une porte, quand un clic déplace — s'avancer puis l'ouvrir ou la fermer, pas l'ouvrir de loin.
@@ -414,8 +418,8 @@ function doubleRightOnToken(hover, me, below=null) {
 }
 
 function hoveredToken() {
-  // MNU-157: over a pile, an open aim reads the token chosen with Tab (ui/aim-stack.mjs).
-  return aimedToken(canvas.tokens.hover?.document ?? null);
+  // MNU-157: over a pile, an open aim reads the token chosen with Tab (ui/aim-stack.mjs). Experimental: the chip of the unfolded stack first.
+  return unfoldedToken() ?? aimedToken(canvas.tokens.hover?.document ?? null);
 }
 
 /**

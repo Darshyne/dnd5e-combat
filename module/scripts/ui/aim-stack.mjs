@@ -26,6 +26,7 @@ import { clearMenuOutline, outlineTarget } from "./menu-outline.mjs";
 import { tokensAt } from "./menu-stack.mjs";
 import { picking, targetTypeRefusal, targeting } from "./pointer.mjs";
 import { replayHover } from "./pointer-mouse.mjs";
+import { unfoldFollow } from "./stack-unfold.mjs";
 
 /** How often the pile under a moving pointer is read again; and under a still one, while a token is chosen. */
 const REFRESH_MS = 60;
@@ -80,6 +81,13 @@ function forget() {
   clearMenuOutline();
 }
 
+/** Experimental (ui/stack-unfold.mjs): the pointer went to another chip of the unfolded stack — the last gesture wins, the key's choice goes. */
+export function releaseAimChoice() {
+  if ( !chosen ) return;
+  forget();
+  showLine(pileNow());
+}
+
 /** MNU-154, MNU-155: the banner's line while the pointer is over a pile; nothing without the banner (the user's setting). */
 function showLine(pile) {
   const banner = document.querySelector(".dnd5e-combat-banner");
@@ -132,6 +140,7 @@ function onKey(event) {
   chosen = pile.find(d => d.id === id) ?? null;
   chosenFor = chosen ? aim() : null;
   if ( chosen ) {
+    unfoldFollow(chosen);   // experimental: the unfolded stack shows the same choice
     outlineTarget({ kind: "token", document: chosen });
     checked = performance.now();
     canvas.app.ticker.remove(watch);

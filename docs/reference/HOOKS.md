@@ -161,16 +161,17 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 1. use lifecycle: open uses not closed
 2. mouse: reset
-3. vision: sources destroyed
-4. success at a cost: not cleared
-5. awaiting: hourglass not cleared with the canvas
-6. timers: not cleared with the canvas
-7. perception: hearing mark not drawn
+3. unfolded stack: not folded
+4. vision: sources destroyed
+5. success at a cost: not cleared
+6. awaiting: hourglass not cleared with the canvas
+7. timers: not cleared with the canvas
 8. perception: hearing mark not drawn
-9. ethereal: gray filter removed
-10. combat launch: frames kept across scenes
-11. sneak: layer removed
-12. area heights: layer removed
+9. perception: hearing mark not drawn
+10. ethereal: gray filter removed
+11. combat launch: frames kept across scenes
+12. sneak: layer removed
+13. area heights: layer removed
 
 ### `clientSettingChanged`
 
@@ -607,13 +608,14 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 2. follow: the leader is gone
 3. mount: bond not cleared _(MJ)_
 4. creatureDefeated: removed token not forgotten _(MJ)_
-5. area: carried effects not kept in step _(MJ)_
-6. auras: recalculation requested
-7. grapple: does it still hold? _(MJ)_
-8. summoned object: caster on another scene, not told _(MJ)_
-9. summoned object: caster gone, not removed _(MJ)_
-10. perception: Devil's Sight or blind hearing not granted after an update
-11. sneak: cones redrawn
+5. unfolded stack: not folded
+6. area: carried effects not kept in step _(MJ)_
+7. auras: recalculation requested
+8. grapple: does it still hold? _(MJ)_
+9. summoned object: caster on another scene, not told _(MJ)_
+10. summoned object: caster gone, not removed _(MJ)_
+11. perception: Devil's Sight or blind hearing not granted after an update
+12. sneak: cones redrawn
 
 ### `deleteWall`
 
@@ -1326,29 +1328,30 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 15. mount: riders of an older world not drawn above their mounts _(MJ)_
 16. mouse: listeners not attached
 17. aim pile: listeners not attached
-18. actor menu: former Shift box not carried over
-19. real-time clock: not started
-20. vision: API check
-21. space: API check
-22. weapon index not read
-23. Sneak Attack default for existing worlds _(MJ)_
-24. Elemental Adept: type not asked _(MJ)_
-25. feat effect not synced _(MJ)_
-26. basic actions added _(MJ)_
-27. awaiting: not synchronised
-28. familiar: vision not enabled _(MJ)_
-29. climbing: out-of-combat checks
-30. armor training: shield AC not updated _(MJ)_
-31. granted speed not synced _(MJ)_
-32. combat launch: pause message not shown
-33. combat launch: pending launch not cleared
-34. single card
-35. light chat log
-36. summon permissions: GM alert
-37. chat log purge on load _(MJ)_
-38. floating texts: system texts muted
-39. debug report: errors raised during loading not shown
-40. settings window: late settings taken from Foundry's list
+18. unfolded stack: listener not attached
+19. actor menu: former Shift box not carried over
+20. real-time clock: not started
+21. vision: API check
+22. space: API check
+23. weapon index not read
+24. Sneak Attack default for existing worlds _(MJ)_
+25. Elemental Adept: type not asked _(MJ)_
+26. feat effect not synced _(MJ)_
+27. basic actions added _(MJ)_
+28. awaiting: not synchronised
+29. familiar: vision not enabled _(MJ)_
+30. climbing: out-of-combat checks
+31. armor training: shield AC not updated _(MJ)_
+32. granted speed not synced _(MJ)_
+33. combat launch: pause message not shown
+34. combat launch: pending launch not cleared
+35. single card
+36. light chat log
+37. summon permissions: GM alert
+38. chat log purge on load _(MJ)_
+39. floating texts: system texts muted
+40. debug report: errors raised during loading not shown
+41. settings window: late settings taken from Foundry's list
 
 ### `refreshToken`
 
@@ -1601,24 +1604,25 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 4. follow: the leader moved
 5. mount: rider not drawn above its mount _(MJ)_
 6. cover preview: not refreshed after a move
-7. menu HUD column: not repainted
-8. area: carried effects not realigned with a changed side _(MJ)_
-9. protection emanation: not ended on contact _(MJ)_
-10. auras: recalculation requested
-11. Undead Fortitude: saving throw not rolled (unlinked token) _(MJ)_
-12. feat effect not synced _(MJ)_
-13. rise at 0 Hit Points not played (unlinked token) _(MJ)_
-14. Relentless Rage not played (unlinked token) _(MJ)_
-15. grapple: does it still hold? _(MJ)_
-16. climbing: status, flip or landing not applied _(MJ)_
-17. burning: flammable zone not ignited by a burning creature _(MJ)_
-18. combat launch: seen creature not shown _(MJ)_
-19. passive perception _(MJ)_
-20. tracker: movement
-21. perception: Devil's Sight or blind hearing not granted after an update
+7. unfolded stack: not folded
+8. menu HUD column: not repainted
+9. area: carried effects not realigned with a changed side _(MJ)_
+10. protection emanation: not ended on contact _(MJ)_
+11. auras: recalculation requested
+12. Undead Fortitude: saving throw not rolled (unlinked token) _(MJ)_
+13. feat effect not synced _(MJ)_
+14. rise at 0 Hit Points not played (unlinked token) _(MJ)_
+15. Relentless Rage not played (unlinked token) _(MJ)_
+16. grapple: does it still hold? _(MJ)_
+17. climbing: status, flip or landing not applied _(MJ)_
+18. burning: flammable zone not ignited by a burning creature _(MJ)_
+19. combat launch: seen creature not shown _(MJ)_
+20. passive perception _(MJ)_
+21. tracker: movement
 22. perception: Devil's Sight or blind hearing not granted after an update
-23. sneak: cones redrawn
-24. area heights: labels redrawn
+23. perception: Devil's Sight or blind hearing not granted after an update
+24. sneak: cones redrawn
+25. area heights: labels redrawn
 
 ### `updateWall`
 

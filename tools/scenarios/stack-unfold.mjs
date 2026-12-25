@@ -1,0 +1,111 @@
+/**
+ * EXPERIMENTAL (branch experimental/stack-unfold) — the unfolded stack (ui/stack-unfold.mjs): three creatures on one square, the top
+ * one flying, and a neighbour on the square above, where the top chip of the unfolded pile is drawn. On the GM's client and on a real
+ * player's (« claude player », the Wizard in hand), with real pointer events. Nothing is rolled: the use the engine launches is
+ * recorded and stopped.
+ *  1. the pointer rests on the pile: it unfolds, bottom first, the top one picked; no token has moved nor changed;
+ *  2. the pointer on each chip picks its creature; over the top chip Foundry itself has the neighbour under the pointer;
+ *  3. a left click on the top chip is about the flier, never the neighbour: the GM selects it, the player's click attacks it;
+ *  4. the pointer away: the pile folds;
+ *  5. a right click on the middle chip opens the menu of that creature, and the pile folds;
+ *  6. in an aim, the badge shows the Armor Class of the chip under the pointer and the click takes that creature — the bottom one,
+ *     then the flier from its chip over the neighbour;
+ *  7. opposite: with the setting off nothing unfolds, and the same click over the neighbour takes the neighbour, as before.
+ * Restored: the placed tokens, the settings, the targets, the pause.
+ */
+import { stage } from "../lib/aim-stack-page.mjs";
+
+/** Page side, after the aim pile's tools: `A.steps` (`[op, a, b]`), what the named steps saw. */
+const PAGE = String.raw`
+const unfold = await import("/modules/dnd5e-combat/scripts/ui/stack-unfold.mjs");
+const menus = await import("/modules/dnd5e-combat/scripts/ui/pointer-menu.mjs");
+const round = n => Math.round(n * 100) / 100;
+const pileIds = [A.ids.Below, A.ids.Middle, A.ids.Flier];
+/** Each token of the pile as its document has it, and whether it is shown. Its image is left out: a neighbour module makes a flier's float and fade by itself. */
+const real = () => pileIds.map(id => { const t = canvas.tokens.get(id), d = t.document._source; return [d.x, d.y, d.elevation, d.hidden, t.visible, t.mesh.visible].join(); }).join(" | ");
+const now = () => { const u = unfold.unfoldedNow(); return u ? { names: u.names, picked: named(u.picked), inside: u.inside, open: round(u.open), label: u.label, slots: u.slots.map(s => ({ x: s.x, y: s.y })) } : null; };
+const moveTo = async p => { const at = client(p); view.dispatchEvent(mk("pointermove", at)); await pause(120); view.dispatchEvent(mk("pointermove", { x: at.x + 1, y: at.y })); await pause(280); };
+const hand = () => canvas.tokens.controlled.map(t => t.document.name).sort();
+const used = async () => { for ( let i = 0; (i < 14) && !uses.length; i++ ) await pause(250); await pause(250); return uses[0] ?? null; };
+const out = {};
+const was = { unfold: game.settings.get("dnd5e-combat", "stackUnfold"), click: game.settings.get("dnd5e-combat", "clickToAttack") };
+try {
+  for ( const [op, a, b] of A.steps ) {
+    if ( op === "rest" ) { uses.length = 0; out.before = real(); await hoverAt(A.point); await pause(350); }
+    else if ( op === "aim" ) { out.opened = await aimAt("attack", A.point); await pause(350); }
+    else if ( op === "move" ) await moveTo(a);
+    else if ( op === "see" ) out[a] = { ...snap(), stack: now(), real: real(), hand: hand(), hud: !!canvas.hud?.token?.rendered, menu: menus.menu ? menus.menu.innerText.replace(/\s+/g, " ").trim().slice(0, 160) : null };
+    else if ( op === "click" ) await clickAt(a, b ?? 0);
+    else if ( op === "used" ) out[a] = await used();
+    else if ( op === "away" ) { view.dispatchEvent(mk("pointermove", { x: 5, y: 5 })); await pause(900); }
+    else if ( op === "escape" ) await press("Escape");
+    else if ( op === "close" ) await closeAim(A.point);
+    else if ( op === "set" ) { await game.settings.set("dnd5e-combat", a, b); await pause(200); }
+  }
+}
+finally {
+  if ( game.settings.get("dnd5e-combat", "stackUnfold") !== was.unfold ) await game.settings.set("dnd5e-combat", "stackUnfold", was.unfold);
+  if ( game.settings.get("dnd5e-combat", "clickToAttack") !== was.click ) await game.settings.set("dnd5e-combat", "clickToAttack", was.click);
+}
+return out;`;
+
+export default {
+  name: "experimental — the unfolded stack: it opens under a resting pointer, each chip picks its creature, the click and the aim take it, GM and player",
+  players: true,
+
+  async run(ctx) {
+    const { before } = await ctx.engine("setting", { key: "hitChancePlayers", value: "full" });
+    ctx.restore(() => ctx.engine("setting", { key: "hitChancePlayers", value: before }));
+    const s = await stage(ctx, { tokens: [
+      { name: "Neighbour", j: 0, ac: 15 },
+      { name: "Below", j: 1, elevation: 0, ac: 19 },
+      { name: "Middle", j: 1, elevation: 0, sort: 5, ac: 17 },
+      { name: "Flier", j: 1, elevation: 10, ac: 13 }] });
+    if ( !s ) return;
+    if ( !ctx.expect(!!s.items.attack, `the Wizard has a ranged attack (${s.items.attack?.name ?? "none"})`) ) return;
+    const point = s.cell(0, 1);
+    const ac = (badge, value) => { const shown = /(?:AC|CA) (\d+)/.exec(badge ?? ""); const cover = /\+(\d) (?:AC|CA)/.exec(badge ?? ""); return !!shown && ((Number(shown[1]) - Number(cover?.[1] ?? 0)) === value); };
+    const on = [["set", "stackUnfold", true]];
+
+    for ( const [who, run] of s.sides ) {
+      const gm = who === "GM";
+      const a = await run(PAGE, { point, steps: [...on, ["rest"], ["see", "open"]] });
+      const pile = a.open.stack;
+      if ( !ctx.expect(!!pile && (pile.names.join() === "Below,Middle,Flier"), `${who}: the pile unfolds under a resting pointer, bottom first (${JSON.stringify(pile?.names ?? null)})`) ) { await s.back(); continue; }
+      ctx.expect((pile.picked === "Flier") && (a.open.hover === "Flier"), `${who}: the top one is picked, the one Foundry highlights (${pile.picked}; ${a.open.hover})`);
+      ctx.expect(/Flier/.test(pile.label ?? "") && /\+10/.test(pile.label ?? ""), `${who}: its chip is named, with its height above the pile (« ${pile.label} »)`);
+      ctx.expect(a.open.real === a.before, `${who}: no token has moved nor changed (${a.before} → ${a.open.real})`);
+      const [low, mid, top] = pile.slots;
+      ctx.expect((Math.abs(low.x - point.x) < 1) && (Math.abs(low.y - point.y) < 1) && (mid.y < low.y) && (top.y < mid.y), `${who}: the bottom chip is on the pile's square, the others above it (${[low, mid, top].map(p => Math.round(p.y)).join(", ")})`);
+      const lowAt = { x: low.x, y: low.y + 10 };
+
+      const b = await run(PAGE, { point, steps: [...on, ["set", "clickToAttack", "always"], ["rest"], ["move", lowAt], ["see", "low"], ["move", mid], ["see", "mid"], ["move", top], ["see", "top"],
+        ["click", top], ...(gm ? [] : [["used", "use"]]), ["see", "clicked"], ["away"], ["see", "folded"]] });
+      ctx.expect((b.low.stack?.picked === "Below") && (b.mid.stack?.picked === "Middle") && (b.top.stack?.picked === "Flier"), `${who}: the pointer on a chip picks its creature (${[b.low, b.mid, b.top].map(x => x.stack?.picked).join(", ")})`);
+      ctx.expect(b.top.hover === "Neighbour", `${who}: over the top chip, Foundry itself has the neighbour under the pointer (${b.top.hover})`);
+      if ( gm ) ctx.expect((b.clicked.hand.join() === "Flier") && !b.clicked.hud, `${who}: a left click on the top chip selects the flier, not the neighbour (${b.clicked.hand.join(", ")})`);
+      else ctx.expect(((b.use?.targets ?? []).join() === "Flier") && (b.clicked.hand.join() === "Magicien"), `${who}: a left click on the top chip attacks the flier, not the neighbour (${JSON.stringify(b.use)})`);
+      ctx.expect(b.folded.stack === null, `${who}: the pointer away, the pile folds`);
+      await s.back();
+
+      const c = await run(PAGE, { point, steps: [...on, ["rest"], ["move", mid], ["click", mid, 2], ["see", "menu"], ["escape"]] });
+      ctx.expect(!!c.menu.menu && (c.menu.frame === "Middle"), `${who}: a right click on the middle chip opens the menu of that creature (frame ${c.menu.frame}; « ${c.menu.menu} »)`);
+      ctx.expect((c.menu.stack === null) && !c.menu.hud, `${who}: the menu open, the pile is folded and no Token HUD opened`);
+
+      const d = await run(PAGE, { point, steps: [...on, ["aim"], ["move", lowAt], ["see", "low"], ["click", lowAt], ["used", "use"], ["close"]] });
+      ctx.expect(d.opened && (d.low.stack?.picked === "Below") && ac(d.low.badge, 19), `${who}: in an aim, the badge shows the Armor Class of the chip under the pointer (${d.low.stack?.picked}; « ${d.low.badge} »)`);
+      ctx.expect((d.use?.targets ?? []).join() === "Below", `${who}: the click launches the attack on the bottom creature (${JSON.stringify(d.use)})`);
+      await s.back();
+
+      const e = await run(PAGE, { point, steps: [...on, ["aim"], ["move", top], ["see", "top"], ["click", top], ["used", "use"], ["close"]] });
+      ctx.expect((e.top.stack?.picked === "Flier") && (e.top.hover === "Neighbour") && ac(e.top.badge, 13), `${who}: on the top chip, over the neighbour, the badge is the flier's (${e.top.stack?.picked}; Foundry: ${e.top.hover}; « ${e.top.badge} »)`);
+      ctx.expect((e.use?.targets ?? []).join() === "Flier", `${who}: the click there launches the attack on the flier (${JSON.stringify(e.use)})`);
+      await s.back();
+
+      const f = await run(PAGE, { point, steps: [["set", "stackUnfold", false], ["aim"], ["see", "rest"], ["move", top], ["see", "top"], ["click", top], ["used", "use"], ["close"]] });
+      ctx.expect((f.rest.stack === null) && (f.top.stack === null), `${who}: opposite — with the setting off, nothing unfolds`);
+      ctx.expect(ac(f.top.badge, 15) && ((f.use?.targets ?? []).join() === "Neighbour"), `${who}: opposite — the same click takes the neighbour, as before (« ${f.top.badge} »; ${JSON.stringify(f.use)})`);
+      await s.back();
+    }
+  }
+};

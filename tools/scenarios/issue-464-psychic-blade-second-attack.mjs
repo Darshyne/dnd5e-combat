@@ -10,8 +10,9 @@
  *  4. turn 3, thrown from 20 ft by the menu: Action and 1d6, then Bonus Action and 1d4, the blade never spent;
  *  5. turn 4, the Bonus Action already spent: after the Action attack, the Action attack and its window;
  *  6. turn 5, a Mace (one activity): its second attack is refused as before; the action spent with the Mace opens nothing on the blade;
- *  7. out of combat: two clicks, the Action attack twice, no window.
- * Put back: the settings, the Wizard's weapons in hand, the lent weapons, both places, the Zombi's hit points, the combat.
+ *  7. turn 6, a double click (#418): one attack, the Bonus Action kept;
+ *  8. out of combat: two clicks, the Action attack twice, no window.
+ * Put back: the player's click setting (before their client closes), the Wizard's weapons in hand, the lent weapons, both places, the Zombi's hit points, the combat.
  */
 const MODULE_ID = "dnd5e-combat";
 const FIND = `
@@ -70,6 +71,12 @@ const STRIKE = `
   view.dispatchEvent(new PointerEvent("pointerdown", { ...base, button: 0, buttons: 1 }));
   await wait(60);
   view.dispatchEvent(new PointerEvent("pointerup", { ...base, button: 0, buttons: 0 }));
+  if ( args.twice ) {
+    await wait(90);
+    view.dispatchEvent(new PointerEvent("pointerdown", { ...base, button: 0, buttons: 1 }));
+    await wait(40);
+    view.dispatchEvent(new PointerEvent("pointerup", { ...base, button: 0, buttons: 0 }));
+  }
   return { last, hover };`;
 
 /** What came of it: the usage, its attack and damage; dnd5e's roll windows are answered « normal », the do-it-anyway window given up. */
@@ -93,7 +100,19 @@ export default {
   name: "issue #464 — Psychic Blade: the turn's second attack is the Bonus Attack (Bonus Action, 1d4), by click and by the menu",
   players: true,
 
+  /** The player's own click setting (kept by their browser) goes back here: their client is closed before the `ctx.restore` calls. */
   async run(ctx) {
+    const key = `${MODULE_ID}.clickToAttack`;
+    const stored = await ctx.asPlayer(`return localStorage.getItem(args.key);`, { key });
+    try {
+      await ctx.asPlayer(`await game.settings.set("${MODULE_ID}", "clickToAttack", "always"); return true;`, {});
+      await this.play(ctx);
+    } finally {
+      await ctx.asPlayer(`if ( args.stored === null ) localStorage.removeItem(args.key); else localStorage.setItem(args.key, args.stored); return true;`, { key, stored });
+    }
+  },
+
+  async play(ctx) {
     const gm = async (code, args={}) => (await ctx.call("run-script", { code, args, waitMs: 20000 }))?.result ?? null;
     const found = await gm(FIND);
     if ( !found ) { ctx.log("Player's Handbook absent: not applicable"); return; }
@@ -114,10 +133,6 @@ export default {
     ctx.restore(() => ctx.call("update-scene-object", { type: "Token", objectId: foe.id,
       data: max0 === null ? { "delta.system.attributes.hp.-=max": null } : { "delta.system.attributes.hp.max": max0 } }).catch(() => {}));
     await ctx.call("update-scene-object", { type: "Token", objectId: foe.id, data: { "delta.system.attributes.hp.max": 300, "delta.system.attributes.hp.value": 300 } });
-    const click0 = await ctx.asPlayer(`return game.settings.get("${MODULE_ID}", "clickToAttack");`, {});
-    const clickMode = value => ctx.asPlayer(`await game.settings.set("${MODULE_ID}", "clickToAttack", args.value); return true;`, { value });
-    ctx.restore(() => clickMode(click0));
-    await clickMode("always");
 
     // Only the wanted weapons in hand.
     const inHand = await gm(`return game.actors.get(args.a).items.filter(i => "equipped" in (i.system ?? {})).map(i => ({ _id: i.id, "system.equipped": !!i.system.equipped }));`, { a: mage.actorId });
@@ -136,9 +151,9 @@ export default {
     const budget = () => ctx.engine("budget", { tokenId: mage.id });
     const ids = { mage: mage.id, foe: foe.id };
     const peek = () => ctx.asPlayer(PEEK, ids);
-    const strike = async (label, { entry=null }={}) => {
+    const strike = async (label, { entry=null, twice=false }={}) => {
       const before = ctx.ownCombat ? await budget() : null;
-      const start = await ctx.asPlayer(STRIKE, { ...ids, entry });
+      const start = await ctx.asPlayer(STRIKE, { ...ids, entry, twice });
       let seen = null, refused = null;
       for ( const stop = Date.now() + 30000; !start?.error && (Date.now() < stop); await pause(400) ) {
         seen = await ctx.asPlayer(LOOK, { ...ids, last: start?.last ?? null });
@@ -232,11 +247,20 @@ export default {
     await hold(blade);
     mainOffered(await peek(), "6c. action spent with the Mace, the blade in hand");
 
-    // 7. Out of combat.
+    // 7. A double click.
+    await newTurn();
+    const double = await strike("7. double click", { twice: true });
+    made(double, main, "7. double click");
+    await pause(4000);
+    const uses = await ctx.asPlayer(`const all = game.messages.contents;
+      return all.slice(all.findIndex(m => m.id === args.last) + 1).filter(m => (m.type === "usage") && (m.speaker?.token === args.mage)).length;`, { ...ids, last: double.last });
+    ctx.expect((uses === 1) && ((await budget()).bonus === 1), `7. double click: one attack, the Bonus Action kept (${uses} use(s), bonus ${(await budget()).bonus})`);
+
+    // 8. Out of combat.
     await ctx.endCombat();
     await pause(1000);
-    made(await strike("7a. out of combat"), main, "7a. out of combat, first click");
-    made(await strike("7b. out of combat"), main, "7b. out of combat, second click");
+    made(await strike("8a. out of combat"), main, "8a. out of combat, first click");
+    made(await strike("8b. out of combat"), main, "8b. out of combat, second click");
 
     const errors = await ctx.asPlayer(`return (window.__dasErreurs ?? []).slice(-10);`, {});
     ctx.expect(!errors?.length, `no error in the player's console (${JSON.stringify(errors)})`);

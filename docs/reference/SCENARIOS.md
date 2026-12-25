@@ -489,6 +489,7 @@ la sélection sans rien jouer.
 | `issue-463-form-ends` |  |  | Polymorph ended by Dispel Magic or Moonbeam, cast from a wand |
 | `issue-463-form` |  |  | Polymorph: the form chosen after a failed save, the true form at the end of the spell |
 | `issue-463-polymorph` |  |  | Polymorph: the form after a failed save, the willing creature |
+| `issue-464-psychic-blade-second-attack` |  | §727 | Psychic Blade: the turn's second attack is the Bonus Attack (Bonus Action, 1d4), by click and by the menu |
 | `issue-465-lucky-reaction` | Arène des refus |  | Lucky: imposing Disadvantage costs a Luck Point, not the Reaction |
 | `issue-466-riposte-player` |  |  | Riposte, on the player's client: the reaction, then the weapon he picks |
 | `issue-466-riposte-weapon` |  |  | Riposte: the player picks the weapon of the reaction attack |

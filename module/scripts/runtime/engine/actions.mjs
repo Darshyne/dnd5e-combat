@@ -36,6 +36,7 @@ import { shownName } from "../table/shown-name.mjs";
 import { areEnemies } from "../../adapter/table/factions.mjs";
 import { onTeleport } from "../movement/teleport.mjs";
 import { askAnyway } from "../turn/turn.mjs";
+import { attackForTurn } from "../turn/second-attack.mjs";
 import { onDashTemplate, onDashUsed } from "../movement/dash.mjs";
 import { onPreMoveToken, noteWindward, acceptedBeforeWalk } from "../movement/move-gate.mjs";
 import { identifierOf, withoutDasOf } from "../../adapter/content/content.mjs";
@@ -180,11 +181,14 @@ export function weaponAttacks(actor) {
 
 /**
  * L'attaque que déclenche un clic sur un ennemi : l'arme de base, ou pour un objet piloté (§16.15) la première attaque
- * de ses commandes (« Move and Attack » de l'Arme spirituelle).
+ * de ses commandes (« Move and Attack » de l'Arme spirituelle). #464: a weapon's Bonus Action attack, once the Attack action is used up with it.
  */
 export function basicAttack(actor) {
   const weapon = chooseBasicAttack(weaponAttacks(actor));
-  if ( weapon ) return weapon;
+  if ( weapon ) {
+    const activity = attackForTurn(weapon.activity);
+    return (activity === weapon.activity) ? weapon : { ...weapon, id: activity.uuid, activity };
+  }
   const pilot = pilotOfActor(actor);
   // §241 : aucune arme équipée — l'attaque à mains nues (la main vide des jeux d'armes d'une interface).
   const activity = pilot ? commandActivities(pilot).find(a => a.type === "attack") : unarmedAttackOf(actor);

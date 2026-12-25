@@ -15,6 +15,7 @@ import { grappleShoveOf, unarmedAttackOf, helpActivityOf } from "../adapter/turn
 import { pilotOf, commandActivities, commandLabel } from "../adapter/summons/pilot.mjs";
 import { grappleEffectsOf, grapplerOf } from "../adapter/attack/grapple.mjs";
 import { weaponAttacks, hostileTo } from "../runtime/engine/actions.mjs";
+import { attackForTurn } from "../runtime/turn/second-attack.mjs";
 import { leaderOf, canFollow, follow, unfollow } from "../runtime/movement/follow.mjs";
 import { traceAttacks } from "../adapter/effects/traces.mjs";
 import { tetheredToken, tetherItems, tetherRuleOf } from "../adapter/spells/tether.mjs";
@@ -132,9 +133,12 @@ export function tokenEntries(token, target, { aggressive=true }={}) {
     pushGroupRoll(entries, target);
     return entries;
   }
-  for ( const { activity, melee } of weaponAttacks(token.actor) ) {
+  for ( const { activity: main, melee } of weaponAttacks(token.actor) ) {
+    // #464: once the Attack action is used up with this weapon, its Bonus Action attack, which the entry then names.
+    const activity = attackForTurn(main);
+    const name = (activity === main) ? main.item.name : commandLabel(activity);
     entries.push({ icon: melee ? "fa-solid fa-sword" : "fa-solid fa-bow-arrow",
-      label: loc("Menu.Attaquer", { name: activity.item.name }), run: event => engageWith(token, target, activity, { event }),
+      label: loc("Menu.Attaquer", { name }), run: event => engageWith(token, target, activity, { event }),
       preview: { token, target, activity } });
     // §15.2 : une arme Légère offre le mode « main secondaire » de dnd5e (action Bonus, ou Coup double).
     if ( activity.item.system.attackModes?.some(m => m.value === "offhand") ) {
@@ -144,7 +148,7 @@ export function tokenEntries(token, target, { aggressive=true }={}) {
     }
     if ( canBeThrown(activity) ) {
       entries.push({ icon: "fa-solid fa-hand-point-right",
-        label: loc("Menu.Lancer", { name: activity.item.name }), run: event => engageWith(token, target, activity, { mode: "thrown", event }),
+        label: loc("Menu.Lancer", { name }), run: event => engageWith(token, target, activity, { mode: "thrown", event }),
         preview: { token, target, activity, mode: "thrown" } });
       // §240 (issue #13) : une arme Légère et de Lancer offre aussi le lancer de la main secondaire (`thrown-offhand` de dnd5e,
       // weapon.mjs:204) — même coût que la main secondaire (action Bonus, ou Coup double).

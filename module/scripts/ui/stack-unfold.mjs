@@ -24,6 +24,7 @@ import { route } from "../runtime/router.mjs";
 import { shownName } from "../runtime/table/shown-name.mjs";
 import { theaterActive } from "../runtime/table/theater-state.mjs";
 import { releaseAimChoice } from "./aim-stack.mjs";
+import { muteMenuOutline } from "./menu-outline.mjs";
 import { tokensAt } from "./menu-stack.mjs";
 import { menu } from "./pointer-menu.mjs";
 import { placing } from "./pointer.mjs";
@@ -101,6 +102,7 @@ function close() {
   clearTimeout(was.timer);
   canvas?.app?.ticker?.remove(tick);
   destroyView(was);
+  muteMenuOutline(false);
   changed();
 }
 
@@ -116,6 +118,7 @@ function open() {
   pile = { ...buildView(tokens, slotsOf(tokens)), key: keyOf(tokens), tokens, picked: (hovered >= 0) ? hovered : tokens.length - 1, at: { ...last }, moved: false,
     inside: true, goal: 1, progress: 0, timer: null };
   canvas.app.ticker.add(tick);
+  muteMenuOutline(true);
   changed();
 }
 

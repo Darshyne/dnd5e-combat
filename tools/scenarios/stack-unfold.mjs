@@ -9,7 +9,7 @@
  *  3. a left click on the top chip is about the flier, never the neighbour: the GM selects it, the player's click attacks it;
  *  4. the pointer away: the pile folds, and the real tokens are drawn again;
  *  5. a right click on the middle chip — the hand shaking, as a real click does — opens the menu of that creature; the pile stays
- *     unfolded under the menu, that chip picked; the menu closed, the pile follows the pointer again;
+ *     unfolded under the menu, that chip picked, and the menu's frame is not drawn; the menu closed, the pile follows the pointer again;
  *  6. in an aim, the badge shows the Armor Class of the chip under the pointer and the click takes that creature — the bottom one,
  *     then the middle one with a shaking hand, then the flier from its chip over the neighbour;
  *  7. opposite: with the setting off nothing unfolds, and the same click over the neighbour takes the neighbour, as before.
@@ -108,7 +108,8 @@ export default {
       await s.back();
 
       const c = await run(PAGE, { point, steps: [...on, ["rest"], ["move", mid], ["shaky", mid, 2], ["see", "menu"], ["escape"], ["see", "closed"], ["away"], ["see", "folded"]] });
-      ctx.expect(!!c.menu.menu && (c.menu.frame === "Middle"), `${who}: a right click on the middle chip, the hand shaking, opens the menu of that creature (frame ${c.menu.frame}; « ${c.menu.menu} »)`);
+      ctx.expect(/^Middle\b/.test(c.menu.menu ?? ""), `${who}: a right click on the middle chip, the hand shaking, opens the menu of that creature (« ${c.menu.menu} »)`);
+      ctx.expect(c.menu.frame === null, `${who}: no frame is drawn on the scene while the pile is unfolded: the picked chip shows it (frame ${c.menu.frame})`);
       ctx.expect(!!c.menu.stack?.pinned && (c.menu.stack.picked === "Middle") && (c.menu.drawn === "false,false,false") && !c.menu.hud, `${who}: under the menu the pile stays unfolded, that chip picked, and no Token HUD opened (${JSON.stringify(c.menu.stack && { pinned: c.menu.stack.pinned, picked: c.menu.stack.picked })})`);
       ctx.expect(!c.closed.menu && !!c.closed.stack && !c.closed.stack.pinned && (c.closed.stack.picked === "Middle"), `${who}: the menu closed, the pile follows the pointer again (${JSON.stringify(c.closed.stack && { pinned: c.closed.stack.pinned, picked: c.closed.stack.picked })})`);
       ctx.expect((c.folded.stack === null) && (c.folded.drawn === "true,true,true"), `${who}: then the pointer away, it folds and the real tokens are drawn again (${c.folded.drawn})`);

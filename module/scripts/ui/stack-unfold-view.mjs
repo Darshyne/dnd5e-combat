@@ -10,7 +10,6 @@
 
 import { UNFOLD_DEFAULTS as U } from "../core/table/stack-unfold.mjs";
 import { shownName } from "../runtime/table/shown-name.mjs";
-import { accentColor } from "./timers.mjs";
 
 const EDGE_STEPS = 3;
 const EDGE_TINT = 0x26221e;
@@ -59,6 +58,12 @@ function faceOf(token, tint=0xffffff) {
   return face;
 }
 
+/**
+ * The colour of the picked chip's ring: the one Foundry gives the border of that token on the board (the core's
+ * `Token#_getBorderColor`, canvas/placeables/token.mjs:1682 — in hand, or by disposition: red for a hostile one).
+ */
+const ringColor = token => token._getBorderColor?.() ?? token.getDispositionColor();
+
 /** One chip: its edge (dark copies below the face), its face, and the ring of the picked one. */
 function chipOf(token, slot) {
   const view = new PIXI.Container();
@@ -99,7 +104,7 @@ export function buildView(tokens, slots) {
   const label = layer.addChild(new foundry.canvas.containers.PreciseText("", foundry.canvas.containers.PreciseText.getTextStyle(
     { fill: 0xffffff, stroke: 0x000000, strokeThickness: 4, fontSize: Math.max(16, canvas.grid.size / 5), align: "left" })));
   label.anchor.set(0, 0.5);
-  return { layer, slots, chips, base, label, color: accentColor(), unveil: veil(tokens) };
+  return { layer, slots, chips, base, label, unveil: veil(tokens) };
 }
 
 /** Removes the pile's drawing and draws the real tokens again. */
@@ -131,7 +136,7 @@ export function placeView(pile, dt) {
       edge.y = U.edge * grid * t * ((EDGE_STEPS - k) / EDGE_STEPS);
     }
     chip.ring.visible = picked;
-    if ( picked ) chip.ring.clear().lineStyle({ width: Math.max(2, grid / 32), color: pile.color }).drawEllipse(0, 0, (w / 2) + 2, (h / 2) + 2);
+    if ( picked ) chip.ring.clear().lineStyle({ width: Math.max(2, grid / 32), color: ringColor(chip.token) }).drawEllipse(0, 0, (w / 2) + 2, (h / 2) + 2);
   }
   const chip = pile.inside ? pile.chips[pile.picked] : null;
   pile.label.visible = !!chip && (t > 0.6);

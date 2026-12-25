@@ -23,7 +23,6 @@ import { UNFOLD_DEFAULTS as U, unfoldChoice, unfoldHolds, unfoldKey, unfoldMoved
 import { route } from "../runtime/router.mjs";
 import { shownName } from "../runtime/table/shown-name.mjs";
 import { theaterActive } from "../runtime/table/theater-state.mjs";
-import { releaseAimChoice } from "./aim-stack.mjs";
 import { muteMenuOutline } from "./menu-outline.mjs";
 import { tokensAt } from "./menu-stack.mjs";
 import { menu } from "./pointer-menu.mjs";
@@ -46,6 +45,8 @@ let rest = null;
 let last = null;
 
 const on = () => registered && (game.settings.get(MODULE_ID, UNFOLD_SETTING) === true);
+/** Is the unfolded stack on for this user: the aim's Tab over a pile then stands down (ui/aim-stack.mjs). */
+export const unfoldOn = () => on();
 const scenePoint = at => canvas.canvasCoordinatesFromClient(at);
 
 /** The mouse is doing something else: an area or a token being placed, another layer's tool. */
@@ -138,7 +139,6 @@ function track() {
     pile.picked = unfoldChoice({ picked: pile.picked, under, moved: pile.moved, keepTop: U.keepTop });
   }
   else pile.timer ??= setTimeout(() => { if ( pile ) pile.goal = 0; }, U.closeMs);
-  if ( was.picked !== pile.picked ) releaseAimChoice();   // the last gesture wins over a choice made with Tab
   if ( (was.inside !== pile.inside) || (was.picked !== pile.picked) ) changed();
 }
 
@@ -176,18 +176,6 @@ function onMove(event) {
   if ( pile && !pile.inside && board && !blocked() ) rest = setTimeout(open, U.restMs);   // another pile, maybe
 }
 
-/**
- * The keyboard chose a token (Tab over a pile during an aim, ui/aim-stack.mjs): its chip is the picked one until the pointer goes to
- * another chip. A token that has no chip: the pile folds, the key's choice stands alone.
- */
-export function unfoldFollow(doc) {
-  if ( !pile ) return;
-  const index = pile.tokens.findIndex(t => t.document === doc);
-  if ( index < 0 ) return close();
-  Object.assign(pile, { picked: index, moved: false, at: last ? { ...last } : pile.at });
-  pile.label.text = labelOf(pile.tokens[index], pile.tokens[0]);
-}
-
 /** The token of the chip under the pointer (its document) while the pile is unfolded and the pointer on it; null otherwise. */
 export function unfoldedToken() {
   return (pile && pile.inside && pile.goal) ? pile.tokens[pile.picked].document : null;
@@ -216,7 +204,7 @@ export function unfoldedNow() {
   return { ids: pile.tokens.map(t => t.document.id), names: pile.tokens.map(t => shownName(t)), picked: pile.tokens[pile.picked].document.id,
     inside: pile.inside, open: pile.progress, label: pile.label.visible ? pile.label.text : null,
     slots: pile.slots.map(s => ({ ...s })), pinned: !!pile.pinned, real: pile.tokens.map(t => ({ x: t.document.x, y: t.document.y, drawn: t.mesh?.renderable ?? null })),
-    rings: pile.chips.map(c => c.face.object === c.token) };
+    rings: pile.chips.map(c => c.face.object === c.token), ring: pile.chips[pile.picked].ring.line?.color ?? null };
 }
 
 export function registerStackUnfold() {

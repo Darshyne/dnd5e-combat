@@ -5,13 +5,15 @@
  * recorded and stopped.
  *  1. the pointer rests on the pile: it unfolds, bottom first, the top one picked; no token has moved nor changed, and the real tokens
  *     of the pile are not drawn meanwhile; the chip of a token with a dynamic ring is drawn with that ring;
- *  2. the pointer on each chip picks its creature; over the top chip Foundry itself has the neighbour under the pointer;
+ *  2. the pointer on each chip picks its creature, its ring in the colour Foundry gives that token's border (red for a hostile one);
+ *     over the top chip Foundry itself has the neighbour under the pointer;
  *  3. a left click on the top chip is about the flier, never the neighbour: the GM selects it, the player's click attacks it;
  *  4. the pointer away: the pile folds, and the real tokens are drawn again;
  *  5. a right click on the middle chip — the hand shaking, as a real click does — opens the menu of that creature; the pile stays
  *     unfolded under the menu, that chip picked, and the menu's frame is not drawn; the menu closed, the pile follows the pointer again;
  *  6. in an aim, the badge shows the Armor Class of the chip under the pointer and the click takes that creature — the bottom one,
- *     then the middle one with a shaking hand, then the flier from its chip over the neighbour;
+ *     then the middle one with a shaking hand, then the flier from its chip over the neighbour; Tab is not the aim's there: the
+ *     banner has no line about the pile and the key goes to Foundry, as anywhere else in an aim;
  *  7. opposite: with the setting off nothing unfolds, and the same click over the neighbour takes the neighbour, as before.
  * Restored: the placed tokens, the settings, the targets, the pause.
  */
@@ -27,7 +29,7 @@ const pileIds = [A.ids.Below, A.ids.Middle, A.ids.Flier];
 const real = () => pileIds.map(id => { const t = canvas.tokens.get(id), d = t.document._source; return [d.x, d.y, d.elevation, d.hidden, t.visible, t.mesh.visible].join(); }).join(" | ");
 /** Is each real token of the pile drawn on this client: its image and its name. */
 const drawn = () => pileIds.map(id => { const t = canvas.tokens.get(id); return (t.mesh.renderable !== false) && (t.nameplate?.renderable !== false); }).join();
-const now = () => { const u = unfold.unfoldedNow(); return u ? { names: u.names, picked: named(u.picked), inside: u.inside, open: round(u.open), label: u.label, pinned: u.pinned, rings: u.rings.join(), ringed: pileIds.map(id => canvas.tokens.get(id).hasDynamicRing).join(), slots: u.slots.map(s => ({ x: s.x, y: s.y })) } : null; };
+const now = () => { const u = unfold.unfoldedNow(); return u ? { names: u.names, picked: named(u.picked), inside: u.inside, open: round(u.open), label: u.label, pinned: u.pinned, ring: u.ring, border: Number(canvas.tokens.get(u.picked)._getBorderColor()), hostile: Number(CONFIG.Canvas.dispositionColors.HOSTILE), rings: u.rings.join(), ringed: pileIds.map(id => canvas.tokens.get(id).hasDynamicRing).join(), slots: u.slots.map(s => ({ x: s.x, y: s.y })) } : null; };
 /** A click as a hand does it: the pointer moves two pixels while the button is down. */
 const shakyClick = async (p, button=0) => {
   const at = client(p), end = { x: at.x + 2, y: at.y + 1 }, held = (button === 2) ? 2 : 1;
@@ -55,6 +57,7 @@ try {
     else if ( op === "used" ) out[a] = await used();
     else if ( op === "away" ) { view.dispatchEvent(mk("pointermove", { x: 5, y: 5 })); await pause(900); }
     else if ( op === "escape" ) await press("Escape");
+    else if ( op === "tab" ) { out.tab = await press("Tab"); await pause(200); }
     else if ( op === "close" ) await closeAim(A.point);
     else if ( op === "set" ) { await game.settings.set("dnd5e-combat", a, b); await pause(200); }
   }
@@ -75,7 +78,7 @@ export default {
     const s = await stage(ctx, { tokens: [
       { name: "Neighbour", j: 0, ac: 15 },
       { name: "Below", j: 1, elevation: 0, ac: 19 },
-      { name: "Middle", j: 1, elevation: 0, sort: 5, ac: 17 },
+      { name: "Middle", j: 1, elevation: 0, sort: 5, ac: 17, disposition: -1 },
       { name: "Flier", j: 1, elevation: 10, ac: 13 }] });
     if ( !s ) return;
     if ( !ctx.expect(!!s.items.attack, `the Wizard has a ranged attack (${s.items.attack?.name ?? "none"})`) ) return;
@@ -101,6 +104,7 @@ export default {
       const b = await run(PAGE, { point, steps: [...on, ["set", "clickToAttack", "always"], ["rest"], ["move", lowAt], ["see", "low"], ["move", mid], ["see", "mid"], ["move", top], ["see", "top"],
         ["click", top], ...(gm ? [] : [["used", "use"]]), ["see", "clicked"], ["away"], ["see", "folded"]] });
       ctx.expect((b.low.stack?.picked === "Below") && (b.mid.stack?.picked === "Middle") && (b.top.stack?.picked === "Flier"), `${who}: the pointer on a chip picks its creature (${[b.low, b.mid, b.top].map(x => x.stack?.picked).join(", ")})`);
+      ctx.expect((b.mid.stack?.ring === b.mid.stack?.border) && (b.mid.stack?.ring === b.mid.stack?.hostile), `${who}: the ring of the picked chip has the colour of that token's border, red for this hostile one (ring ${b.mid.stack?.ring}; border ${b.mid.stack?.border}; hostile ${b.mid.stack?.hostile})`);
       ctx.expect(b.top.hover === "Neighbour", `${who}: over the top chip, Foundry itself has the neighbour under the pointer (${b.top.hover})`);
       if ( gm ) ctx.expect((b.clicked.hand.join() === "Flier") && !b.clicked.hud, `${who}: a left click on the top chip selects the flier, not the neighbour (${b.clicked.hand.join(", ")})`);
       else ctx.expect(((b.use?.targets ?? []).join() === "Flier") && (b.clicked.hand.join() === "Magicien"), `${who}: a left click on the top chip attacks the flier, not the neighbour (${JSON.stringify(b.use)})`);
@@ -121,6 +125,10 @@ export default {
 
       const g = await run(PAGE, { point, steps: [...on, ["aim"], ["move", mid], ["shaky", mid], ["used", "use"], ["close"]] });
       ctx.expect((g.use?.targets ?? []).join() === "Middle", `${who}: in an aim, a click on the middle chip with a shaking hand takes the middle creature (${JSON.stringify(g.use)})`);
+      await s.back();
+
+      const h = await run(PAGE, { point, steps: [...on, ["aim"], ["move", lowAt], ["see", "low"], ["tab"], ["see", "tabbed"], ["close"]] });
+      ctx.expect((h.low.stack?.picked === "Below") && (h.low.line === null) && (h.tabbed.chosen === null) && (h.tab?.reached === true), `${who}: Tab is not the aim's while the pile is on: no line about the pile in the banner, no token chosen with the key, the key reaches Foundry (line ${h.low.line}; chosen ${h.tabbed.chosen}; ${JSON.stringify(h.tab)})`);
       await s.back();
 
       const e = await run(PAGE, { point, steps: [...on, ["aim"], ["move", top], ["see", "top"], ["click", top], ["used", "use"], ["close"]] });

@@ -682,7 +682,7 @@ export function factsFor({ source=null, target=null, activity=null, sourceToken=
       if ( !hit || !Number.isFinite(roll?.total) ) return true;
       if ( hit.critical && !roll.isCritical ) return false;
       const ac = Number.isFinite(hit.ac) ? hit.ac : (target?.system?.attributes?.ac?.value ?? 0) + (coverAcBonus(hit.cover) ?? 0);
-      return missesAc(roll, ac + Number(n));
+      return Number.isFinite(Number(n)) && missesAc(roll, ac + Number(n));
     },
     // O5c (§341) : le coup qui vient de toucher `target` est un critique (Épée acérée : « sur un 20 au d20 »).
     "hit.critical": want => {

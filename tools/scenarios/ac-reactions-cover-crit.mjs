@@ -14,10 +14,10 @@ import { finder, openTable, attackOf, setAc, clearAc, strike, said } from "../li
 
 const AC = 10;
 const CREATURES = {
-  "Mummy Lord 452": { id: "mmMummyLord00000", n: 2, label: "whirlwind of sand" },
-  "Pirate Captain 452": { id: "mmPirateCaptain0", n: 3, label: "riposte" },
-  "Pirate Admiral 452": { id: "mmPirateAdmiral0", n: 4, label: "defensive stance" },
-  "Warrior Commander 452": { id: "mmWarriorCommand", n: 4, label: "counterattack" }
+  "Mummy Lord 452": { id: "mmMummyLord00000", n: 2, label: "whirlwind of sand", item: "whirlwind-of-sand" },
+  "Pirate Captain 452": { id: "mmPirateCaptain0", n: 3, label: "riposte", item: "mm-riposte" },
+  "Pirate Admiral 452": { id: "mmPirateAdmiral0", n: 4, label: "defensive stance", item: "defensive-stance" },
+  "Warrior Commander 452": { id: "mmWarriorCommand", n: 4, label: "counterattack", item: "counterattack" }
 };
 const STAFF = { n: 5, label: "quarterstaff|acrobat" };
 
@@ -54,10 +54,14 @@ export default {
     const before = await script(ctx, `return canvas.tokens.get(args.t).actor.getFlag("dnd5e", "weaponCriticalThreshold") ?? null;`, { t: zombi.id });
     ctx.restore(() => threshold(before));
 
-    const play = async (target, { n, label }, ready) => {
+    const play = async (target, { n, label, item }, ready) => {
       const find = finder(label);
       const hit = async (total, { ac=AC, cover=false, answer="none" }={}) => {
         await ready?.();
+        // The effect of a reaction taken before is still there (out of combat): dnd5e would renew it, not add a second bonus.
+        for ( const e of item ? await ctx.effectsFrom(target, item) : [] ) {
+          await script(ctx, `await canvas.tokens.get(args.t).actor.effects.get(args.e)?.delete(); return true;`, { t: target.id, e: e.id });
+        }
         await place(target, 0);
         await place(fighter, cover ? 1 : 0, cover ? 0 : 7);
         await setAc(ctx, target, ac);

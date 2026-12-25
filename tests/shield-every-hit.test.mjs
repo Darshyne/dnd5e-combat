@@ -75,6 +75,13 @@ describe("hit.stoppableBy (reactions offered only when their bonus stops the hit
     expect(stoppable({ ac: null, cover }, roll(16, 13), 5)).toBe(true);    // no AC in the verdict: the sheet's (10) and the cover
     expect(stoppable({ ac: null, cover }, roll(17, 14), 5)).toBe(false);
   });
+  it("a cover condition ignored by the attack, or set by hand on an overridden AC: counted once as well", () => {
+    expect(stoppable({ ac: 10, cover: { bonus: 0, inAc: 2, manual: true } }, roll(14, 11), 5)).toBe(true);
+    expect(stoppable({ ac: 12, cover: { bonus: 2, inAc: 0, manual: true } }, roll(17, 14), 5)).toBe(false);
+  });
+  it("a bonus that is not a number: not offered, as before", () => {
+    expect(stoppable({ ac: 10 }, roll(14, 11), "@prof")).toBe(false);
+  });
   it("a Critical Hit on a 19 can be stopped, not when the total reaches the AC and the bonus", () => {
     expect(stoppable({ ac: 20, critical: true }, roll(22, 19, true), 5)).toBe(true);
     expect(stoppable({ ac: 17, critical: true }, roll(22, 19, true), 5)).toBe(false);

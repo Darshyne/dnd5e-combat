@@ -416,10 +416,11 @@ export async function handleReactionQuery(payload, { user=null }={}) {
     console.warn(`${MODULE_ID} | reaction query from ${user.name} refused: ${actor?.name ?? actorUuid} is not answered here`);
     return null;
   }
-  // Core#452: the hit lands even with this reaction (`stops: false`) — the default is not to react, so that Enter does not spend a slot.
-  const wasted = options[0]?.stops === false;
-  const buttons = options.map((o, i) => ({ action: `use${i}`, label: o.label ?? verdictLabel(o), icon: "fa-solid fa-bolt", default: !wasted && (i === 0) }));
-  buttons.push({ action: "none", label: game.i18n.localize("DND5ECOMBAT.NePasReagir"), default: wasted });
+  // Core#452: a reaction the hit lands through (`stops: false`) is never the default, so that Enter does not spend a slot: the first other
+  // one, as when it was not offered, else not to react.
+  const first = options.findIndex(o => o.stops !== false);
+  const buttons = options.map((o, i) => ({ action: `use${i}`, label: o.label ?? verdictLabel(o), icon: "fa-solid fa-bolt", default: i === first }));
+  buttons.push({ action: "none", label: game.i18n.localize("DND5ECOMBAT.NePasReagir"), default: first < 0 });
   // Sans réponse dans le délai : pas de réaction (elle n'est pas dépensée sans consentement).
   // `auto` (outil de scénario, `usageConfig["dnd5e-combat"].autoReact`) : la première option, sans fenêtre.
   const choice = auto ? "use0" : await timedWait({

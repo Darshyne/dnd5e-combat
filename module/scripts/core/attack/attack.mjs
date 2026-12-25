@@ -48,6 +48,20 @@ export function missesAc(roll, ac) {
 }
 
 /**
+ * Core#452: a sheet's AC once an effect adds `bonus` to it, as dnd5e 6.1 computes it (attributes.mjs, `prepareArmorClass`): an overridden AC
+ * takes no bonus; a minimum (Barkskin: 17) is not raised, only outgrown.
+ * @param {{base?: number, shield?: number, bonus?: number, cover?: number, min?: number, override?: number|null}|undefined} ac
+ * @param {number} value   The AC now.
+ * @param {number} bonus
+ * @returns {number}
+ */
+export function raisedAc(ac, value, bonus) {
+  if ( Number.isFinite(ac?.override) ) return value;
+  if ( !Number.isFinite(ac?.min) || !Number.isFinite(ac.base) ) return value + bonus;
+  return Math.max(ac.min, ac.base + (ac.shield || 0) + (Number(ac.bonus) || 0) + (ac.cover || 0) + bonus);
+}
+
+/**
  * §207 (règle maison, réglage `critMargin`, désactivé à 0) : un coup qui touche sans être critique le devient quand le total du jet
  * dépasse la CA de la cible (abri compris) d'au moins `margin` — « CA + 10 » demandé par une table (issue GitHub #5). Jugé par cible.
  * @param {{hit: boolean, critical: boolean, ac: number|null}} target  La cible jugée.

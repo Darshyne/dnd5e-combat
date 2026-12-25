@@ -4,14 +4,14 @@
  * Arène de test, no player connected (the window opens at the GM), d20 forced, the AC of the bearer set exactly by an effect.
  *  Out of combat, the Zombi against the Magicien (AC 10): 1. a hit +5 stops, taken; 2. a hit that lands anyway, refused; 3. the same, taken:
  *  it lands, the slot is spent, the AC holds; 4. hit again under Shield: not offered; 5. a natural 20; 6. a miss: not offered; 7. no slot:
- *  not offered; 8. a Critical Hit on a 19 that +5 stops (AC 20); 9. Half Cover from a creature in between, counted once; 10. Magic Missile:
+ *  not offered; 7b. an AC minimum (Barkskin); 7c. another reaction in the window; 8. a Critical Hit on a 19 that +5 stops (AC 20); 9. Half Cover from a creature in between, counted once; 10. Magic Missile:
  *  offered, no damage; 11. a Mage of the Monster Manual (Shield through Protective Magic), hit then aimed at by Magic Missile.
  *  In combat: 12. taken on the Zombi's turn; Reaction spent: not offered; the +5 falls at the start of the Magicien's turn.
  */
 import { pause, combatWith } from "../lib/faerun-f3.mjs";
 import { freshTurn } from "../lib/faerun-f6.mjs";
 import { script } from "../lib/faerun-f8.mjs";
-import { SHIELD, MISS, LANDS, openTable, attackOf, setAc, clearAc, slotsOf, setSlots, dropShield, stateOf, strike, said } from "../lib/shield-hit.mjs";
+import { SHIELD, MISS, LANDS, FIND, openTable, attackOf, setAc, clearAc, slotsOf, setSlots, dropShield, stateOf, strike, said } from "../lib/shield-hit.mjs";
 
 const AC = 10;
 const FULL = { value: 4, override: 4 };
@@ -69,11 +69,32 @@ export default {
     await ready();
     s = await hit(20 + slam.bonus, "none");
     ctx.expect(offered(s, LANDS, "none") && (s.target?.critical === true), `5. a natural 20: offered, « will still land » (${said(s)})`);
+    s = await hit(20 + slam.bonus, "yes");
+    ctx.expect((s.target?.hit === true) && (s.target?.critical === true) && (s.slots === 3) && (s.ac === AC + 5), `5. taken: it lands and stays a Critical Hit, AC +5 afterwards (${said(s)})`);
+    await ready();
     s = await hit(AC - 2, "none");
     ctx.expect(!s.shown && (s.target?.hit === false), `6. a miss: not offered (${said(s)})`);
     await ready(AC, { value: 0, override: 4 });
     s = await hit(AC + 2, "none");
     ctx.expect(!s.shown && (s.target?.hit === true), `7. no slot left: not offered (${said(s)})`);
+
+    // 7b. An AC minimum (Barkskin: 17) hides part of the bonus: AC 10 + 5 stays 17, a total of 19 lands anyway.
+    await ready();
+    const [bark] = await script(ctx, `return (await canvas.tokens.get(args.t).actor.createEmbeddedDocuments("ActiveEffect", [{ name: "Test: AC minimum", img: "icons/svg/oak.svg",
+      system: { changes: [{ key: "system.attributes.ac.min", type: "upgrade", value: 17 }] } }])).map(e => e.id);`, { t: mage.id });
+    const debark = () => script(ctx, `await canvas.tokens.get(args.t).actor.effects.get(args.e)?.delete(); return true;`, { t: mage.id, e: bark });
+    ctx.restore(debark);
+    s = await hit(19, "yes");
+    ctx.expect(offered(s, LANDS, "none") && (s.target?.hit === true) && (s.ac === 17), `7b. AC minimum 17: « will still land », and it does (${said(s)})`);
+    await debark();
+
+    // 7c. With another reaction in the window (Uncanny Dodge), it is the default when Shield does not stop the hit.
+    const dodge = await ctx.ensureItem(mage, "Compendium.dnd-players-handbook.classes.Item.phbrgeUncannyDod");
+    await ready();
+    s = await hit(20 + slam.bonus, "none");
+    ctx.expect((s.shown?.labels.length === 3) && LANDS.test(s.shown.label) && /uncanny|esquive/i.test(s.shown.defaultLabel ?? ""),
+      `7c. Shield and Uncanny Dodge, a natural 20: the default is Uncanny Dodge (${JSON.stringify(s.shown?.labels)}, default « ${s.shown?.defaultLabel} »)`);
+    await script(ctx, `await canvas.tokens.get(args.t).actor.items.get(args.i)?.delete(); return true;`, { t: mage.id, i: dodge });
 
     // 8. Improved Critical: a 19 is a Critical Hit, but only a natural 20 hits whatever the AC.
     const threshold = value => script(ctx, `const a = canvas.tokens.get(args.t).actor; if ( args.v === null ) await a.unsetFlag("dnd5e", "weaponCriticalThreshold");
@@ -111,10 +132,11 @@ export default {
     const full = (await stateOf(ctx, mage)).hp;
     const missile = await ctx.ensureItem(zombi, "Compendium.dnd-players-handbook.spells.Item.phbsplMagicMissi");
     s = await strike(ctx, { attacker: zombi, target: mage, item: missile, type: "damage", answer: "yes" });
-    await pause(8000);
+    let again = 0;   // the next darts must not ask: watched until they are resolved
+    for ( const stop = Date.now() + 9000; Date.now() < stop; await pause(400) ) again += (await script(ctx, `${FIND} return !!app;`)) ? 1 : 0;
     const after = await stateOf(ctx, mage);
     ctx.expect(!!s.shown && !MISS.test(s.shown.label) && !LANDS.test(s.shown.label) && (s.shown.byDefault === "use0"), `10. Magic Missile: Shield is offered, without a verdict (${said(s)})`);
-    ctx.expect((after.hp === full) && (after.ac === AC + 5) && (after.slots === 3), `10. taken: no damage from any dart, asked once (${full} HP before; ${JSON.stringify(after)})`);
+    ctx.expect((after.hp === full) && (after.ac === AC + 5) && (after.slots === 3) && !again, `10. taken: no damage from any dart, asked once (${full} HP before; ${JSON.stringify(after)})`);
     await ready();
 
     // 11. A caster of the GM's.

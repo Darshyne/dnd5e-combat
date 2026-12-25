@@ -3,7 +3,7 @@
  * the reaction is taken, and the two errors of the old condition `hit.stoppableBy` (still used by other reactions).
  */
 import { describe, it, expect, beforeAll } from "vitest";
-import { missesAc } from "../module/scripts/core/attack/attack.mjs";
+import { missesAc, raisedAc } from "../module/scripts/core/attack/attack.mjs";
 import { validateEntry } from "../module/scripts/core/content/content.mjs";
 
 const roll = (total, natural, isCritical=false) => ({ total, natural, isCritical, isFumble: false });
@@ -31,6 +31,16 @@ describe("missesAc", () => {
     expect(missesAc(roll(12, 20, true), 30)).toBe(false);
     expect(missesAc(roll(22, 19, true), 25)).toBe(true);
     expect(missesAc(roll(25, 19, true), 25)).toBe(false);
+  });
+});
+
+describe("raisedAc", () => {
+  it("the bonus is added, except to an overridden AC; under a minimum, only what outgrows it counts", () => {
+    expect(raisedAc({ base: 10, shield: 2, bonus: 1, cover: 0, min: 0, override: null }, 13, 5)).toBe(18);
+    expect(raisedAc({ base: 12, shield: 0, bonus: 0, cover: 0, min: 17, override: null }, 17, 5)).toBe(17);
+    expect(raisedAc({ base: 14, shield: 0, bonus: 0, cover: 0, min: 17, override: null }, 17, 5)).toBe(19);
+    expect(raisedAc({ override: 10 }, 10, 5)).toBe(10);
+    expect(raisedAc(undefined, 10, 5)).toBe(15);
   });
 });
 

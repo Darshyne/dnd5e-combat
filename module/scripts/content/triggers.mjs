@@ -34,9 +34,10 @@ const LAUGHTER = Object.freeze([
 export const TRIGGERS = Object.freeze({
   // Réactions (règles 2024)
   // Core#452 (replaces §138): "when you are hit by an attack roll" — on every hit, a Critical Hit included, since the +5 lasts until the
-  // caster's next turn. `acBonus`: the window's button says whether this hit will miss. Not again while its effect is on the bearer.
+  // caster's next turn. `acBonus`: the window's button says whether this hit will miss. Not again while the spell's own
+  // effect is on the bearer (by its id: the armour called Shield has the same identifier).
   "shield": [
-    { on: "isHit", if: { not: { "target.hasEffect": "shield" } }, do: [{ type: "use", acBonus: 5 }] },
+    { on: "isHit", if: { not: { "target.hasEffect": { item: "shield", effect: "Bv3EoHGfYCprLdG1" } } }, do: [{ type: "use", acBonus: 5 }] },
     // §157 : « … ou quand vous êtes visé par Projectile magique » — une fois : protégé, il n'y a plus rien à gagner.
     { on: "isTargeted", if: { "activity.identifier": "magic-missile", not: { "target.hasEffect": "shield" } }, do: [{ type: "use", target: "self", activity: "dnd5eactivity000" }] }
   ],

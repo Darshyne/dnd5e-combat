@@ -109,7 +109,7 @@ describe("contenu livré", () => {
     const bare = { "target.hasEffect": () => false };
     const [shield] = select(all.filter(d => d.id === "shield"), "isHit", { ...bare, "hit.stoppableBy": () => false });
     expect(stepsOf(shield, "use")).toEqual([{ type: "use", acBonus: 5 }]);
-    expect(select(all.filter(d => d.id === "shield"), "isHit", { "target.hasEffect": id => id === "shield" })).toHaveLength(0);
+    expect(select(all.filter(d => d.id === "shield"), "isHit", { "target.hasEffect": spec => spec?.item === "shield" })).toHaveLength(0);
     const sees = { "target.seesSource": want => want === true };
     const [rebuke] = select(all.filter(d => d.id === "hellish-rebuke"), "isDamaged", sees);
     expect(stepsOf(rebuke, "use")[0].target).toBe("source");

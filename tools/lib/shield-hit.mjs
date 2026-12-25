@@ -16,7 +16,8 @@ export const FIND = `
   const buttons = app ? [...app.element.querySelectorAll("button[data-action^=use], button[data-action=none]")] : [];
   const yes = buttons.find(b => /shield|bouclier/i.test(b.textContent));
   const seen = app ? { label: yes.textContent.trim(), focused: app.element.ownerDocument.activeElement?.dataset?.action ?? null,
-    byDefault: buttons.find(b => b.autofocus)?.dataset.action ?? null } : null;`;
+    byDefault: buttons.find(b => b.autofocus)?.dataset.action ?? null, defaultLabel: buttons.find(b => b.autofocus)?.textContent.trim() ?? null,
+    labels: buttons.map(b => b.textContent.trim()) } : null;`;
 
 /** The reaction windows asked to everyone, long enough to be read; put back afterwards. */
 export async function openTable(ctx) {
@@ -76,7 +77,7 @@ export async function strike(ctx, { attacker, target, item, face=null, dice=1, a
     const used = await ctx.use({ tokenId: attacker.id, itemId: item, activityType: type, consume: false, targetTokenIds: [target.id],
       usageConfig: { "dnd5e-combat": { autoReact: null } } });
     const r = used?.usageMessageId ? await ctx.settle(used.usageMessageId, { timeoutMs: 45000 }).catch(() => null) : null;
-    over = true;
+    over = !!r;   // a use suspended by a window before it (Magic Missile) returns at once, without a card: keep watching
     return r;
   })();
   let shown = null;

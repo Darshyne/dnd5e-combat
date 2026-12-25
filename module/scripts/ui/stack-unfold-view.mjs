@@ -6,10 +6,14 @@
  * ring: a second mesh drawn by Foundry's own ring shader, which reads the ring of the same token (colours and effects included).
  * While the pile is unfolded the real tokens of the pile are not drawn on this client (`veil`): their image, name, bars and border
  * would show under the chips. Nothing else of them changes — not their visibility, not their place, not their document.
+ *
+ * An element of the pile is `{ id, token }`, or `{ id, thing, from }` for what a neighbour module declares there (a chest, a trap:
+ * ui/stack-unfold-things.mjs), drawn as a disc with its image or icon; what lies on the board under such a chip stays drawn.
  */
 
 import { UNFOLD_DEFAULTS as U } from "../core/table/stack-unfold.mjs";
 import { shownName } from "../runtime/table/shown-name.mjs";
+import { THING_RING, thingFace } from "./stack-unfold-things.mjs";
 
 const EDGE_STEPS = 3;
 const EDGE_TINT = 0x26221e;
@@ -65,15 +69,16 @@ function faceOf(token, tint=0xffffff) {
 const ringColor = token => token._getBorderColor?.() ?? token.getDispositionColor();
 
 /** One chip: its edge (dark copies below the face), its face, and the ring of the picked one. */
-function chipOf(token, slot) {
+function chipOf({ token=null, thing=null, from: start=null }, slot) {
+  const make = (tint, plain) => (token ? faceOf(token, tint) : thingFace(thing, tint, plain));
   const view = new PIXI.Container();
-  const edges = Array.from({ length: EDGE_STEPS }, () => view.addChild(faceOf(token, EDGE_TINT)));
-  const face = view.addChild(faceOf(token));
+  const edges = Array.from({ length: EDGE_STEPS }, () => view.addChild(make(EDGE_TINT, true)));
+  const face = view.addChild(make());
   const ring = view.addChild(new PIXI.Graphics());
   ring.visible = false;
   // The copy starts from where the token's image is drawn: a flying creature's is already lifted by a neighbour module.
-  const from = { x: token.mesh?.x ?? token.center.x, y: token.mesh?.y ?? token.center.y, w: token.w, h: token.h };
-  return { token, slot, view, edges, face, ring, from, out: 0 };
+  const from = start ?? { x: token.mesh?.x ?? token.center.x, y: token.mesh?.y ?? token.center.y, w: token.w, h: token.h };
+  return { token, thing, slot, view, edges, face, ring, from, out: 0 };
 }
 
 /**
@@ -91,20 +96,20 @@ function veil(tokens) {
   return () => { for ( const part of hidden ) if ( !part.destroyed ) part.renderable = true; };
 }
 
-/** Draws the pile: its layer over the board, a shadow where it stands, one chip per token (bottom first), the picked one's name. */
-export function buildView(tokens, slots) {
+/** Draws the pile: its layer over the board, a shadow where it stands, one chip per element (bottom first), the picked one's name. */
+export function buildView(items, slots) {
   const layer = canvas.interface.addChild(new PIXI.Container());
   layer.eventMode = "none";
   layer.zIndex = (canvas.controls?.zIndex ?? 1000) + 2;   // over the tokens' names and bars, the doors' icons and the menu's frame
   canvas.interface.sortChildren();
   const base = layer.addChild(new PIXI.Graphics());
-  if ( U.base ) base.beginFill(0x000000, 0.45).drawEllipse(slots[0].x, slots[0].y + (U.edge * canvas.grid.size), slots[0].w * 0.56, tokens[0].h * 0.56).endFill();
-  const chips = tokens.map((token, i) => chipOf(token, slots[i]));
+  if ( U.base ) base.beginFill(0x000000, 0.45).drawEllipse(slots[0].x, slots[0].y + (U.edge * canvas.grid.size), slots[0].w * 0.56, (items[0].token?.h ?? canvas.grid.size) * 0.56).endFill();
+  const chips = items.map((item, i) => chipOf(item, slots[i]));
   for ( const chip of chips ) layer.addChild(chip.view);
   const label = layer.addChild(new foundry.canvas.containers.PreciseText("", foundry.canvas.containers.PreciseText.getTextStyle(
     { fill: 0xffffff, stroke: 0x000000, strokeThickness: 4, fontSize: Math.max(16, canvas.grid.size / 5), align: "left" })));
   label.anchor.set(0, 0.5);
-  return { layer, slots, chips, base, label, unveil: veil(tokens) };
+  return { layer, slots, chips, base, label, unveil: veil(items.filter(item => item.token).map(item => item.token)) };
 }
 
 /** Removes the pile's drawing and draws the real tokens again. */
@@ -136,15 +141,16 @@ export function placeView(pile, dt) {
       edge.y = U.edge * grid * t * ((EDGE_STEPS - k) / EDGE_STEPS);
     }
     chip.ring.visible = picked;
-    if ( picked ) chip.ring.clear().lineStyle({ width: Math.max(2, grid / 32), color: ringColor(chip.token) }).drawEllipse(0, 0, (w / 2) + 2, (h / 2) + 2);
+    if ( picked ) chip.ring.clear().lineStyle({ width: Math.max(2, grid / 32), color: chip.token ? ringColor(chip.token) : THING_RING }).drawEllipse(0, 0, (w / 2) + 2, (h / 2) + 2);
   }
   const chip = pile.inside ? pile.chips[pile.picked] : null;
   pile.label.visible = !!chip && (t > 0.6);
   if ( chip ) pile.label.position.set(chip.view.x + (chip.slot.w / 2) + (grid * 0.12), chip.view.y);
 }
 
-/** The name on the picked chip, and how much higher than the bottom of the pile its creature is. */
-export function labelOf(token, bottom) {
+/** The name on the picked chip, and how much higher than the lowest creature of the pile its creature is. */
+export function labelOf({ token, thing }, bottom) {
+  if ( !token ) return thing.name;
   const up = (token.document.elevation ?? 0) - (bottom.document.elevation ?? 0);
   const name = shownName(token);
   return up ? `${name}  ${up > 0 ? "+" : "−"}${Math.abs(up)} ${canvas.scene.grid.units ?? ""}`.trimEnd() : name;

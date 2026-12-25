@@ -13,8 +13,10 @@
  * client meanwhile. No token is moved nor written, nothing is sent to the other clients. The pile is read by the menu's reader
  * (`tokensAt`, ui/menu-stack.mjs): only what this user sees and may point at, named as the menu names it (`shownName`).
  *
- * Geometry and first settings: core/table/stack-unfold.mjs. Setting: `stackUnfold` (user, off by default). First try: tokens only — a door or what a
- * neighbour module declares on the same spot has no chip yet.
+ * What a neighbour module declares under a creature (a chest, a pile of objects, a trap: ui/stack-unfold-things.mjs) has its chip
+ * too, outside an aim: it is no token for the engine's mouse (`unfoldedThing`), and a click on it, left or right, opens its menu.
+ *
+ * Geometry and first settings: core/table/stack-unfold.mjs. Setting: `stackUnfold` (user, off by default). A door has no chip yet.
  */
 
 import { MODULE_ID } from "../constants.mjs";
@@ -24,10 +26,11 @@ import { route } from "../runtime/router.mjs";
 import { shownName } from "../runtime/table/shown-name.mjs";
 import { theaterActive } from "../runtime/table/theater-state.mjs";
 import { muteMenuOutline } from "./menu-outline.mjs";
-import { tokensAt } from "./menu-stack.mjs";
-import { menu } from "./pointer-menu.mjs";
-import { placing } from "./pointer.mjs";
+import { stackOf, tokensAt } from "./menu-stack.mjs";
+import { menu, openTargetMenu } from "./pointer-menu.mjs";
+import { picking, placing, targeting } from "./pointer.mjs";
 import { replayHover } from "./pointer-mouse.mjs";
+import { thingsAt, thingTarget } from "./stack-unfold-things.mjs";
 import { buildView, destroyView, labelOf, placeView } from "./stack-unfold-view.mjs";
 
 export const UNFOLD_SETTING = "stackUnfold";
@@ -36,8 +39,9 @@ const TOP_MARGIN_PX = 56;
 
 let registered = false;
 /**
- * The open pile: `{ key, tokens (bottom first), slots, chips, layer, label, unveil, picked, at, moved, inside, goal, progress, timer,
- * press (the press being held, if it began on the pile), pinned (a menu is open over it) }`.
+ * The open pile: `{ key, items (bottom first: `{ id, token }` or `{ id, thing, from }`), under (its tokens' key), slots, chips, layer,
+ * label, unveil, picked, at, moved, inside, goal, progress, timer, press (the press being held, if it began on the pile), pinned (a
+ * menu is open over it) }`.
  */
 let pile = null;
 let rest = null;
@@ -55,32 +59,51 @@ const busy = () => !on() || theaterActive() || !canvas?.ready || !!placing || !c
 /** Nothing unfolds then, nor under an open menu (a pile already unfolded waits under its own menu, `pinned`). */
 const blocked = () => busy() || !!menu?.isConnected;
 
-/** The tokens under a point of the scene, the lowest first; empty when there is no pile. */
+/** An aim is open: its pile is the tokens alone — nothing else can be aimed at. */
+const aiming = () => !!targeting || !!picking;
+
+/**
+ * What lies under a point of the scene, the lowest first: the tokens, and outside an aim what a neighbour module declares under them,
+ * in the order of the menu's portraits (`orderStack`). Empty when there is no pile: no token there, or a single element.
+ */
 function pileAt(point) {
   const tokens = tokensAt(point);
-  if ( tokens.length < STACK_MIN ) return [];
-  return orderStack(tokens.map(t => ({ id: t.document.id, elevation: t.document.elevation, sort: t.document.sort, token: t }))).map(e => e.token).reverse();
+  if ( !tokens.length ) return [];
+  const things = aiming() ? [] : thingsAt(point);
+  if ( (tokens.length + things.length) < STACK_MIN ) return [];
+  const items = orderStack([
+    ...tokens.map(t => ({ id: t.document.id, elevation: t.document.elevation, sort: t.document.sort, token: t })),
+    ...things.map(thing => ({ id: thing.id, elevation: thing.elevation ?? -Infinity, thing }))
+  ]).reverse();
+  // A thing's chip starts from where the column stands, one square wide.
+  const anchor = lowest(items).center, grid = canvas.grid.size;
+  for ( const item of items ) if ( item.thing ) item.from = { x: anchor.x, y: anchor.y, w: grid, h: grid };
+  return items;
 }
-const keyOf = tokens => unfoldKey(tokens.map(t => t.document.id));
+const keyOf = items => unfoldKey(items.map(item => item.id));
+/** The tokens under a point, whatever their order: the pile holds while the pointer stays on the same ones. */
+const underKey = point => unfoldKey(tokensAt(point).map(t => t.document.id).sort());
+/** The lowest creature of a pile: where the column stands, and what a height is counted from. */
+const lowest = items => items.find(item => item.token).token;
 
-/** The chips' places for these tokens: one column on the bottom one's centre, kept under the top of the window. */
-function slotsOf(tokens) {
-  const anchor = tokens[0].center;
+/** The chips' places for these elements: one column on the lowest creature's centre, kept under the top of the window. */
+function slotsOf(items) {
+  const anchor = lowest(items).center, grid = canvas.grid.size;
   const ceiling = scenePoint({ x: 0, y: canvas.app.view.getBoundingClientRect().top + TOP_MARGIN_PX }).y;
-  return unfoldSlots(tokens.map(t => ({ id: t.document.id, x: anchor.x, y: anchor.y, w: t.w, h: t.h })),
-    { grid: canvas.grid.size, zoom: canvas.stage.scale.x, ceiling });
+  return unfoldSlots(items.map(({ id, token }) => ({ id, x: anchor.x, y: anchor.y, w: token?.w ?? grid, h: token?.h ?? grid })),
+    { grid, zoom: canvas.stage.scale.x, ceiling });
 }
 
 /** What the engine's mouse reads changed (the picked chip, the pointer in or out): its previews follow. */
 function changed() {
-  if ( pile ) pile.label.text = labelOf(pile.chips[pile.picked].token, pile.tokens[0]);
+  if ( pile ) pile.label.text = labelOf(pile.items[pile.picked], lowest(pile.items));
   replayHover(true);
 }
 
 function tick() {
   if ( !pile ) return;
-  const gone = pile.layer.destroyed || pile.tokens.some(t => t.destroyed || !t.visible);
-  if ( gone || busy() ) return close();
+  const gone = pile.layer.destroyed || pile.items.some(({ token }) => token && (token.destroyed || !token.visible));
+  if ( gone || busy() || (aiming() && pile.items.some(item => item.thing)) ) return close();
   // A menu opened from a chip: the pile waits under it as it is, and reads the pointer again when the menu closes.
   const under = !!menu?.isConnected;
   if ( under && !pile.pinned ) {
@@ -112,12 +135,12 @@ function open() {
   rest = null;
   if ( !last || blocked() ) return;
   const point = scenePoint(last);
-  const tokens = pileAt(point);
-  if ( !tokens.length || (pile && pile.inside) ) return;
+  const items = pileAt(point);
+  if ( !items.length || (pile && pile.inside) ) return;
   close();
-  const hovered = tokens.indexOf(canvas.tokens.hover);
-  pile = { ...buildView(tokens, slotsOf(tokens)), key: keyOf(tokens), tokens, picked: (hovered >= 0) ? hovered : tokens.length - 1, at: { ...last }, moved: false,
-    inside: true, goal: 1, progress: 0, timer: null };
+  const hovered = items.findIndex(item => !!item.token && (item.token === canvas.tokens.hover));
+  pile = { ...buildView(items, slotsOf(items)), key: keyOf(items), under: underKey(point), items, picked: (hovered >= 0) ? hovered : items.length - 1,
+    at: { ...last }, moved: false, inside: true, goal: 1, progress: 0, timer: null };
   canvas.app.ticker.add(tick);
   muteMenuOutline(true);
   changed();
@@ -128,7 +151,7 @@ function track() {
   const grid = canvas.grid.size;
   const point = last ? scenePoint(last) : null;
   const under = point ? unfoldPick(pile.slots, point, U.edge * grid) : -1;
-  const inside = !!point && ((under >= 0) || unfoldHolds(pile.slots, point, { edge: U.edge * grid, pad: U.hold * grid }) || (keyOf(pileAt(point)) === pile.key));
+  const inside = !!point && ((under >= 0) || unfoldHolds(pile.slots, point, { edge: U.edge * grid, pad: U.hold * grid }) || (underKey(point) === pile.under));
   const was = { inside: pile.inside, picked: pile.picked };
   pile.inside = inside;
   if ( inside ) {
@@ -178,13 +201,27 @@ function onMove(event) {
 
 /** The token of the chip under the pointer (its document) while the pile is unfolded and the pointer on it; null otherwise. */
 export function unfoldedToken() {
-  return (pile && pile.inside && pile.goal) ? pile.tokens[pile.picked].document : null;
+  return (pile && pile.inside && pile.goal) ? (pile.items[pile.picked].token?.document ?? null) : null;
+}
+
+/**
+ * What the chip under the pointer stands for when it is no token (a chest, a trap a neighbour module declares there); null otherwise.
+ * The engine's mouse then has no token under it, whatever Foundry hovers, and previews nothing.
+ */
+export function unfoldedThing() {
+  return (pile && pile.inside && pile.goal) ? (pile.items[pile.picked].thing ?? null) : null;
+}
+
+/** A click on the chip of a thing: its menu, as its module declares it now for the token in hand; nothing when it is no longer there. */
+export function openThingMenu(event, thing) {
+  const target = thingTarget(thing);
+  if ( target ) openTargetMenu(event, target, stackOf(target.point, target), target.point);
 }
 
 /**
  * A press on the board. True when it is about a chip of the unfolded pile and must not reach Foundry, which would act on what really
  * lies under the pointer; a plain left click then selects the chip's token when this user may (`attacks(document)`: is that click
- * the engine's click attack instead?). False when the pile is not concerned — or when the chip's token is the very one Foundry has under the
+ * the engine's click attack instead?); the chip of a thing selects nothing (`unfoldedThing`, its menu opens at the release). False when the pile is not concerned — or when the chip's token is the very one Foundry has under the
  * pointer: Foundry's own press does the same, the drag included.
  */
 export function unfoldPress(event, attacks=() => false) {
@@ -192,6 +229,7 @@ export function unfoldPress(event, attacks=() => false) {
     last = { x: event.clientX, y: event.clientY };
     unpin();
   }
+  if ( unfoldedThing() ) return true;
   const doc = unfoldedToken();
   if ( !doc || (doc === (canvas.tokens.hover?.document ?? null)) ) return false;
   if ( (event.button === 0) && doc.isOwner && !attacks(doc) ) doc.object?.control({ releaseOthers: !event.shiftKey });
@@ -201,10 +239,12 @@ export function unfoldPress(event, attacks=() => false) {
 /** For the bench: the unfolded pile as this client has it, or null. Names as this user reads them, bottom first. */
 export function unfoldedNow() {
   if ( !pile ) return null;
-  return { ids: pile.tokens.map(t => t.document.id), names: pile.tokens.map(t => shownName(t)), picked: pile.tokens[pile.picked].document.id,
+  const tokens = pile.items.filter(item => item.token).map(item => item.token);
+  return { ids: pile.items.map(item => item.id), names: pile.items.map(({ token, thing }) => (token ? shownName(token) : thing.name)), picked: pile.items[pile.picked].id,
+    things: pile.items.filter(item => item.thing).map(item => item.id),
     inside: pile.inside, open: pile.progress, label: pile.label.visible ? pile.label.text : null,
-    slots: pile.slots.map(s => ({ ...s })), pinned: !!pile.pinned, real: pile.tokens.map(t => ({ x: t.document.x, y: t.document.y, drawn: t.mesh?.renderable ?? null })),
-    rings: pile.chips.map(c => c.face.object === c.token), ring: pile.chips[pile.picked].ring.line?.color ?? null };
+    slots: pile.slots.map(s => ({ ...s })), pinned: !!pile.pinned, real: tokens.map(t => ({ x: t.document.x, y: t.document.y, drawn: t.mesh?.renderable ?? null })),
+    rings: pile.chips.map(c => !!c.token && (c.face.object === c.token)), ring: pile.chips[pile.picked].ring.line?.color ?? null };
 }
 
 export function registerStackUnfold() {
@@ -218,7 +258,7 @@ export function registerStackUnfold() {
     window.addEventListener("pointerdown", onDown, { capture: true, passive: true });
   }, { always: true, label: "unfolded stack: listener not attached" });
   // A token of the pile moved, changed or left: the picture would lie.
-  const stale = doc => { if ( pile?.tokens.some(t => t.document === doc) ) close(); };
+  const stale = doc => { if ( pile?.items.some(item => item.token?.document === doc) ) close(); };
   route("updateToken", stale, { always: true, label: "unfolded stack: not folded" });
   route("deleteToken", stale, { always: true, label: "unfolded stack: not folded" });
   route("canvasTearDown", () => { close(); }, { always: true, label: "unfolded stack: not folded" });

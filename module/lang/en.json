@@ -136,6 +136,8 @@
   "DND5ECOMBAT.NePasReagir": "Do not react",
   "DND5ECOMBAT.ReactionTitre": "Reaction — {name}",
   "DND5ECOMBAT.ReactionTouche": "{attacker} hits you with a {total}. React?",
+  "DND5ECOMBAT.ReactionCoupArrete": "{item}: this hit will miss you",
+  "DND5ECOMBAT.ReactionCoupPasse": "{item}: this hit will still land (+{n} AC until your next turn)",
   "DND5ECOMBAT.ReactionBlesse": "{attacker} just wounded you. React?",
   "DND5ECOMBAT.ReactionOpportunite": "{mover} leaves your reach. Opportunity Attack?",
   "DND5ECOMBAT.Fuite.Retour": "Flees (Reaction)",

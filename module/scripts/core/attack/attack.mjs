@@ -37,6 +37,17 @@ export function resolveAttack(roll, targets) {
 }
 
 /**
+ * Core#452: would this attack roll miss against that AC (cover and the reaction's bonus included)? The same verdict as the one given once
+ * the reaction is taken: a natural 20 is never stopped, a Critical Hit on a 19 is when its total falls below the AC.
+ * @param {AttackRoll} roll
+ * @param {number|null} ac
+ * @returns {boolean}
+ */
+export function missesAc(roll, ac) {
+  return resolveAttack(roll, [{ ac }])[0].hit === false;
+}
+
+/**
  * §207 (règle maison, réglage `critMargin`, désactivé à 0) : un coup qui touche sans être critique le devient quand le total du jet
  * dépasse la CA de la cible (abri compris) d'au moins `margin` — « CA + 10 » demandé par une table (issue GitHub #5). Jugé par cible.
  * @param {{hit: boolean, critical: boolean, ac: number|null}} target  La cible jugée.

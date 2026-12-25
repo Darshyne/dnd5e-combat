@@ -136,6 +136,8 @@
   "DND5ECOMBAT.NePasReagir": "Ne pas réagir",
   "DND5ECOMBAT.ReactionTitre": "Réaction — {name}",
   "DND5ECOMBAT.ReactionTouche": "{attacker} vous touche avec un {total}. Réagir ?",
+  "DND5ECOMBAT.ReactionCoupArrete": "{item} : ce coup vous ratera",
+  "DND5ECOMBAT.ReactionCoupPasse": "{item} : ce coup vous touchera quand même (+{n} à la CA jusqu'à votre prochain tour)",
   "DND5ECOMBAT.ReactionBlesse": "{attacker} vient de vous blesser. Réagir ?",
   "DND5ECOMBAT.ReactionOpportunite": "{mover} quitte votre allonge. Attaque d'opportunité ?",
   "DND5ECOMBAT.Fuite.Retour": "Fuit (Réaction)",

@@ -64,6 +64,8 @@
   "DND5ECOMBAT.NePasReagir": "Não reagir",
   "DND5ECOMBAT.ReactionTitre": "Reação — {name}",
   "DND5ECOMBAT.ReactionTouche": "{attacker} acertou você com {total}. Reagir?",
+  "DND5ECOMBAT.ReactionCoupArrete": "{item}: este golpe vai errar você",
+  "DND5ECOMBAT.ReactionCoupPasse": "{item}: este golpe ainda vai acertar você (+{n} na CA até o seu próximo turno)",
   "DND5ECOMBAT.ReactionBlesse": "{attacker} acabou de ferir você. Reagir?",
   "DND5ECOMBAT.ReactionOpportunite": "{mover} sai do seu alcance. Ataque de Oportunidade?",
   "DND5ECOMBAT.Fuite.Retour": "Foge (Reação)",

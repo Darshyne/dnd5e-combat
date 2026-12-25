@@ -14,6 +14,7 @@ import { MODULE_ID } from "../../constants.mjs";
 import { isBloodiedActor, hasStatusRead } from "../characters/bloodied.mjs";
 import { areaShapeOf } from "../../core/areas/area-shield.mjs";
 import { coverAcBonus } from "../../core/attack/cover.mjs";
+import { CAST_ENCHANTMENT_ID } from "../../core/diagnostic/phb-update.mjs";
 import { hasLineOfEffect } from "../attack/cover.mjs";
 import { seesBetween, canSee } from "../vision/vision.mjs";
 import { chargedFeet } from "../monsters/variants.mjs";
@@ -376,6 +377,9 @@ function hasEffectFrom(actor, spec, source=null, { bearer=false, summons=false }
   for ( const owned of actor?.items ?? [] ) {
     for ( const effect of owned.effects ?? [] ) {
       if ( (effect.type !== "enchantment") || effect.disabled ) continue;
+      // Core#452: dnd5e's own enchantment on the copy of a spell that a "cast" activity grants says how it is cast, not that it is on its
+      // bearer — else a Mage (Protective Magic) counted as already under Shield, neither offered it nor hurt by Magic Missile.
+      if ( (effect.id ?? effect._id) === CAST_ENCHANTMENT_ID ) continue;
       if ( effectId && !comesFromItemEffect(effect, effectId) ) continue;
       const item = originItemOf(effect) ?? owned;
       if ( identifierOf(item).id !== identifier ) continue;

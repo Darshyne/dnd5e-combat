@@ -1440,6 +1440,9 @@
  *   { type: "use", target: "self", activity }          §72 : la réaction vise le réacteur lui-même (Protection contre la mort
  *                                                        lancée par le Bracelet de charme) ; plusieurs `use` d'un même item :
  *                                                        un bouton par activité, nommé d'après elle
+ *   { type: "use", acBonus: 5 }                          Core#452 (moment isHit): the AC this reaction gives until its bearer's next
+ *                                                        turn (Shield; the effect itself comes from the activity). Its button says
+ *                                                        whether the hit will miss; when it will not, the default is not to react
  *   { type: "use", target: "source", approach: true }    la réaction rejoint d'abord la source : hors d'allonge, le réacteur
  *                                                        s'en approche jusqu'à sa vitesse, sans attaque d'opportunité (§67,
  *                                                        « se déplacer jusqu'à sa vitesse vers l'attaquant et l'attaquer »)

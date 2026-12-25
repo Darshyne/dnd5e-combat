@@ -6,9 +6,12 @@
  * has under the pointer (`unfoldedToken`, asked by `hoveredToken`, ui/pointer-mouse.mjs): an aim's click, the chance to hit, the click
  * attack, the context menu. A press on a chip never reaches Foundry (`unfoldPress`), which would act on what really lies there.
  *
- * A picture only: copies drawn in `canvas.interface`, over the tokens. No token is moved, hidden nor written, nothing is sent to the
- * other clients. The pile is read by the menu's reader (`tokensAt`, ui/menu-stack.mjs): only what this user sees and may point at,
- * named as the menu names it (`shownName`).
+ * A click whose hand shakes keeps its chip: while a button is held the pile waits as it is, unless the press was Foundry's and turns
+ * into a drag. A menu opened from a chip leaves the pile unfolded under it (`pinned`), its chip still picked, until the menu closes.
+ *
+ * A picture only (ui/stack-unfold-view.mjs): copies drawn in `canvas.interface`; the real tokens of the pile are not drawn on this
+ * client meanwhile. No token is moved nor written, nothing is sent to the other clients. The pile is read by the menu's reader
+ * (`tokensAt`, ui/menu-stack.mjs): only what this user sees and may point at, named as the menu names it (`shownName`).
  *
  * Geometry and first settings: core/table/stack-unfold.mjs. Setting: `stackUnfold` (user, off by default). First try: tokens only — a door or what a
  * neighbour module declares on the same spot has no chip yet.
@@ -25,17 +28,17 @@ import { tokensAt } from "./menu-stack.mjs";
 import { menu } from "./pointer-menu.mjs";
 import { placing } from "./pointer.mjs";
 import { replayHover } from "./pointer-mouse.mjs";
-import { accentColor } from "./timers.mjs";
+import { buildView, destroyView, labelOf, placeView } from "./stack-unfold-view.mjs";
 
 export const UNFOLD_SETTING = "stackUnfold";
 /** Room kept under the top of the window, in screen pixels: the scene's navigation bar lies there. */
 const TOP_MARGIN_PX = 56;
-const EDGE_STEPS = 3;
-/** The light the other chips keep while one is picked. */
-const DIMMED = Math.round(255 * (1 - U.dim)) * 0x010101;
 
 let registered = false;
-/** The open pile: `{ key, tokens (bottom first), slots, chips, layer, label, picked, at, moved, inside, goal, progress, timer }`. */
+/**
+ * The open pile: `{ key, tokens (bottom first), slots, chips, layer, label, unveil, picked, at, moved, inside, goal, progress, timer,
+ * press (the press being held, if it began on the pile), pinned (a menu is open over it) }`.
+ */
 let pile = null;
 let rest = null;
 /** The pointer's last place over the board, in client pixels; null elsewhere. */
@@ -43,11 +46,12 @@ let last = null;
 
 const on = () => registered && (game.settings.get(MODULE_ID, UNFOLD_SETTING) === true);
 const scenePoint = at => canvas.canvasCoordinatesFromClient(at);
-const lerp = (a, b, t) => a + ((b - a) * t);
 
-/** Nothing unfolds while the mouse is doing something else: a menu open, an area or a token being placed, another layer's tool. */
-const blocked = () => !on() || theaterActive() || !canvas?.ready || !!menu?.isConnected || !!placing || !canvas.tokens.active
+/** The mouse is doing something else: an area or a token being placed, another layer's tool. */
+const busy = () => !on() || theaterActive() || !canvas?.ready || !!placing || !canvas.tokens.active
   || !!canvas.tokens._movementPlanningContext || !!canvas.tokens._placementContext;
+/** Nothing unfolds then, nor under an open menu (a pile already unfolded waits under its own menu, `pinned`). */
+const blocked = () => busy() || !!menu?.isConnected;
 
 /** The tokens under a point of the scene, the lowest first; empty when there is no pile. */
 function pileAt(point) {
@@ -65,85 +69,6 @@ function slotsOf(tokens) {
     { grid: canvas.grid.size, zoom: canvas.stage.scale.x, ceiling });
 }
 
-/** A copy of a token's image, as wide as its chip; a plain disc when the image is not loaded. */
-function faceOf(token, tint=0xffffff) {
-  const valid = token.texture?.valid === true;
-  const face = valid ? new PIXI.Sprite(token.texture) : new PIXI.Graphics().beginFill(0x9a9a9a).drawCircle(0, 0, 0.5).endFill();
-  face.tint = tint;
-  if ( !valid ) return face;
-  face.anchor.set(0.5);
-  // The image as the token shows it: larger than its square, mirrored.
-  const mesh = token.mesh;
-  face.dasFit = { x: (mesh ? (mesh.width / token.w) * Math.sign(mesh.scale.x || 1) : 1) / token.texture.orig.width,
-    y: (mesh ? (mesh.height / token.h) * Math.sign(mesh.scale.y || 1) : 1) / token.texture.orig.height };
-  return face;
-}
-
-/** One chip: its edge (dark copies below the face), its face, and the ring of the picked one. */
-function chipOf(token, slot) {
-  const view = new PIXI.Container();
-  const edges = Array.from({ length: EDGE_STEPS }, () => view.addChild(faceOf(token, 0x26221e)));
-  const face = view.addChild(faceOf(token));
-  const ring = view.addChild(new PIXI.Graphics());
-  ring.visible = false;
-  // The copy starts from where the token's image is drawn: a flying creature's is already lifted by a neighbour module.
-  const from = { x: token.mesh?.x ?? token.center.x, y: token.mesh?.y ?? token.center.y, w: token.w, h: token.h };
-  return { token, slot, view, edges, face, ring, from, out: 0 };
-}
-
-function build(tokens) {
-  const layer = canvas.interface.addChild(new PIXI.Container());
-  layer.eventMode = "none";
-  layer.zIndex = (canvas.controls?.zIndex ?? 1000) + 2;   // over the tokens' names and bars, the doors' icons and the menu's frame
-  canvas.interface.sortChildren();
-  const slots = slotsOf(tokens);
-  const base = layer.addChild(new PIXI.Graphics());
-  if ( U.base ) base.beginFill(0x000000, 0.72).drawEllipse(slots[0].x, slots[0].y, slots[0].w * 0.56, tokens[0].h * 0.56).endFill();
-  const chips = tokens.map((token, i) => chipOf(token, slots[i]));
-  for ( const chip of chips ) layer.addChild(chip.view);
-  const label = layer.addChild(new foundry.canvas.containers.PreciseText("", foundry.canvas.containers.PreciseText.getTextStyle(
-    { fill: 0xffffff, stroke: 0x000000, strokeThickness: 4, fontSize: Math.max(16, canvas.grid.size / 5), align: "left" })));
-  label.anchor.set(0, 0.5);
-  return { layer, slots, chips, base, label, color: accentColor() };
-}
-
-/** Sizes one face (a sprite, or the disc drawn on a unit circle). */
-function size(face, w, h) {
-  face.scale.set(w * (face.dasFit?.x ?? 1), h * (face.dasFit?.y ?? 1));
-}
-
-/** Puts every chip where the opening (0 to 1) has it, the picked one out of the column. */
-function place(dt) {
-  const grid = canvas.grid.size;
-  const t = 1 - ((1 - pile.progress) ** 3);
-  pile.base.alpha = t;
-  for ( const [i, chip] of pile.chips.entries() ) {
-    const picked = pile.inside && (i === pile.picked);
-    chip.out = Math.clamp(chip.out + ((picked ? dt : -dt) * 1.5), 0, 1);
-    const { slot, from } = chip;
-    const w = lerp(from.w, slot.w, t), h = lerp(from.h, slot.h, t);
-    chip.view.position.set(lerp(from.x, slot.x, t) + (chip.out * U.detach * grid * t), lerp(from.y, slot.y, t));
-    size(chip.face, w, h);
-    chip.face.tint = (pile.inside && !picked) ? DIMMED : 0xffffff;
-    for ( const [k, edge] of chip.edges.entries() ) {
-      size(edge, w, h);
-      edge.y = U.edge * grid * t * ((EDGE_STEPS - k) / EDGE_STEPS);
-    }
-    chip.ring.visible = picked;
-    if ( picked ) chip.ring.clear().lineStyle({ width: Math.max(2, grid / 32), color: pile.color }).drawEllipse(0, 0, (w / 2) + 2, (h / 2) + 2);
-  }
-  const chip = pile.inside ? pile.chips[pile.picked] : null;
-  pile.label.visible = !!chip && (t > 0.6);
-  if ( chip ) pile.label.position.set(chip.view.x + (chip.slot.w / 2) + (grid * 0.12), chip.view.y);
-}
-
-/** The name on the picked chip, and how much higher than the bottom of the pile its creature is. */
-function labelOf(token, bottom) {
-  const up = (token.document.elevation ?? 0) - (bottom.document.elevation ?? 0);
-  const name = shownName(token);
-  return up ? `${name}  ${up > 0 ? "+" : "−"}${Math.abs(up)} ${canvas.scene.grid.units ?? ""}`.trimEnd() : name;
-}
-
 /** What the engine's mouse reads changed (the picked chip, the pointer in or out): its previews follow. */
 function changed() {
   if ( pile ) pile.label.text = labelOf(pile.chips[pile.picked].token, pile.tokens[0]);
@@ -153,11 +78,19 @@ function changed() {
 function tick() {
   if ( !pile ) return;
   const gone = pile.layer.destroyed || pile.tokens.some(t => t.destroyed || !t.visible);
-  if ( gone || blocked() ) return close();
+  if ( gone || busy() ) return close();
+  // A menu opened from a chip: the pile waits under it as it is, and reads the pointer again when the menu closes.
+  const under = !!menu?.isConnected;
+  if ( under && !pile.pinned ) {
+    if ( !pile.inside ) return close();
+    clearTimeout(pile.timer);
+    Object.assign(pile, { pinned: true, timer: null, goal: 1 });
+  }
+  else if ( !under && pile.pinned ) unpin();
   const dt = canvas.app.ticker.deltaMS / U.openMs;
   pile.progress = Math.clamp(pile.progress + (pile.goal ? dt : -dt), 0, 1);
   if ( !pile.goal && !pile.progress ) return close();
-  place(dt);
+  placeView(pile, dt);
 }
 
 /** Folds the pile at once. */
@@ -167,7 +100,7 @@ function close() {
   pile = null;
   clearTimeout(was.timer);
   canvas?.app?.ticker?.remove(tick);
-  if ( !was.layer.destroyed ) was.layer.destroy({ children: true });
+  destroyView(was);
   changed();
 }
 
@@ -180,10 +113,41 @@ function open() {
   if ( !tokens.length || (pile && pile.inside) ) return;
   close();
   const hovered = tokens.indexOf(canvas.tokens.hover);
-  pile = { ...build(tokens), key: keyOf(tokens), tokens, picked: (hovered >= 0) ? hovered : tokens.length - 1, at: { ...last }, moved: false,
+  pile = { ...buildView(tokens, slotsOf(tokens)), key: keyOf(tokens), tokens, picked: (hovered >= 0) ? hovered : tokens.length - 1, at: { ...last }, moved: false,
     inside: true, goal: 1, progress: 0, timer: null };
   canvas.app.ticker.add(tick);
   changed();
+}
+
+/** Reads the pointer's last place: is it on the pile, and on which chip. */
+function track() {
+  const grid = canvas.grid.size;
+  const point = last ? scenePoint(last) : null;
+  const under = point ? unfoldPick(pile.slots, point, U.edge * grid) : -1;
+  const inside = !!point && ((under >= 0) || unfoldHolds(pile.slots, point, { edge: U.edge * grid, pad: U.hold * grid }) || (keyOf(pileAt(point)) === pile.key));
+  const was = { inside: pile.inside, picked: pile.picked };
+  pile.inside = inside;
+  if ( inside ) {
+    clearTimeout(pile.timer);
+    pile.timer = null;
+    pile.goal = 1;
+    pile.moved ||= unfoldMoved(pile.at, last, U.slop);
+    pile.picked = unfoldChoice({ picked: pile.picked, under, moved: pile.moved, keepTop: U.keepTop });
+  }
+  else pile.timer ??= setTimeout(() => { if ( pile ) pile.goal = 0; }, U.closeMs);
+  if ( was.picked !== pile.picked ) releaseAimChoice();   // the last gesture wins over a choice made with Tab
+  if ( (was.inside !== pile.inside) || (was.picked !== pile.picked) ) changed();
+}
+
+/** The menu over the pile closed, or a press on the board is closing it: the pile follows the pointer again. */
+function unpin() {
+  pile.pinned = false;
+  track();
+}
+
+/** A press: kept with the pile, to tell a click whose hand shakes from a drag (`onMove`). Heard before the engine's own listener. */
+function onDown(event) {
+  if ( pile ) pile.press = pile.inside ? { x: event.clientX, y: event.clientY, event } : null;
 }
 
 /** The pointer moved: the pile opens after a rest, holds while the pointer is on it, and folds a moment after it left. */
@@ -196,26 +160,17 @@ function onMove(event) {
     if ( board && !event.buttons && !blocked() ) rest = setTimeout(open, U.restMs);
     return;
   }
-  if ( event.buttons ) return close();   // a drag, a ruler, a pan
-  const grid = canvas.grid.size;
-  const point = board ? scenePoint(last) : null;
-  const under = point ? unfoldPick(pile.slots, point, U.edge * grid) : -1;
-  const inside = !!point && ((under >= 0) || unfoldHolds(pile.slots, point, { edge: U.edge * grid, pad: U.hold * grid }) || (keyOf(pileAt(point)) === pile.key));
-  const was = { inside: pile.inside, picked: pile.picked };
-  pile.inside = inside;
-  if ( inside ) {
-    clearTimeout(pile.timer);
-    pile.timer = null;
-    pile.goal = 1;
-    pile.moved ||= unfoldMoved(pile.at, last, U.slop);
-    pile.picked = unfoldChoice({ picked: pile.picked, under, moved: pile.moved, keepTop: U.keepTop });
+  if ( pile.pinned ) return;
+  if ( event.buttons ) {
+    // A button is held. A press the engine kept from Foundry drags nothing: the pile waits for the release as it is. Any other press
+    // is a click until the pointer has really moved; then it is a drag, a ruler or a pan, and the pile folds.
+    const press = pile.press;
+    if ( press && last && (press.event.defaultPrevented || !unfoldMoved(press, last, U.slop)) ) return;
+    return close();
   }
-  else {
-    pile.timer ??= setTimeout(() => { if ( pile ) pile.goal = 0; }, U.closeMs);
-    if ( board && !blocked() ) rest = setTimeout(open, U.restMs);   // another pile, maybe
-  }
-  if ( was.picked !== pile.picked ) releaseAimChoice();   // the last gesture wins over a choice made with Tab
-  if ( (was.inside !== pile.inside) || (was.picked !== pile.picked) ) changed();
+  pile.press = null;
+  track();
+  if ( pile && !pile.inside && board && !blocked() ) rest = setTimeout(open, U.restMs);   // another pile, maybe
 }
 
 /**
@@ -242,6 +197,10 @@ export function unfoldedToken() {
  * pointer: Foundry's own press does the same, the drag included.
  */
 export function unfoldPress(event, attacks=() => false) {
+  if ( pile?.pinned ) {   // this press on the board has just closed the menu the pile waited under
+    last = { x: event.clientX, y: event.clientY };
+    unpin();
+  }
   const doc = unfoldedToken();
   if ( !doc || (doc === (canvas.tokens.hover?.document ?? null)) ) return false;
   if ( (event.button === 0) && doc.isOwner && !attacks(doc) ) doc.object?.control({ releaseOthers: !event.shiftKey });
@@ -253,7 +212,8 @@ export function unfoldedNow() {
   if ( !pile ) return null;
   return { ids: pile.tokens.map(t => t.document.id), names: pile.tokens.map(t => shownName(t)), picked: pile.tokens[pile.picked].document.id,
     inside: pile.inside, open: pile.progress, label: pile.label.visible ? pile.label.text : null,
-    slots: pile.slots.map(s => ({ ...s })), real: pile.tokens.map(t => ({ x: t.document.x, y: t.document.y, alpha: t.mesh?.alpha ?? null })) };
+    slots: pile.slots.map(s => ({ ...s })), pinned: !!pile.pinned, real: pile.tokens.map(t => ({ x: t.document.x, y: t.document.y, drawn: t.mesh?.renderable ?? null })),
+    rings: pile.chips.map(c => c.face.object === c.token) };
 }
 
 export function registerStackUnfold() {
@@ -264,6 +224,7 @@ export function registerStackUnfold() {
   registered = true;
   route("ready", () => {
     document.addEventListener("pointermove", onMove, { capture: true, passive: true });
+    window.addEventListener("pointerdown", onDown, { capture: true, passive: true });
   }, { always: true, label: "unfolded stack: listener not attached" });
   // A token of the pile moved, changed or left: the picture would lie.
   const stale = doc => { if ( pile?.tokens.some(t => t.document === doc) ) close(); };

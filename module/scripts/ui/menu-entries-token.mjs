@@ -141,10 +141,10 @@ export function tokenEntries(token, target, { aggressive=true }={}) {
       label: loc("Menu.Attaquer", { name }), run: event => engageWith(token, target, activity, { event }),
       preview: { token, target, activity } });
     // §15.2 : une arme Légère offre le mode « main secondaire » de dnd5e (action Bonus, ou Coup double).
-    if ( activity.item.system.attackModes?.some(m => m.value === "offhand") ) {
+    if ( main.item.system.attackModes?.some(m => m.value === "offhand") ) {
       entries.push({ icon: "fa-solid fa-hand-back-fist",
-        label: loc("Menu.MainSecondaire", { name: activity.item.name }), run: event => engageWith(token, target, activity, { mode: "offhand", event }),
-        preview: { token, target, activity, mode: "offhand" } });
+        label: loc("Menu.MainSecondaire", { name: main.item.name }), run: event => engageWith(token, target, main, { mode: "offhand", event }),
+        preview: { token, target, activity: main, mode: "offhand" } });
     }
     if ( canBeThrown(activity) ) {
       entries.push({ icon: "fa-solid fa-hand-point-right",
@@ -152,11 +152,11 @@ export function tokenEntries(token, target, { aggressive=true }={}) {
         preview: { token, target, activity, mode: "thrown" } });
       // §240 (issue #13) : une arme Légère et de Lancer offre aussi le lancer de la main secondaire (`thrown-offhand` de dnd5e,
       // weapon.mjs:204) — même coût que la main secondaire (action Bonus, ou Coup double).
-      if ( activity.item.system.attackModes?.some(m => m.value === "thrown-offhand") ) {
+      if ( main.item.system.attackModes?.some(m => m.value === "thrown-offhand") ) {
         entries.push({ icon: "fa-solid fa-hand-point-right",
-          label: loc("Menu.LancerMainSecondaire", { name: activity.item.name }),
-          run: event => engageWith(token, target, activity, { mode: "thrown-offhand", event }),
-          preview: { token, target, activity, mode: "thrown-offhand" } });
+          label: loc("Menu.LancerMainSecondaire", { name: main.item.name }),
+          run: event => engageWith(token, target, main, { mode: "thrown-offhand", event }),
+          preview: { token, target, activity: main, mode: "thrown-offhand" } });
       }
     }
   }

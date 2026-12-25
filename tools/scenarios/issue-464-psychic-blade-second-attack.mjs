@@ -10,7 +10,8 @@
  *  4. turn 3, thrown from 20 ft by the menu: Action and 1d6, then Bonus Action and 1d4, the blade never spent;
  *  5. turn 4, the Bonus Action already spent: after the Action attack, the Action attack and its window;
  *  6. turn 5, a Mace (one activity): its second attack is refused as before; the action spent with the Mace opens nothing on the blade;
- *  7. turn 6, a double click (#418): one attack, the Bonus Action kept;
+ *  7. turns 6 to 8, a double click 90, 250 and 450 ms apart (#418): one attack, the Bonus Action kept; then, on the Zombi's turn with
+ *     that Bonus Action unspent, the Action attack is offered again;
  *  8. out of combat: two clicks, the Action attack twice, no window.
  * Put back: the player's click setting (before their client closes), the Wizard's weapons in hand, the lent weapons, both places, the Zombi's hit points, the combat.
  */
@@ -72,7 +73,7 @@ const STRIKE = `
   await wait(60);
   view.dispatchEvent(new PointerEvent("pointerup", { ...base, button: 0, buttons: 0 }));
   if ( args.twice ) {
-    await wait(90);
+    await wait(args.twice);
     view.dispatchEvent(new PointerEvent("pointerdown", { ...base, button: 0, buttons: 1 }));
     await wait(40);
     view.dispatchEvent(new PointerEvent("pointerup", { ...base, button: 0, buttons: 0 }));
@@ -151,7 +152,7 @@ export default {
     const budget = () => ctx.engine("budget", { tokenId: mage.id });
     const ids = { mage: mage.id, foe: foe.id };
     const peek = () => ctx.asPlayer(PEEK, ids);
-    const strike = async (label, { entry=null, twice=false }={}) => {
+    const strike = async (label, { entry=null, twice=0 }={}) => {
       const before = ctx.ownCombat ? await budget() : null;
       const start = await ctx.asPlayer(STRIKE, { ...ids, entry, twice });
       let seen = null, refused = null;
@@ -247,14 +248,24 @@ export default {
     await hold(blade);
     mainOffered(await peek(), "6c. action spent with the Mace, the blade in hand");
 
-    // 7. A double click.
-    await newTurn();
-    const double = await strike("7. double click", { twice: true });
-    made(double, main, "7. double click");
-    await pause(4000);
-    const uses = await ctx.asPlayer(`const all = game.messages.contents;
-      return all.slice(all.findIndex(m => m.id === args.last) + 1).filter(m => (m.type === "usage") && (m.speaker?.token === args.mage)).length;`, { ...ids, last: double.last });
-    ctx.expect((uses === 1) && ((await budget()).bonus === 1), `7. double click: one attack, the Bonus Action kept (${uses} use(s), bonus ${(await budget()).bonus})`);
+    // 7. A double click, quick or slow; then, the Bonus Action still there, the end of the turn.
+    for ( const gap of [90, 250, 450] ) {
+      const label = `7. double click, ${gap} ms`;
+      await newTurn();
+      const double = await strike(label, { twice: gap });
+      ctx.expect((double.activity === main.id) && (double.damage ?? "").includes("1d6"), `${label}: the Action attack is made (${double.activity}, ${double.damage})`);
+      await pause(4000);
+      const uses = await ctx.asPlayer(`const all = game.messages.contents;
+        document.querySelectorAll('.application button[data-action="go"]').forEach(b => b.closest(".application").querySelector('[data-action="close"]')?.click());
+        return all.slice(all.findIndex(m => m.id === args.last) + 1).filter(m => (m.type === "usage") && (m.speaker?.token === args.mage)).length;`, { ...ids, last: double.last });
+      const left = (await budget()).bonus;
+      ctx.expect((uses === 1) && (left === 1), `${label}: one attack, the Bonus Action kept (${uses} use(s), bonus ${left})`);
+    }
+    const still = await peek();
+    ctx.expect(still?.click?.activity === bonus.id, `7. the turn goes on: a click would make the Bonus Attack (${JSON.stringify(still?.click)})`);
+    await ctx.nextTurn();
+    await pause(900);
+    mainOffered(await peek(), "7. on the Zombi's turn, the Bonus Action unspent");
 
     // 8. Out of combat.
     await ctx.endCombat();

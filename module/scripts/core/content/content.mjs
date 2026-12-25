@@ -617,7 +617,10 @@
  *                                               dévastation)
  *     breaksOn?: ("attack"|"damage"|"spell")[] les effets de l'item cessent quand leur porteur fait un jet d'attaque, inflige des
  *                                               dégâts ou lance un sort (Invisibilité, §16.47)
- *     breaksOnActivity?: { [activityId]: ("attack"|"damage"|"spell"|"save"|"forcesSave")[] }
+ *                                               #487: also "dealsDamage" — once the engine has applied damage from the bearer to
+ *                                               another creature, a weapon hit or Graze included; a miss, or a hit that deals
+ *                                               nothing, does not end it (Psychic Veil) — and "save", "forcesSave"
+ *     breaksOnActivity?: { [activityId]: ("attack"|"damage"|"dealsDamage"|"spell"|"save"|"forcesSave")[] }
  *                                               §438 : comme `breaksOn`, mais seulement pour les effets posés par cette activité
  *                                               (Foulée évanescente : l'Invisible tombe, Nargué — posé par le même item — reste)
  *     breaksOnOrigin?: ("attack"|"damage"|"forcesSave")[]

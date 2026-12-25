@@ -1168,7 +1168,7 @@ describe("§299 : repasse, lot C4 (aptitudes tenues par la Rage, fins sur Neutra
     expect(CONTENT["vitality-of-the-tree"].duringRage.onStart).toBe("HA6qXLiCmMuEq6r1");
     for ( const id of ["channel-divinity", "channel-divinity-cleric", "sear-undead"] ) expect(CONTENT[id].endsWhen.incapacitated).toBe("caster");
     for ( const id of ["draconic-flight", "form-of-dread"] ) expect(CONTENT[id].endsWhen.incapacitated).toBe("bearer");
-    expect(CONTENT["psychic-veil"].breaksOn).toEqual(["attack", "damage", "forcesSave"]);
+    expect(CONTENT["psychic-veil"].breaksOn).toEqual(["dealsDamage", "forcesSave"]);   // #487: an attack roll is not an ending
     expect(CONTENT["zealous-presence"].triggers[0]).toMatchObject({ on: "preAttackRoll", via: "effect", do: [{ type: "advantage" }] });
     for ( const id of ["mindless-rage", "rage-of-the-wilds", "primal-knowledge", "vitality-of-the-tree", "draconic-flight", "psychic-veil", "zealous-presence"] ) {
       expect(validateEntry(CONTENT[id], { facts })).toEqual([]);
@@ -1178,6 +1178,7 @@ describe("§299 : repasse, lot C4 (aptitudes tenues par la Rage, fins sur Neutra
     expect(validateEntry({ endsWhen: { incapacitated: "both" } })).toHaveLength(1);
     expect(validateEntry({ duringRage: { enable: ["court"], copiesEnd: 1 } })).toHaveLength(1);
     expect(validateEntry({ breaksOn: ["forcesSave"] })).toEqual([]);
+    expect(validateEntry({ breaksOn: ["dealsDamage"] })).toEqual([]);
   });
 });
 

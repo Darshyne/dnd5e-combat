@@ -221,7 +221,7 @@ export function unfoldedThing() {
 /**
  * A click on the chip of a thing, read as the scene has it now for the token in hand; nothing when it is no longer there. A left click
  * runs at once the entry marked as the element's own left click (`thingPrimary`: a door's « Open » or « Close », what a neighbour
- * marks so); any other click, or with no such entry, opens its menu.
+ * marks so; for the GM with no token in hand, the core's click on the door); any other click, or with no such entry, opens its menu.
  */
 export function clickThing(event, thing) {
   const target = thingTarget(thing);

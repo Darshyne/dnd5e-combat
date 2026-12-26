@@ -8,6 +8,7 @@
  * menu. A chip is a picture: a press on it reads the scene again, and opens the menu of what is still there.
  */
 
+import { clickDoor } from "../adapter/movement/door-click.mjs";
 import { hoveredDoor } from "./menu-entries-place.mjs";
 import { declaredAt, declaredEntries } from "./menu-declared.mjs";
 import { doorsAt, portraitOf } from "./menu-stack.mjs";
@@ -62,10 +63,15 @@ export const thingHovered = thing => !!thing?.door && (hoveredDoor()?.document.u
 
 /**
  * The entry a left click on a thing's chip runs at once, or null (that click then opens its menu): the one marked `primary` — a
- * door's « Open » or « Close » (ui/menu-entries-place.mjs; none for the GM with no token in hand), what its module marks so for a
- * declared element.
+ * door's « Open » or « Close » (ui/menu-entries-place.mjs), what its module marks so for a declared element. The GM with no token in
+ * hand has nobody to send to a door (#470: its menu has no « Open »): that click is then the core's own click on the door's icon — it
+ * swings the door, or tries the handle of a locked one.
  */
-export const thingPrimary = target => entriesOf(target).find(entry => entry.primary === true) ?? null;
+export function thingPrimary(target) {
+  const marked = entriesOf(target).find(entry => entry.primary === true);
+  if ( marked ) return marked;
+  return ((target.kind === "door") && !target.token && game.user.isGM) ? { run: () => clickDoor(target.wall) } : null;
+}
 
 /** The door Foundry has under the pointer, as a chip's id; null with none. */
 export const hoveredDoorId = () => hoveredDoor()?.document.uuid ?? null;

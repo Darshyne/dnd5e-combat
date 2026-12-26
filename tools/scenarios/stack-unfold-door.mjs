@@ -10,6 +10,7 @@
  *     character in hand goes to it first) — no menu, nothing selected; the door open, the pile folds;
  *  4. a right click there, the hand shaking, opens the door's menu: the door does not move, the pile waits under the menu;
  *  5. opposite: the door locked — the same left click opens neither the door nor a menu (the handle resists);
+ *  5b. the GM with no token in hand: that left click swings the door as the core's click on its icon does — no menu, nobody walks;
  *  6. a left click on the icon itself, the door picked: the click stays what it was without the pile — no menu of the chip;
  *  7. the door opens while the pile is unfolded: the pile folds (its chip would lie);
  *  8. in an aim nothing unfolds there: a door cannot be aimed at, and one creature is no pile;
@@ -58,6 +59,7 @@ try {
     else if ( op === "see" ) out[a] = { ...snap(), stack: now(), hand: canvas.tokens.controlled.map(t => t.document.name).sort(), menu: menuText(), used: uses.length,
       door: canvas.walls.hover?.id ?? null, state: canvas.scene.walls.get(A.door.id)?.ds ?? null };
     else if ( op === "click" ) await clickAt(a, b ?? 0);
+    else if ( op === "release" ) { canvas.tokens.releaseAll(); await pause(200); }
     else if ( op === "shaky" ) await shakyClick(a, b ?? 0);
     else if ( op === "away" ) { view.dispatchEvent(mk("pointermove", { x: 5, y: 5 })); await pause(900); }
     else if ( op === "escape" ) await press("Escape");
@@ -123,6 +125,14 @@ export default {
       ctx.expect((l.chip.stack?.picked === "door") && (l.after.menu === null) && (l.after.state === 2), `${who}: opposite — the door locked: the same left click opens neither the door nor a menu (picked ${l.chip.stack?.picked}; menu « ${l.after.menu} »; door state ${l.after.state})`);
       await shut(600);
       await s.back();
+
+      if ( who === "GM" ) {
+        const h = await run([...on, ["release"], ["rest"], ["move", chip], ["see", "chip"], ["click", chip], ["wait", 800], ["see", "after"], ["away"]]);
+        ctx.expect((h.chip.stack?.picked === "door") && !h.chip.hand.length, `GM, no token in hand: the pile unfolds there too and the door's chip is picked (${h.chip.stack?.picked ?? null}; in hand ${h.chip.hand.join(", ") || "nobody"})`);
+        ctx.expect((h.after.state === 1) && (h.after.menu === null) && !h.after.hand.length, `GM, no token in hand: a left click on the chip swings the door as the core's click on its icon does, with no menu (door state ${h.after.state}; menu « ${h.after.menu} »)`);
+        await shut(600);
+        await s.back();
+      }
 
       const d = await run([...on, ["rest"], ["see", "before"], ["click", door.icon], ["wait", 1500], ["see", "after"], ["away"]]);
       ctx.expect((d.before.stack?.picked === "door") && (d.after.menu === null), `${who}: a left click on the icon itself, the door picked, stays the click it was without the pile: no menu of the chip (menu « ${d.after.menu} »; door state ${d.after.state}; pile ${JSON.stringify(d.after.stack?.chips ?? null)})`);

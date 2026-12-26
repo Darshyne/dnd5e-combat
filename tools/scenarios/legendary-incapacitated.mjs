@@ -1,16 +1,18 @@
 /**
  * Conditions audit (journal §821), EFF-12, TRN-41, TRN-90 — an Incapacitated creature can't take a legendary action, whether it casts a
  * spell or not (Monster Manual 2024, "Parts of a Stat Block"). Test arena, a Death Knight placed for the scenario, in combat with the
- * Guerrier, on the Guerrier's turn; every use is `activity.use()`, the path of a click on the sheet.
+ * Guerrier, on the Guerrier's turn; every use is `activity.use()` without dnd5e's own window (steps 3 and 5 are controls, true before the
+ * rule too).
  *  1. No condition (control): Lunge opens no window, makes one card, spends one legendary action, and nothing of the turn budget.
  *  2. Incapacitated, Stunned, Paralyzed, Petrified, Unconscious: Lunge opens one window that gives the reason; given up: no card, no
  *     legendary action spent, nothing noted for the turn. Fell Word (a saving throw) the same.
  *  3. Dread Authority (a legendary action that casts Command), Stunned: one window, one line about it, as before.
- *  4. Stunned, "do it anyway": one card that carries the reason, one legendary action spent (#406), the GM told once, no second window.
+ *  4. Stunned, "do it anyway": one card that carries the reason, one legendary action spent (#406), the GM told once, no second window; nor for the Dread Blade attack it announces.
  *  5. Stunned, what is not an action stays open: Legendary Resistance (the feature, then a failed Wisdom save turned into a success), a
  *     trait, a "special" and a lair activation lent for the scenario — no window.
  *  6. On its own turn, no condition: the only reason is the turn. The condition ended: Lunge goes through again.
- *  7. Out of combat, Stunned: the same reason. Dead: the same window.
+ *  7. Out of combat, Stunned: the same window; an interface reads the reason (`api.ui.cell`: Lunge, Dread Authority), and none without
+ *     the condition. Dead: the same window.
  * Fixed for the run: `refusalMode` window, `forcedAlerts` and `gmAlerts` on. Restored: those settings, the creature placed, the combat, the target.
  */
 const MODULE_ID = "dnd5e-combat";
@@ -125,6 +127,9 @@ export default {
     ctx.expect(forced?.after?.legact === forced?.before?.legact - 1, `4. one legendary action spent, once (${forced?.before?.legact} → ${forced?.after?.legact})`);
     ctx.expect((forced?.told === 1) && (forced.alerts === 1), `4. the GM is told, once (${forced?.told} report, ${forced?.alerts} alert)`);
 
+    const blade = await use(await item("dread-blade"));
+    ctx.expect((blade?.windows?.length === 0) && (blade.cards.length === 1), `4. the Dread Blade attack it announced: no second window (${said(blade)})`);
+
     // 5. What is not an action.
     await prepare("stunned");
     const lend = type => gm(`const [i] = await canvas.tokens.get(args.token).actor.createEmbeddedDocuments("Item", [{ type: "feat", name: "Legendary test, " + args.type,
@@ -154,8 +159,15 @@ export default {
     // 7. Out of combat; dead.
     await ctx.endCombat();
     await prepare("stunned");
-    const calm = await ctx.engine("issues", { tokenId: knight.id, itemId: lunge });
-    ctx.expect((calm.length === 1) && REASON.test(calm[0]), `7. out of combat, stunned: the same reason (${calm.join(" | ")})`);
+    refused(await use(lunge), "7. out of combat, stunned, Lunge");
+    const cells = () => gm(`const items = canvas.tokens.get(args.token).actor.items, ui = game.modules.get("${MODULE_ID}").api.ui;
+      return args.ids.map(id => ui.cell(items.get(id).system.activities.contents[0]).issues);`, { token: knight.id, ids: [lunge, authority, resistance] });
+    const grey = await cells();
+    ctx.expect((grey?.[0]?.length === 1) && REASON.test(grey[0][0]) && (grey[1].length === 1) && REASON.test(grey[1][0]) && !grey[2].length,
+      `7. for an interface: Lunge and Dread Authority have the reason, Legendary Resistance none (${JSON.stringify(grey)})`);
+    await prepare(null);
+    const free = await cells();
+    ctx.expect(free?.length && free.every(l => !l.length), `7. for an interface, no condition: no reason (${JSON.stringify(free)})`);
     await prepare("dead");
     refused(await use(lunge), "7. dead, Lunge");
   }

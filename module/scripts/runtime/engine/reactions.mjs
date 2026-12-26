@@ -41,6 +41,7 @@ import { settledResolution } from "../../adapter/engine/messages.mjs";
 import { areaShapeOf, sparedFromArea } from "../../core/areas/area-shield.mjs";
 import { ownReactionSettlesFirst, targetWindowContext } from "../../core/engine/triggers.mjs";
 import { followUpsOf } from "./reaction-follow-ups.mjs";
+import { withAcVerdict } from "./reaction-verdict.mjs";
 import { turnResistanceChanges } from "../../core/damage/turn-resistance.mjs";
 import { attackDamageTypes } from "../../adapter/characters/smite.mjs";
 import { reduceParts, hurtsWith } from "../../core/summons/summon-source.mjs";
@@ -162,9 +163,8 @@ export async function askHitReactions(resolution, tokens, drained, { auto=null, 
       answer = await askReaction(actor, {
         actor: actor.uuid,
         prompt: { key: "ReactionTouche", data: { attacker, total: resolution.attack.roll.total } },
-        options,
-        // §29 : une réaction qui vise l'attaquant (Défenses envoûtantes : sa sauvegarde de Sagesse).
-        target: options.some(o => o.targetSource) ? (tokenOf(source)?.uuid ?? null) : null,
+        options: await withAcVerdict(options, resolution, target, actor),
+        target: options.some(o => o.targetSource) ? (tokenOf(source)?.uuid ?? null) : null,   // §29 : une réaction qui vise l'attaquant (Défenses envoûtantes)
         auto: auto === "first"
       });
     }

@@ -141,6 +141,7 @@ function reactionOptionsOf(actor, eligible) {
     // Heroes of Faerun F3: a silent declaration plays without a window (core/engine/triggers.mjs, SILENT_MOMENTS).
     silent: d.silent === true,
     free: costsNoReaction(d, step),   // §489, Core#465
+    acBonus: step.acBonus ?? null,   // Core#452: the AC it gives (Shield) — runtime/engine/reaction-verdict.mjs adds `stops`
     penalty: stepsOf(d, "penalty")[0]?.formula ?? null,
     bonus: stepsOf(d, "bonus")[0]?.formula ?? null,
     disadvantage: stepsOf(d, "disadvantage").length > 0,
@@ -382,6 +383,12 @@ function activityLabel(d, step) {
   return own ? `${d.name} : ${own}` : d.name;
 }
 
+/** Core#452: the button of a reaction that raises the AC — its name, and whether this hit will miss (`stops`), in this client's language. */
+function verdictLabel(option) {
+  if ( typeof option.stops !== "boolean" ) return option.name;
+  return game.i18n.format(`DND5ECOMBAT.${option.stops ? "ReactionCoupArrete" : "ReactionCoupPasse"}`, { item: option.name, n: option.acBonus });
+}
+
 let approachSource = null;
 
 /** Les cibles d'un jet d'attaque, comme dnd5e les écrit (data/chat-message/fields/targets-field.mjs:32) ; null sans token. */
@@ -409,8 +416,11 @@ export async function handleReactionQuery(payload, { user=null }={}) {
     console.warn(`${MODULE_ID} | reaction query from ${user.name} refused: ${actor?.name ?? actorUuid} is not answered here`);
     return null;
   }
-  const buttons = options.map((o, i) => ({ action: `use${i}`, label: o.label ?? o.name, icon: "fa-solid fa-bolt", default: i === 0 }));
-  buttons.push({ action: "none", label: game.i18n.localize("DND5ECOMBAT.NePasReagir") });
+  // Core#452: a reaction the hit lands through (`stops: false`) is never the default, so that Enter does not spend a slot: the first other
+  // one, as when it was not offered, else not to react.
+  const first = options.findIndex(o => o.stops !== false);
+  const buttons = options.map((o, i) => ({ action: `use${i}`, label: o.label ?? verdictLabel(o), icon: "fa-solid fa-bolt", default: i === first }));
+  buttons.push({ action: "none", label: game.i18n.localize("DND5ECOMBAT.NePasReagir"), default: first < 0 });
   // Sans réponse dans le délai : pas de réaction (elle n'est pas dépensée sans consentement).
   // `auto` (outil de scénario, `usageConfig["dnd5e-combat"].autoReact`) : la première option, sans fenêtre.
   const choice = auto ? "use0" : await timedWait({

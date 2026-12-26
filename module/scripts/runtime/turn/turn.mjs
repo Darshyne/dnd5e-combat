@@ -268,14 +268,14 @@ export function useIssues(activity, { cost: forcedCost=null, attackMode=null, re
   const silenced = verbalBlockOf(activity);
   // §16.40 : « une fois à chacun de vos tours », « seulement sans utilisation restante » (Regain sauvage).
   const limits = usageLimitProblems(activity, { inCombat: !!combatant, ownTurn: own });
-  // §17.3 : Neutralisé (ni action, ni action Bonus, ni Réaction).
+  // §17.3 : Neutralisé (ni action, ni action Bonus, ni Réaction). §821: nor a legendary action, which has no cost here.
   const cost = (request.cost === "free") ? null : (budget ? effectiveCost(budget, request) : request.cost);
   // §409 : un sort lancé (pas une zone déplacée, ni la commande d'un sort déjà lancé) ou une activité longue — même sans coût d'action.
   const casting = !recast && !ordered && isSpellCast(activity.item);
   const longActivation = ["minute", "hour", "day"].includes(activity.activation?.type);
   const incapacitated = pilot ? [] : conditionUseIssues({ statuses: Array.from(activity.actor?.statuses ?? []), cost,
     noReactions: reactionsBlocked(activity.actor), actionOrBonus: !!budget && actionOrBonusOnly(activity.actor), budget,
-    castsSpell: casting, longActivation });
+    castsSpell: casting, longActivation, legendary: isLegendary(activity) });
   // §410 (issue #44, lot 3) : ce qui manque — emplacement, utilisations, quantité, préparation (forcer = ne pas le dépenser).
   const missing = (pilot || ordered) ? missingResources(null) : missingResources(activity, usageConfig, { recast });
   // Ce que runtime/engine/usage.mjs a trouvé en manque (§77 : l'emplacement corrigé, les utilisations relues sur la copie réparée de l'item).

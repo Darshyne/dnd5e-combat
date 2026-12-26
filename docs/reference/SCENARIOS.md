@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-936 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
+943 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
 tools/scenario.mjs <noms>`. **Scène** : vide = l'« Arène de test » ; sinon la scène que le scénario demande (sauté si elle manque).
 Les scénarios d'un sous-dossier ne font pas partie de la passe complète : `node tools/scenario.mjs tools/scenarios/<dossier>`. Les
 `balayage-*` ne se jouent que nommés. Choisir sans connaître les noms : `--grep <mot>`, `--section <§>`, `--scene <nom>` ; `--list` montre
@@ -22,6 +22,7 @@ la sélection sans rien jouer.
 | `abri-niveaux` | keep | §587 | creature cover is judged on the fighters' levels, not on the level shown |
 | `abri-vol` |  | §586 | an interposed creature covers only at its height (flying above the line, or under a flying target) |
 | `abri` |  |  | créature interposée, abri partiel +2 |
+| `ac-reactions-cover-crit` |  |  | reactions that raise the AC: cover counted once, a Critical Hit on a 19 can be stopped (#452) |
 | `action-au-choix` |  | §65 | Nimble Escape asks Disengage or Hide first |
 | `actions-tour` |  | §15.2 | Pointe, Dague, Dague en main secondaire |
 | `activite-sous-effet` |  | §486 | activité permise seulement sous un effet (whileEffect / unlessEffect), refus forçable |
@@ -435,6 +436,7 @@ la sélection sans rien jouer.
 | `huile-au-sol` |  | §188 | lancer, flaque, embrasement, toile qui brûle |
 | `huile` |  | §54 | couvert d'huile, puis le feu l'enflamme |
 | `indomptable` |  | §485 | rejouer en réaction la sauvegarde d'un effet porté, au choix du MJ (§485) |
+| `initiative-hidden-frightened` | Arène des refus | §821 | Hidden gives Advantage, Frightened gives Disadvantage, on every way to roll it (audit §821) |
 | `injonction-monstre` | keep | §16.59 §40.3 | Lâche sur un monstre : l'équipement tombe, ses attaques non |
 | `injonction` |  | §16.59 §40.3 | Rampe, Halte, Approche, Fuis, Lâche |
 | `invocation-autre-scene` |  |  | a summon that leaves on another scene than the fight's first leaves no row in the initiative (region teleport) |
@@ -488,6 +490,7 @@ la sélection sans rien jouer.
 | `issue-463-form-ends` |  |  | Polymorph ended by Dispel Magic or Moonbeam, cast from a wand |
 | `issue-463-form` |  |  | Polymorph: the form chosen after a failed save, the true form at the end of the spell |
 | `issue-463-polymorph` |  |  | Polymorph: the form after a failed save, the willing creature |
+| `issue-464-psychic-blade-second-attack` |  | §727 | Psychic Blade: the turn's second attack is the Bonus Attack (Bonus Action, 1d4), by click and by the menu |
 | `issue-465-lucky-reaction` | Arène des refus |  | Lucky: imposing Disadvantage costs a Luck Point, not the Reaction |
 | `issue-466-riposte-player` |  |  | Riposte, on the player's client: the reaction, then the weapon he picks |
 | `issue-466-riposte-weapon` |  |  | Riposte: the player picks the weapon of the reaction attack |
@@ -496,6 +499,7 @@ la sélection sans rien jouer.
 | `issue-487-psychic-veil` |  |  | Psychic Veil: ends on damage really dealt or a forced save, not on a miss, an immune target or damage to oneself |
 | `issue-488-inspiring-smite-player` |  |  | Inspiring Smite from a player: he divides 2d8 + Paladin level, one Channel Divinity spent |
 | `issue-488-inspiring-smite` |  |  | Inspiring Smite: the paladin divides the Temporary Hit Points |
+| `issue-491-poisoned-attack` | Arène des refus | §820 | Poisoned, Heavily Encumbered, 2014 Exhaustion: Disadvantage on attack rolls |
 | `item-verdict` |  |  | what the engine reads for an item, layer by layer; a registered table, a redundant one |
 | `jet-automatique-attaque` | Arène des refus |  | attack switches are the default of the client settings, kept when chosen (#455) |
 | `jet-automatique-degats` | Arène des refus |  | damage on click for the GM's creatures only: GM dialog, player automatic (#455) |
@@ -518,6 +522,7 @@ la sélection sans rien jouer.
 | `lanceur-parti-effets` |  |  | a caster gone to another scene: its effects on other creatures and its area still act, and end with its concentration |
 | `lanceur-parti-enchantement` |  |  | an unlinked caster gone to another scene: the enchantment on its weapon, its effects on an unlinked creature |
 | `lecture-48h` |  | §458 | le +2 à la fin de la lecture, une fois (onUsesSpent) |
+| `legendary-incapacitated` |  | §821 | an Incapacitated creature can't take a legendary action (§821) |
 | `lenteur-attaque` |  | §267 | une seule attaque par action Attaquer |
 | `lenteur-lanceur` |  | §616 | Slow does not hinder its own caster (d100, Reactions, action or Bonus Action, one attack); a slowed creature still is |
 | `liane-traction` |  | §502 | Liane avide : la cible touchée est tirée vers la liane invoquée et agrippée par elle ; une seule à la fois, l'ancienne relâchée (§502, brique B22) |
@@ -817,6 +822,8 @@ la sélection sans rien jouer.
 | `scene-supprimee-vue` |  | §603 | deleted scene viewed by an absent player: world time changes throw nothing once the launcher drops it (Simple Timekeeping) |
 | `secours-roles` |  | §597 | a shipped rule reaches a home copy through its role fallbacks, the official item reads its ids |
 | `securite-requetes` |  | §471 | seulement ce qu'il a le droit de demander (§471) |
+| `shield-every-hit-player` |  |  | the window, its verdict and its default (#452) |
+| `shield-every-hit` |  | §138 | Shield is offered on every hit, its button says whether the hit will miss (#452) |
 | `shillelagh-weapon-ability` |  |  | Topple's DC and Pole Strike follow the ability of a Shillelagh or pact weapon |
 | `silence` |  | §37.4 §226 | effet porté dans la zone, entrée, sortie, fin |
 | `sneak-default-world` |  | §713 | Sneak Attack asks by default, a world already in use keeps automatic |

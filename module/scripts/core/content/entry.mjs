@@ -652,8 +652,18 @@ export function validateEntry(entry, { facts={}, at="" }={}) {
       if ( !(Number.isFinite(c.dc) && (c.dc > 0)) && !((typeof c.dc === "string") && c.dc.trim()) ) {
         errors.push(`${at}escapeCheck.dc: a positive number, or a roll-data formula`);
       }
+      if ( "dcByActivity" in c ) {
+        const by = c.dcByActivity;
+        if ( !isObject(by) || !Object.keys(by).length ) errors.push(`${at}escapeCheck.dcByActivity: an object, activity id → DC`);
+        else for ( const [id, dc] of Object.entries(by) ) {
+          if ( !isId(id) ) errors.push(`${at}escapeCheck.dcByActivity.${id}: activity id (16 characters) expected`);
+          if ( !(Number.isFinite(dc) && (dc > 0)) && !((typeof dc === "string") && dc.trim()) ) {
+            errors.push(`${at}escapeCheck.dcByActivity.${id}: a positive number, or a roll-data formula`);
+          }
+        }
+      }
       for ( const key of Object.keys(c) ) {
-        if ( !["ability", "skill", "dc"].includes(key) ) errors.push(`${at}escapeCheck.${key}: unknown key`);
+        if ( !["ability", "skill", "dc", "dcByActivity"].includes(key) ) errors.push(`${at}escapeCheck.${key}: unknown key`);
       }
     }
   }

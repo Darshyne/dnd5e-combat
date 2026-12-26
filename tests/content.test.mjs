@@ -233,7 +233,7 @@ describe("contenu livré", () => {
       "devour-intellect", "diamond-staff", "dimension-door", "dimensional-shackles", "dirge", "disarming-attack",
       "disciple-of-life",
       "disciplined-survivor", "disintegrate", "dispel-evil-and-good", "dispel-magic", "dispelling-ammunition-arrow", "dispelling-ammunition-bolt", "dispelling-ammunition-bullet-firearm", "dispelling-ammunition-bullet-sling", "dispelling-ammunition-needle", "dispelling-recovery", "disruptive-tune", "dissonant-whispers", "dissuader", "distant-spell",
-      "distracting-strike", "divination-adept", "divine-fury", "divine-intervention", "divine-power", "divine-smite", "divine-word", "domestic-wonder", "dominate-beast",
+      "distracting-strike", "divination-adept", "divine-fury", "divine-intervention", "divine-power", "divine-smite", "divine-word", "dmg-falling-net-trap", "domestic-wonder", "dominate-beast",
       "dominate-mind", "dominate-monster", "dominate-person", "doomtide", "draconic-flight", "draconic-strike", "dragon-orb",
       "dragon-scale-mail-enchanted", "dragon-slayer-enchanted", "dragons-breath", "dragonscarred", "draining-kiss",
       "draining-swipe", "dread-allegiance", "dread-ambusher", "dread-incarnate", "dreadful-strikes", "dreadful-swipe", "dream", "dream-of-the-blue-veil", "dueling", "duplicitous-manuscript",

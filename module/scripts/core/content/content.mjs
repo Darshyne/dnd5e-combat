@@ -987,9 +987,12 @@
  *                                               meilleure de `against` (chez son joueur s'il est connecté) ; gagné, l'effet `effect`
  *                                               de l'activité est posé sur elle (`exclusive` : ceux posés ailleurs tombent)
  *                                               `dc` instead of `against`: a fixed DC, without a roll from the target (Chain, Rope)
- *     escapeCheck?: { ability?, skill?, dc }    the check that frees a creature from the Restrained effect this item placed, when
+ *     escapeCheck?: { ability?, skill?, dc, dcByActivity? }
+ *                                               the check that frees a creature from the Restrained effect this item placed, when
  *                                               the item's text gives it without an enricher (Chain: Acrobatics DC 18) — read
- *                                               before the text (adapter/effects/escape.mjs); `dc`: a number or a roll-data formula
+ *                                               before the text (adapter/effects/escape.mjs); `dc`: a number or a roll-data formula;
+ *                                               `dcByActivity`: { activity id → DC } when the DC follows the activity that placed
+ *                                               the effect (a trap with one activity per level bracket), `dc` otherwise
  *     zoneCharges?: n                           la zone qui dure tombe après n déclenchements (§75) ; §303 : ou une formule du niveau de lancement (Cordon de flèches : « 2 * @item.level »)
  *     pendingDie?: { activity, against: "melee"|"target" }  §89 : l'activité promet son dé au prochain jet de dégâts d'une
  *                                               attaque de l'auteur ce tour-ci, au corps à corps ou contre la cible désignée (Fente,

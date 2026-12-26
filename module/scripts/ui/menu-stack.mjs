@@ -4,6 +4,10 @@
  * must reveal nothing. The square itself is never in the list.
  *
  * Setting: `menuPortraits` (user, on by default). Off: one element, one menu, as before.
+ *
+ * Experimental (branch experimental/stack-unfold): while the unfolded stack is on for this user, no portrait where a creature is
+ * among the elements — the pile unfolds them there (ui/stack-unfold.mjs). A door over a neighbour's element, no creature there, never
+ * unfolds: it keeps its portraits.
  */
 
 import { orderStack, STACK_MIN } from "../core/table/menu-stack.mjs";
@@ -14,6 +18,7 @@ import { menuPortraitsOn } from "./actor-menu.mjs";
 import { declaredAt, stillDeclared } from "./menu-declared.mjs";
 import { hasHudColumn } from "./menu-hud-column.mjs";
 import { doorTarget, entriesOf, tokenTarget } from "./menu-target.mjs";
+import { unfoldOn } from "./stack-unfold-on.mjs";
 
 /** A token this user sees and may point at: Foundry's own test (layers/tokens.mjs, `_onDropActiveEffect`), a « secret » one left out. */
 const tokenOffered = token => !!token && !token.destroyed && token.visible && token.renderable && token.interactive && !token.document.isSecret;
@@ -100,7 +105,9 @@ export function stackOf(point, target, shown=[]) {
   // `target` itself, not its double: the column recognises the chosen one by identity.
   const kept = new Set(game.user.isGM ? shown.filter(t => t.kind === "token").map(t => t.document) : []);
   const stack = targetsAt(point, target.token, target, kept).map(t => (sameTarget(t, target) ? target : t)).filter(t => (t === target) || hasMenu(t));
-  return ((stack.length >= STACK_MIN) && stack.includes(target)) ? stack : [];
+  if ( (stack.length < STACK_MIN) || !stack.includes(target) ) return [];
+  // Experimental: the unfolded stack shows these elements wherever a creature is among them.
+  return (unfoldOn() && stack.some(t => t.kind === "token")) ? [] : stack;
 }
 
 /**

@@ -5,10 +5,12 @@
  *  1. the pointer rests on the creature: the pile unfolds with a chip for the trap, one for the chest, the creature on top and picked;
  *     the real token is not drawn meanwhile;
  *  2. the pointer on the chest's chip picks it and names it; the engine previews nothing there, whatever Foundry hovers;
- *  3. a left click on it opens the chest's menu, the neighbour's entries alone; nothing is selected nor attacked; the pile waits under
- *     the menu; an entry runs once;
- *  4. a right click on the trap's chip, the hand shaking, opens the trap's menu;
- *  5. the neighbour takes the chest back while the pile is unfolded: a click on its chip opens nothing;
+ *  3. the neighbour marks the chest's entry as its own left click (`primary`): a left click on the chest's chip runs it at once, no
+ *     menu; nothing is selected nor attacked; a right click there opens the chest's menu, the neighbour's entries alone; the pile
+ *     waits under the menu; the entry runs from the menu too;
+ *  4. a right click on the trap's chip, the hand shaking, opens the trap's menu; the trap has no such entry: a left click opens its
+ *     menu too, and runs nothing;
+ *  5. the neighbour takes the chest back while the pile is unfolded: a click on its chip opens nothing and runs nothing;
  *  6. in an aim nothing unfolds there: a thing cannot be aimed at, and one creature is no pile;
  *  7. opposite: the neighbour declares nothing — one creature, no pile.
  * Restored: the placed token, the settings, the probes, the targets, the pause.
@@ -22,9 +24,10 @@ const menus = await import("/modules/dnd5e-combat/scripts/ui/pointer-menu.mjs");
 const HOOK = "dnd5e-combat.pointTargets";
 if ( !window.dasUnfoldProbe ) {
   const probe = window.dasUnfoldProbe = { give: [], ran: [], asked: 0 };
-  const thing = (key, name, look) => ({ id: "das-probe." + key, name, ...look, bounds: { x: A.square.x, y: A.square.y, width: A.square.size, height: A.square.size },
-    entries: () => [{ icon: "fa-solid fa-hand", label: "Probe: use the " + key, run: () => { probe.ran.push(key); } }] });
-  const things = { chest: thing("chest", "Probe chest", { img: "icons/svg/chest.svg" }), trap: thing("trap", "Probe trap", { icon: "fa-solid fa-skull-crossbones" }) };
+  const thing = (key, name, look, primary=false) => ({ id: "das-probe." + key, name, ...look, bounds: { x: A.square.x, y: A.square.y, width: A.square.size, height: A.square.size },
+    entries: () => [{ icon: "fa-solid fa-gear", label: "Probe: set up the " + key, run: () => { probe.ran.push(key + " set up"); } },
+      { icon: "fa-solid fa-hand", label: "Probe: use the " + key, ...(primary ? { primary: true } : {}), run: () => { probe.ran.push(key); } }] });
+  const things = { chest: thing("chest", "Probe chest", { img: "icons/svg/chest.svg" }, true), trap: thing("trap", "Probe trap", { icon: "fa-solid fa-skull-crossbones" }) };
   probe.id = Hooks.on(HOOK, (targets, { point }) => {
     probe.asked++;
     const { x, y, size } = A.square;
@@ -98,23 +101,25 @@ export default {
       // The pile opened under this very point with the top chip picked: it keeps it until the pointer has really moved.
       const [low, chestAt] = pile.slots, trapAt = { x: low.x, y: low.y + 10 };
 
-      const b = await run([...on, ["rest"], ["move", chestAt], ["see", "chest"], ["click", chestAt], ["see", "menu"], ["entry", "Probe: use the chest"], ["see", "ran"], ["away"], ["see", "folded"]]);
+      const b = await run([...on, ["rest"], ["move", chestAt], ["see", "chest"], ["click", chestAt], ["see", "direct"], ["click", chestAt, 2], ["see", "menu"], ["entry", "Probe: use the chest"], ["see", "ran"], ["away"], ["see", "folded"]]);
       ctx.expect((b.chest.stack?.picked === "chest") && (b.chest.stack.label === "Probe chest") && (b.chest.stack.ring === 0xffffff), `${who}: the pointer on the chest's chip picks it and names it (${b.chest.stack?.picked}; « ${b.chest.stack?.label} »; ring ${b.chest.stack?.ring})`);
       ctx.expect((b.chest.hover === "Guard") && (b.chest.badge === null), `${who}: Foundry still has the creature under the pointer, the engine previews nothing on a chest (Foundry: ${b.chest.hover}; badge « ${b.chest.badge} », on the creature « ${a.open.badge} »)`);
-      ctx.expect(/^Probe chest\b/.test(b.menu.menu ?? "") && /Probe: use the chest/.test(b.menu.menu) && !/Guard/.test(b.menu.menu.replace("Probe chest", "")), `${who}: a left click on it opens the chest's menu (« ${b.menu.menu} »)`);
-      ctx.expect((b.menu.hand.join() === "Magicien") && !b.menu.used && !b.menu.targets.length, `${who}: nothing is selected nor attacked by that click (in hand ${b.menu.hand.join(", ")}; uses ${b.menu.used})`);
+      ctx.expect((b.direct.menu === null) && (b.direct.ran.join() === "chest"), `${who}: a left click on it runs at once the entry the neighbour marks as the chest's own click, the second of its menu — no menu (menu « ${b.direct.menu} »; ran ${b.direct.ran.join()})`);
+      ctx.expect((b.direct.hand.join() === "Magicien") && !b.direct.used && !b.direct.targets.length && (b.direct.stack?.picked === "chest"), `${who}: nothing is selected nor attacked by that click, the pile stays as it is (in hand ${b.direct.hand.join(", ")}; uses ${b.direct.used}; picked ${b.direct.stack?.picked})`);
+      ctx.expect(/^Probe chest\b/.test(b.menu.menu ?? "") && /Probe: use the chest/.test(b.menu.menu) && !/Guard/.test(b.menu.menu.replace("Probe chest", "")), `${who}: a right click on it opens the chest's menu (« ${b.menu.menu} »)`);
       ctx.expect(!!b.menu.stack?.pinned && (b.menu.stack.picked === "chest"), `${who}: the pile waits under the menu, the chest picked (${JSON.stringify(b.menu.stack && { pinned: b.menu.stack.pinned, picked: b.menu.stack.picked })})`);
-      ctx.expect(b.ran.ran.join() === "chest", `${who}: its entry runs once (${b.ran.ran.join()})`);
+      ctx.expect(b.ran.ran.join() === "chest,chest", `${who}: the entry runs from the menu too, once (${b.ran.ran.join()})`);
       ctx.expect(b.folded.stack === null, `${who}: the pointer away, the pile folds`);
       await s.back();
 
-      const c = await run([...on, ["rest"], ["move", trapAt], ["see", "trap"], ["shaky", trapAt, 2], ["see", "menu"], ["escape"]]);
+      const c = await run([...on, ["rest"], ["move", trapAt], ["see", "trap"], ["shaky", trapAt, 2], ["see", "menu"], ["escape"], ["click", trapAt], ["see", "left"], ["escape"]]);
       ctx.expect((c.trap.stack?.picked === "trap") && (c.trap.stack.label === "Probe trap"), `${who}: the pointer on the trap's chip picks it (${c.trap.stack?.picked}; « ${c.trap.stack?.label} »)`);
       ctx.expect(/^Probe trap\b/.test(c.menu.menu ?? "") && /Probe: use the trap/.test(c.menu.menu), `${who}: a right click on it, the hand shaking, opens the trap's menu (« ${c.menu.menu} »)`);
+      ctx.expect(/^Probe trap\b/.test(c.left.menu ?? "") && !c.left.ran.length, `${who}: the trap has no entry of its own for the left click — that click opens its menu and runs nothing (« ${c.left.menu} »; ran ${c.left.ran.join()})`);
       await s.back();
 
       const d = await run([...on, ["rest"], ["move", chestAt], ["give", ["trap"]], ["click", chestAt], ["see", "gone"], ["away"]]);
-      ctx.expect((d.gone.menu === null) && (d.gone.hand.join() === "Magicien") && !d.gone.used, `${who}: the neighbour took the chest back — a click on its chip opens nothing and does nothing else (menu « ${d.gone.menu} »; in hand ${d.gone.hand.join(", ")})`);
+      ctx.expect((d.gone.menu === null) && !d.gone.ran.length && (d.gone.hand.join() === "Magicien") && !d.gone.used, `${who}: the neighbour took the chest back — a click on its chip opens nothing and does nothing else (menu « ${d.gone.menu} »; in hand ${d.gone.hand.join(", ")})`);
       await s.back();
 
       const e = await run([...on, ["aim"], ["rest"], ["see", "aim"], ["close"]]);

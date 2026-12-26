@@ -10,11 +10,13 @@
  *  3. a left click on the top chip is about the flier, never the neighbour: the GM selects it, the player's click attacks it;
  *  4. the pointer away: the pile folds, and the real tokens are drawn again;
  *  5. a right click on the middle chip — the hand shaking, as a real click does — opens the menu of that creature; the pile stays
- *     unfolded under the menu, that chip picked, and the menu's frame is not drawn; the menu closed, the pile follows the pointer again;
+ *     unfolded under the menu, that chip picked, and the menu's frame is not drawn; the menu has no portraits beside it, the pile
+ *     shows the others; the menu closed, the pile follows the pointer again;
  *  6. in an aim, the badge shows the Armor Class of the chip under the pointer and the click takes that creature — the bottom one,
  *     then the middle one with a shaking hand, then the flier from its chip over the neighbour; Tab is not the aim's there: the
  *     banner has no line about the pile and the key goes to Foundry, as anywhere else in an aim;
- *  7. opposite: with the setting off nothing unfolds, and the same click over the neighbour takes the neighbour, as before.
+ *  7. opposite: with the setting off nothing unfolds, and the same click over the neighbour takes the neighbour, as before; a right
+ *     click on the pile opens a menu with its portraits again.
  * Restored: the placed tokens, the settings, the targets, the pause.
  */
 import { stage } from "../lib/aim-stack-page.mjs";
@@ -44,13 +46,13 @@ const moveTo = async p => { const at = client(p); view.dispatchEvent(mk("pointer
 const hand = () => canvas.tokens.controlled.map(t => t.document.name).sort();
 const used = async () => { for ( let i = 0; (i < 14) && !uses.length; i++ ) await pause(250); await pause(250); return uses[0] ?? null; };
 const out = {};
-const was = { unfold: game.settings.get("dnd5e-combat", "stackUnfold"), click: game.settings.get("dnd5e-combat", "clickToAttack") };
+const was = { unfold: game.settings.get("dnd5e-combat", "stackUnfold"), click: game.settings.get("dnd5e-combat", "clickToAttack"), portraits: game.settings.get("dnd5e-combat", "menuPortraits") };
 try {
   for ( const [op, a, b] of A.steps ) {
     if ( op === "rest" ) { uses.length = 0; out.before = real(); await hoverAt(A.point); await pause(350); }
     else if ( op === "aim" ) { out.opened = await aimAt("attack", A.point); await pause(350); }
     else if ( op === "move" ) await moveTo(a);
-    else if ( op === "see" ) out[a] = { ...snap(), stack: now(), real: real(), drawn: drawn(), hand: hand(), hud: !!canvas.hud?.token?.rendered, menu: menus.menu ? menus.menu.innerText.replace(/\s+/g, " ").trim().slice(0, 160) : null };
+    else if ( op === "see" ) out[a] = { ...snap(), stack: now(), real: real(), drawn: drawn(), hand: hand(), hud: !!canvas.hud?.token?.rendered, portraits: document.querySelectorAll(".dnd5e-combat-menu-portraits button").length, menu: menus.menu ? menus.menu.innerText.replace(/\s+/g, " ").trim().slice(0, 160) : null };
     else if ( op === "click" ) await clickAt(a, b ?? 0);
     else if ( op === "shaky" ) await shakyClick(a, b ?? 0);
     else if ( op === "ring" ) { await canvas.scene.updateEmbeddedDocuments("Token", [{ _id: A.ids[a], "ring.enabled": true, "ring.colors.ring": "#d43c2c" }]); await pause(900); }
@@ -65,6 +67,8 @@ try {
 finally {
   if ( game.settings.get("dnd5e-combat", "stackUnfold") !== was.unfold ) await game.settings.set("dnd5e-combat", "stackUnfold", was.unfold);
   if ( game.settings.get("dnd5e-combat", "clickToAttack") !== was.click ) await game.settings.set("dnd5e-combat", "clickToAttack", was.click);
+  if ( game.settings.get("dnd5e-combat", "menuPortraits") !== was.portraits ) await game.settings.set("dnd5e-combat", "menuPortraits", was.portraits);
+  document.querySelector(".dnd5e-combat-menu")?.remove();
 }
 return out;`;
 
@@ -111,8 +115,9 @@ export default {
       ctx.expect((b.folded.stack === null) && (b.folded.drawn === "true,true,true"), `${who}: the pointer away, the pile folds and the real tokens are drawn again (${b.folded.drawn})`);
       await s.back();
 
-      const c = await run(PAGE, { point, steps: [...on, ["rest"], ["move", mid], ["shaky", mid, 2], ["see", "menu"], ["escape"], ["see", "closed"], ["away"], ["see", "folded"]] });
+      const c = await run(PAGE, { point, steps: [...on, ["set", "menuPortraits", true], ["rest"], ["move", mid], ["shaky", mid, 2], ["see", "menu"], ["escape"], ["see", "closed"], ["away"], ["see", "folded"]] });
       ctx.expect(/^Middle\b/.test(c.menu.menu ?? ""), `${who}: a right click on the middle chip, the hand shaking, opens the menu of that creature (« ${c.menu.menu} »)`);
+      ctx.expect(c.menu.portraits === 0, `${who}: that menu has no portraits beside it, their setting on: the pile shows the other creatures (portraits: ${c.menu.portraits})`);
       ctx.expect(c.menu.frame === null, `${who}: no frame is drawn on the scene while the pile is unfolded: the picked chip shows it (frame ${c.menu.frame})`);
       ctx.expect(!!c.menu.stack?.pinned && (c.menu.stack.picked === "Middle") && (c.menu.drawn === "false,false,false") && !c.menu.hud, `${who}: under the menu the pile stays unfolded, that chip picked, and no Token HUD opened (${JSON.stringify(c.menu.stack && { pinned: c.menu.stack.pinned, picked: c.menu.stack.picked })})`);
       ctx.expect(!c.closed.menu && !!c.closed.stack && !c.closed.stack.pinned && (c.closed.stack.picked === "Middle"), `${who}: the menu closed, the pile follows the pointer again (${JSON.stringify(c.closed.stack && { pinned: c.closed.stack.pinned, picked: c.closed.stack.picked })})`);
@@ -139,6 +144,10 @@ export default {
       const f = await run(PAGE, { point, steps: [["set", "stackUnfold", false], ["aim"], ["see", "rest"], ["move", top], ["see", "top"], ["click", top], ["used", "use"], ["close"]] });
       ctx.expect((f.rest.stack === null) && (f.top.stack === null), `${who}: opposite — with the setting off, nothing unfolds`);
       ctx.expect(ac(f.top.badge, 15) && ((f.use?.targets ?? []).join() === "Neighbour"), `${who}: opposite — the same click takes the neighbour, as before (« ${f.top.badge} »; ${JSON.stringify(f.use)})`);
+      await s.back();
+
+      const p = await run(PAGE, { point, steps: [["set", "stackUnfold", false], ["set", "menuPortraits", true], ["rest"], ["shaky", point, 2], ["see", "menu"], ["escape"], ["away"]] });
+      ctx.expect(!!p.menu.menu && (p.menu.stack === null) && (p.menu.portraits === 3), `${who}: opposite — with the setting off, a right click on the pile opens a menu with a portrait for each of the three (« ${(p.menu.menu ?? "").slice(0, 40)} »; portraits: ${p.menu.portraits})`);
       await s.back();
     }
   }

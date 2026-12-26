@@ -14,32 +14,35 @@
  * (`tokensAt`, ui/menu-stack.mjs): only what this user sees and may point at, named as the menu names it (`shownName`).
  *
  * A door whose icon lies on a creature, and what a neighbour module declares under one (a chest, a pile of objects, a trap:
- * ui/stack-unfold-things.mjs) have their chip too, outside an aim: none is a token for the engine's mouse (`unfoldedThing`), and a
- * click on its chip, left or right, opens its menu. The pointer on the door's own icon: the pile opens with the door picked, and a
- * press there stays what it was without the pile.
+ * ui/stack-unfold-things.mjs) have their chip too, outside an aim: none is a token for the engine's mouse (`unfoldedThing`). A right
+ * click on its chip opens its menu; so does a left click, unless its module marks one entry as the element's own left click
+ * (`primary`, ui/menu-declared.mjs): that entry then runs at once (a chest opens). The pointer on the door's own icon: the pile
+ * opens with the door picked, and a press there stays what it was without the pile.
  *
- * Geometry and first settings: core/table/stack-unfold.mjs. Setting: `stackUnfold` (user, off by default).
+ * While the setting is on, the context menu shows no portrait of what a pile unfolds (ui/menu-stack.mjs `stackOf`); a menu opened
+ * from a chip keeps its first line, the name of what it is about.
+ *
+ * Geometry and first settings: core/table/stack-unfold.mjs. Setting: `stackUnfold` (user, off by default; ui/stack-unfold-on.mjs).
  */
 
-import { MODULE_ID } from "../constants.mjs";
 import { orderStack, STACK_MIN } from "../core/table/menu-stack.mjs";
 import { UNFOLD_DEFAULTS as U, unfoldChoice, unfoldHolds, unfoldKey, unfoldMoved, unfoldPick, unfoldSlots } from "../core/table/stack-unfold.mjs";
 import { route } from "../runtime/router.mjs";
 import { shownName } from "../runtime/table/shown-name.mjs";
 import { theaterActive } from "../runtime/table/theater-state.mjs";
+import { declaredPrimary } from "./menu-declared.mjs";
 import { muteMenuOutline } from "./menu-outline.mjs";
 import { stackOf, tokensAt } from "./menu-stack.mjs";
-import { menu, openTargetMenu } from "./pointer-menu.mjs";
-import { picking, placing, targeting } from "./pointer.mjs";
+import { closeMenu, menu, openTargetMenu } from "./pointer-menu.mjs";
+import { exclusive, picking, placing, targeting } from "./pointer.mjs";
 import { replayHover } from "./pointer-mouse.mjs";
+import { registerUnfoldSetting, unfoldOn as on } from "./stack-unfold-on.mjs";
 import { hoveredDoorId, thingHovered, thingsAt, thingTarget } from "./stack-unfold-things.mjs";
 import { buildView, destroyView, labelOf, placeView } from "./stack-unfold-view.mjs";
 
-export const UNFOLD_SETTING = "stackUnfold";
 /** Room kept under the top of the window, in screen pixels: the scene's navigation bar lies there. */
 const TOP_MARGIN_PX = 56;
 
-let registered = false;
 /**
  * The open pile: `{ key, items (bottom first: `{ id, token }` or `{ id, thing, from }`), under (its tokens' key), slots, chips, layer,
  * label, unveil, picked, at, moved, inside, goal, progress, timer, press (the press being held, if it began on the pile), pinned (a
@@ -50,9 +53,6 @@ let rest = null;
 /** The pointer's last place over the board, in client pixels; null elsewhere. */
 let last = null;
 
-const on = () => registered && (game.settings.get(MODULE_ID, UNFOLD_SETTING) === true);
-/** Is the unfolded stack on for this user: the aim's Tab over a pile then stands down (ui/aim-stack.mjs). */
-export const unfoldOn = () => on();
 const scenePoint = at => canvas.canvasCoordinatesFromClient(at);
 
 /** The mouse is doing something else: an area or a token being placed, another layer's tool. */
@@ -218,16 +218,24 @@ export function unfoldedThing() {
   return (pile && pile.inside && pile.goal) ? (pile.items[pile.picked].thing ?? null) : null;
 }
 
-/** A click on the chip of a thing: its menu, as its module declares it now for the token in hand; nothing when it is no longer there. */
-export function openThingMenu(event, thing) {
+/**
+ * A click on the chip of a thing, read as the scene has it now for the token in hand; nothing when it is no longer there. A left click
+ * runs at once the entry its module marks as the element's own left click (`primary`); any other click, or with no such entry, opens
+ * its menu.
+ */
+export function clickThing(event, thing) {
   const target = thingTarget(thing);
-  if ( target ) openTargetMenu(event, target, stackOf(thing.point, target), thing.point);
+  if ( !target ) return;
+  const direct = ((event.button === 0) && (target.kind === "declared")) ? declaredPrimary(target) : null;
+  if ( !direct ) return openTargetMenu(event, target, stackOf(thing.point, target), thing.point, { named: true });
+  closeMenu();
+  exclusive(() => direct.run(event));
 }
 
 /**
  * A press on the board. True when it is about a chip of the unfolded pile and must not reach Foundry, which would act on what really
  * lies under the pointer; a plain left click then selects the chip's token when this user may (`attacks(document)`: is that click
- * the engine's click attack instead?); the chip of a thing selects nothing (`unfoldedThing`, its menu opens at the release). False
+ * the engine's click attack instead?); the chip of a thing selects nothing (`unfoldedThing`, `clickThing` at the release). False
  * when the pile is not concerned — or when the chip's token, or its door, is the very one Foundry has under the pointer: the press
  * does the same without the pile, the drag included.
  */
@@ -256,11 +264,7 @@ export function unfoldedNow() {
 }
 
 export function registerStackUnfold() {
-  game.settings.register(MODULE_ID, UNFOLD_SETTING, {
-    name: `DND5ECOMBAT.Reglage.${UNFOLD_SETTING}.Nom`, hint: `DND5ECOMBAT.Reglage.${UNFOLD_SETTING}.Aide`,
-    scope: "user", config: true, type: Boolean, default: false   // off until the try is judged: nothing of the engine changes without it
-  });
-  registered = true;
+  registerUnfoldSetting();
   route("ready", () => {
     document.addEventListener("pointermove", onMove, { capture: true, passive: true });
     window.addEventListener("pointerdown", onDown, { capture: true, passive: true });

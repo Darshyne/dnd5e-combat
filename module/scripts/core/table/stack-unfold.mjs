@@ -24,8 +24,10 @@ export const unfoldKey = ids => ids.join("|");
 
 /**
  * Where each chip rests once the pile is unfolded. The bottom one stays on its own spot, each next one a step higher: the step
- * never gets smaller on screen than `minStepPx`, however far the view is zoomed out. Near the top of the window (`ceiling`, a
- * scene ordinate) the whole column slides down, so that every chip stays reachable.
+ * never gets smaller on screen than `minStepPx`, however far the view is zoomed out. A chip larger than the one under it would
+ * cover it: it is raised further, by half of what it has in height over that one, so that the one below always shows a full step
+ * of its face (the owner, 2026-12-26). Near the top of the window (`ceiling`, a scene ordinate) the whole column slides down, so
+ * that every chip stays reachable.
  * @param {{ id: string, x: number, y: number, w: number, h: number }[]} items  bottom first: real centre and size, scene pixels
  * @param {{ grid: number, zoom?: number, ceiling?: number }} view
  * @param {object} [options]  see UNFOLD_DEFAULTS
@@ -34,10 +36,13 @@ export const unfoldKey = ids => ids.join("|");
 export function unfoldSlots(items, { grid, zoom=1, ceiling=-Infinity }, options=UNFOLD_DEFAULTS) {
   const { step, minStepPx, tilt, grow, lean, detach } = { ...UNFOLD_DEFAULTS, ...options };
   const rise = Math.max(step * grid, minStepPx / Math.max(zoom, 1e-6));
-  const slots = items.map((item, i) => {
-    const k = 1 + (i * grow);
-    return { id: item.id, x: item.x + (i * lean * grid), y: item.y - (i * rise), w: item.w * k, h: item.h * k * tilt };
-  });
+  const slots = [];
+  let up = 0;
+  for ( const [i, item] of items.entries() ) {
+    const k = 1 + (i * grow), h = item.h * k * tilt;
+    if ( i ) up += rise + Math.max(0, (h - slots[i - 1].h) / 2);
+    slots.push({ id: item.id, x: item.x + (i * lean * grid), y: item.y - up, w: item.w * k, h });
+  }
   if ( !slots.length ) return slots;
   const top = Math.min(...slots.map(s => s.y - (s.h / 2))) - (detach * grid);
   if ( top < ceiling ) for ( const s of slots ) s.y += ceiling - top;

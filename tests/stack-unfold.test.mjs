@@ -28,6 +28,18 @@ describe("unfolded stack: where the chips rest", () => {
     const held = unfoldSlots(pile(3), { grid: GRID, ceiling: top + 60 }, flat);
     expect(held.map((s, i) => s.y - free[i].y)).toEqual([60, 60, 60]);
   });
+  it("a larger chip over a smaller one is raised further: the one below keeps a full step of its face", () => {
+    const mixed = [{ id: "small", x: 500, y: 500, w: GRID, h: GRID }, { id: "big", x: 500, y: 500, w: 2 * GRID, h: 2 * GRID }, { id: "top", x: 500, y: 500, w: GRID, h: GRID }];
+    const [small, big, top] = unfoldSlots(mixed, { grid: GRID }, flat);
+    const step = flat.step * GRID, bottom = s => s.y + (s.h / 2);
+    expect(bottom(small) - bottom(big)).toBeCloseTo(step);
+    expect(small.y - big.y).toBeCloseTo(step + ((big.h - small.h) / 2));
+    // A smaller chip over a larger one: the plain step, the larger one shows more than a step by itself.
+    expect(big.y - top.y).toBeCloseTo(step);
+    expect(bottom(big) - bottom(top)).toBeGreaterThan(step);
+    // The chip under the pointer in the small one's band is the small one.
+    expect(unfoldPick([small, big, top], { x: 500, y: bottom(small) - (step / 2) })).toBe(0);
+  });
   it("an empty pile has no chip", () => {
     expect(unfoldSlots([], { grid: GRID })).toEqual([]);
   });

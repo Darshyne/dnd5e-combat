@@ -14,6 +14,8 @@ export function declaredAt(point, token) {
   // elevation? }`: `id` unique and stable, `name` and image as THIS user may see them, `entries()` its menu, `{ icon, label, run(event),
   // group? }` each, `bounds` `{ x, y, width, height }` in scene pixels for the frame. Push only what this user sees and may use: a target
   // pushed is a portrait shown. Nothing else: the hook fires several times per right-click. Never push what already is a token or a door.
+  // Experimental (branch experimental/stack-unfold): one entry may carry `primary: true` — what a left click on the element's chip of
+  // the unfolded stack does at once (ui/stack-unfold.mjs `clickThing`); with none, that click opens the menu.
   Hooks.callAll(`${MODULE_ID}.pointTargets`, found, { token, point: { x: point.x, y: point.y } });
   return declaredTargets(found).map(declared => ({ kind: "declared", id: declared.id, declared, point, token }));
 }
@@ -23,6 +25,9 @@ export function declaredEntries({ declared }) {
   try { return (declared.entries() ?? []).filter(e => e && (typeof e.run === "function") && e.label); }
   catch(err) { console.warn(`${MODULE_ID} | pointTargets: entries of ${declared.id}`, err); return []; }
 }
+
+/** Experimental: the entry its module marks as the element's own left click (`primary`), or null. */
+export const declaredPrimary = target => declaredEntries(target).find(entry => entry.primary === true) ?? null;
 
 /** MNU-107: does its module still declare it at that point? */
 export const stillDeclared = ({ id, point, token }) => declaredAt(point, token).some(t => t.id === id);

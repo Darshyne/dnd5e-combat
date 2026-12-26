@@ -29,7 +29,7 @@ import { clearMenuOutline, outlineTarget } from "./menu-outline.mjs";
 import { tokensAt } from "./menu-stack.mjs";
 import { picking, targetTypeRefusal, targeting } from "./pointer.mjs";
 import { replayHover } from "./pointer-mouse.mjs";
-import { unfoldOn } from "./stack-unfold.mjs";
+import { unfoldOn } from "./stack-unfold-on.mjs";
 
 /** How often the pile under a moving pointer is read again; and under a still one, while a token is chosen. */
 const REFRESH_MS = 60;

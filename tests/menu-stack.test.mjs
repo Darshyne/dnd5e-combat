@@ -45,6 +45,7 @@ describe("MNU-105: who reads a name", () => {
 
 const on = { portraits: true, column: false, empty: new Set() };
 vi.mock("../module/scripts/ui/actor-menu.mjs", () => ({ menuPortraitsOn: () => on.portraits }));
+vi.mock("../module/scripts/ui/stack-unfold-on.mjs", () => ({ unfoldOn: () => !!on.pile }));
 vi.mock("../module/scripts/ui/menu-hud-column.mjs", () => ({ hasHudColumn: () => on.column }));
 vi.mock("../module/scripts/runtime/shared.mjs", () => ({ loc: key => key }));
 const { veiledTokens } = await import("../module/scripts/runtime/table/shown-name.mjs");
@@ -85,11 +86,29 @@ describe("MNU-101 to MNU-107: what is offered", () => {
   afterAll(() => { for ( const [k, v] of Object.entries(kept) ) { if ( v === undefined ) delete globalThis[k]; else globalThis[k] = v; } });
   beforeEach(() => {
     tokens = []; doors = [];
-    Object.assign(on, { portraits: true, column: false, listen: null });
+    Object.assign(on, { portraits: true, column: false, listen: null, pile: false });
     globalThis.Hooks = { callAll: (hook, ...args) => { if ( hook === "dnd5e-combat.pointTargets" ) on.listen?.(...args); } }; veiledTokens.clear(); on.empty.clear();
     globalThis.game = { user: { isGM: true, can: () => true }, paused: false };
     globalThis.canvas = { tokens: { controlled: [], quadtree: { getObjects: (_, { collisionTest }) => new Set(tokens.filter(t => collisionTest({ t }))) } },
       walls: { get doors() { return doors; } } };
+  });
+
+  it("experimental — the unfolded stack on: no portrait where a creature is among the elements; a door over a neighbour's element keeps its own", () => {
+    const low = token("low"), high = token("high", {}, { elevation: 20 });
+    const wall = door("d");
+    on.listen = targets => { targets.push({ id: "chest", name: "Chest", entries: () => [{ label: "x" }] }); };
+    const gate = { kind: "door", document: wall.document, wall, token: null };
+    expect(ids(M.stackOf(at, T(high)))).toEqual(["high", "low", "d", "chest"]);
+    on.pile = true;
+    expect(M.stackOf(at, T(high))).toEqual([]);
+    expect(M.stackOf(at, T(low))).toEqual([]);
+    expect(M.stackOf(at, gate)).toEqual([]);
+    // The element below one with no menu is still reached (MNU-106): the pile changes what is shown, not what a press opens.
+    on.empty.add("high");
+    expect(M.targetBelow(at, T(high), () => true)?.document).toBe(low);
+    // No creature under the pointer: nothing unfolds there, the portraits stay.
+    tokens.length = 0;
+    expect(ids(M.stackOf(at, gate))).toEqual(["d", "chest"]);
   });
 
   it("a flyer over a creature over a door: three, the pointed one first; a token elsewhere is not there", () => {

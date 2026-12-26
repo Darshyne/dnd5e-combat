@@ -32,7 +32,7 @@ import { hasSelfMenu } from "./menu-entries-self.mjs";
 import { doorTarget, squareTarget, tokenTarget } from "./menu-target.mjs";
 import { stackOf, targetBelow } from "./menu-stack.mjs";
 import { aimedToken } from "./aim-stack.mjs";
-import { openThingMenu, unfoldedThing, unfoldedToken, unfoldPress } from "./stack-unfold.mjs";
+import { clickThing, unfoldedThing, unfoldedToken, unfoldPress } from "./stack-unfold.mjs";
 import { clearTargets } from "./pointer-offers.mjs";
 import { hasActorMenu, menuGesture, pressOpensHud, pressOpensMenu, rightClickToFoundry } from "./actor-menu.mjs";
 import { mayOpenHud, toggleTokenHud } from "./token-hud.mjs";
@@ -178,7 +178,7 @@ export function onPointerDown(event) {
   // Experimental (ui/stack-unfold.mjs): a press on a chip of the unfolded stack is about that chip's token; Foundry never sees it.
   const piled = unfoldPress(event, chip => !!actingToken() && selecting() && attackClick(event) && !!clickAttackTarget(actingToken(), chip, scenePoint(event)));
   if ( piled ) swallow(event);
-  if ( piled && unfoldedThing() ) { down.thing = selecting() ? unfoldedThing() : null; return; }   // the chip of a chest, a trap: its menu at the release
+  if ( piled && unfoldedThing() ) { down.thing = selecting() ? unfoldedThing() : null; return; }   // the chip of a chest, a trap: its own click at the release
   if ( !piled && (event.button === 0) && claimedByNeighbour(event) ) { down.claimed = true; return; }   // §39.3 (ui/click-claim.mjs): not the engine's
   const me = actingToken();
   const hover = hoveredToken();
@@ -211,7 +211,7 @@ export function onPointerUp(event) {
   if ( Math.hypot(event.clientX - start.x, event.clientY - start.y) > CLICK_SLOP_PX ) return;   // c'était un glisser
   // Un appui long est le ping du cœur (500 ms) : ce n'est pas un ordre de déplacement.
   if ( !aimingByClick() && ((Date.now() - start.at) > LONG_PRESS_MS) ) return;
-  if ( start.thing ) return openThingMenu(event, start.thing);
+  if ( start.thing ) return clickThing(event, start.thing);
   if ( start.claimed ) { if ( busy && selecting() && actingToken() ) interruptWalk(actingToken()); return; }   // §99: it still stops a walk
   if ( start.button === 1 ) return middleUp(event, start);
   if ( !targeting && !picking && (event.button === 2) && cancellable() ) return exclusive(cancelInProgress);
@@ -305,7 +305,8 @@ function clickTarget(event, me, keys=event) {
 
 /** Opens the menu of a target, with the portraits of what lies under the same point (MNU-101). */
 function openAt(event, target) {
-  if ( target ) openTargetMenu(event, target, stackOf(scenePoint(event), target));
+  // Experimental: opened from a chip of the unfolded stack, the menu names what it is about (the portraits are cut there).
+  if ( target ) openTargetMenu(event, target, stackOf(scenePoint(event), target), null, { named: !!(unfoldedToken() || unfoldedThing()) });
 }
 
 /** What a right-click is about: the token under the pointer, else the door, else the square; seen by `me` (null: #470, no token in hand). */

@@ -8,10 +8,12 @@
  *     Surprised: one d20. The other states alone keep their Initiative: Invisible, Incapacitated, Surprised, Poisoned.
  *  3. Hidden stays as it was after the roll (same effect, same DC); the enemy who does not see the Guerrier is surprised (Disadvantage);
  *     no Advantage once the effect is disabled, nor with the engine's stealth rules off; Advantage with the BG3 ones.
- *  4. The other GM paths: "roll all", "roll NPCs", dnd5e's own Initiative button, the GM's roll request, the combat launch.
- *  5. From the player's client: the Initiative button, then the answer to the GM's request (with Combat UI's or dnd5e's window), then a
- *     mode forced in that window, which Hidden does not change.
- * Fixed for the run: dnd5e's Initiative rolled, not scored, one roll per creature. Restored: those settings, the effects, the wall, the combats.
+ *  4. The other GM paths: "roll all", "roll NPCs", dnd5e's own Initiative button, the GM's roll request, the combat launch; dnd5e's
+ *     roll window, which proposes the right mode; dnd5e's common roll for identical creatures (three Commoners, one Hidden rolls apart).
+ *  5. From the player's client: the Initiative button, then the answer to the GM's request (what a roll window calls, no window
+ *     clicked), then a mode forced there, which Hidden does not change.
+ * Fixed for the run: dnd5e's Initiative rolled, not scored, one roll per creature. Restored: those settings, the effects, the wall, the
+ * combats, the Commoners, who spotted the Guerrier (BG3 rules).
  */
 const MODULE_ID = "dnd5e-combat";
 const TAG = "das-initiative-states";
@@ -34,8 +36,8 @@ const LIB = `
       const [name, source] = state.split(":");
       if ( name.startsWith("hidden") ) {
         // DC 40: no passive Perception finds the creature during the run.
-        const data = foundry.utils.mergeObject(hiddenEffectData(40, "Hidden (scenario)"), { disabled: name === "hidden-disabled" });
-        await actor.createEmbeddedDocuments("ActiveEffect", [data]);
+        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [hiddenEffectData(40, "Hidden (scenario)")]);
+        if ( name === "hidden-disabled" ) await effect.update({ disabled: true });
       }
       else if ( name === "frightened" ) {
         const item = source ? actorOf(source).items.contents[0].uuid : null;
@@ -45,6 +47,7 @@ const LIB = `
       else await actor.toggleStatusEffect(name, { active: true });
     }
     await wait(500);
+    if ( states.some(s => s.startsWith("hidden")) && !actor.effects.some(e => e.getFlag("${MODULE_ID}", "hidden")) ) throw new Error("the creature was found before its roll");
   };
   const fight = async ids => {
     const combat = await Combat.implementation.create({ scene: canvas.scene.id, active: true });
@@ -57,7 +60,7 @@ const LIB = `
     for ( const m of game.messages.filter(m => !known.has(m.id)) ) {
       const roll = m.rolls?.[0];
       if ( !(m.getFlag("core", "initiativeRoll") || m.getFlag("${MODULE_ID}", "groupRollResult")) || (roll?.dice?.[0]?.faces !== 20) ) continue;
-      const id = ids.find(id => canvas.scene.tokens.get(id).actorId === m.speaker.actor);
+      const id = ids.find(id => id === m.speaker.token) ?? ids.find(id => canvas.scene.tokens.get(id).actorId === m.speaker.actor);
       if ( id ) out[id] = { mode: roll.options.advantageMode ?? 0, dice: roll.dice[0].results.length, formula: roll.formula, rolls: (out[id]?.rolls ?? 0) + 1 };
     }
     return out;
@@ -141,6 +144,8 @@ export default {
     await stealthRules("bg3");
     check(await tracker(["hidden"]), 1, "Hidden with the BG3 stealth rules");
     await stealthRules("2024");
+    // The BG3 rules noted on the token who spotted the Guerrier: with the 2024 ones, they would find it at once.
+    await gm(`await canvas.scene.tokens.get(args.id).unsetFlag("${MODULE_ID}", "stealth"); return true;`, { id: fighter.id });
 
     // 4. The other ways to roll, from the GM.
     const byGM = (code, states, ids=all) => gm(`for ( const [id, s] of Object.entries(args.states) ) await put(id, s);
@@ -149,10 +154,11 @@ export default {
       try { ${code} await wait(400); return read(known, args.ids); }
       finally { for ( const c of game.combats.contents.filter(c => !args.known.includes(c.id)) ) await c.delete(); for ( const id of args.ids ) await clean(actorOf(id)); }`,
       { states, ids, known, launch: /combatLaunch/.test(code) });
-    // The Mage and the Guerrier are allies: neither is surprised by the other, and both see the Mannequin.
+    // The Mage and the Guerrier are allies: neither is surprised by the other. The Mannequin is, by the hidden Guerrier.
     let r = await byGM(`await combat.rollAll();`, { [fighter.id]: ["hidden"], [mage.id]: [`frightened:${fighter.id}`], [dummy.id]: ["invisible"] });
     check(r?.[fighter.id], 1, "roll all, the Guerrier Hidden");
     check(r?.[mage.id], -1, "roll all, the Mage Frightened by the Guerrier");
+    check(r?.[dummy.id], 0, "roll all, the Mannequin Invisible, surprised by the hidden Guerrier");
     const ways = { "roll NPCs": `await combat.rollNPC();`, "dnd5e's Initiative button": `await actorOf(args.ids[0]).rollInitiativeDialog({}, { configure: false });`,
       "the GM's roll request": `const { requestGroupRoll } = await import("/modules/${MODULE_ID}/scripts/runtime/rolls/group-roll.mjs");
         await Promise.race([requestGroupRoll({ actors: [actorOf(args.ids[0])], type: "initiative", combat: combat.id }), wait(12000)]);`,
@@ -162,6 +168,37 @@ export default {
       check((await byGM(code, { [dummy.id]: [] }, [dummy.id]))?.[dummy.id], 0, `${way}, the Mannequin with no state`);
       check((await byGM(code, { [dummy.id]: ["hidden"] }, [dummy.id]))?.[dummy.id], 1, `${way}, the Mannequin Hidden`);
       check((await byGM(code, { [dummy.id]: [`frightened:${mage.id}`] }, [dummy.id]))?.[dummy.id], -1, `${way}, the Mannequin Frightened`);
+    }
+
+    // dnd5e's roll window: the button it proposes, then that button clicked.
+    const windowed = `const known = new Set(foundry.applications.instances.keys()); actorOf(args.ids[0]).rollInitiativeDialog();
+      let app = null; await until(() => app = [...foundry.applications.instances.values()].find(a => !known.has(a.id) && a.element?.querySelector('button[data-action="advantage"]')), 6000);
+      const button = app?.element.querySelector("button[autofocus]"); proposed = button?.dataset.action ?? null; button?.click(); await until(got(1), 6000);`;
+    for ( const [states, mode, action] of [[["hidden"], 1, "advantage"], [[`frightened:${mage.id}`], -1, "disadvantage"], [["hidden", `frightened:${mage.id}`], 0, "normal"]] ) {
+      const out = await gm(`let proposed = null; await put(args.ids[0], args.states);
+        const posted = new Set(game.messages.map(m => m.id)), got = n => () => Object.keys(read(posted, args.ids)).length >= n, combat = await fight(args.ids);
+        try { ${windowed} await wait(400); return { proposed, roll: read(posted, args.ids)[args.ids[0]] }; }
+        finally { await combat.delete(); await clean(actorOf(args.ids[0])); }`, { ids: [dummy.id], states });
+      ctx.expect(out?.proposed === action, `dnd5e's window, ${states.length === 2 ? "Hidden and Frightened" : action}: it proposes "${action}" (${out?.proposed})`);
+      check(out?.roll, mode, "that button clicked");
+    }
+
+    // dnd5e's common roll: three identical, unlinked creatures.
+    const { "Initiative Commoner": first } = await ctx.cast({ "Initiative Commoner": "mmCommoner000000" }, { near: "Mannequin des refus", disposition: -1 });
+    const twins = first ? await gm(`const t = canvas.scene.tokens.get(args.id), data = t.toObject(), g = canvas.grid.size; delete data._id;
+      const made = await canvas.scene.createEmbeddedDocuments("Token", [2, 4].map(n => ({ ...data, x: t.x + (n * g) }))); return made.map(m => m.id);`, { id: first.id }) : [];
+    ctx.restore(() => gm(`const ids = args.ids.filter(id => canvas.scene.tokens.has(id)); if ( ids.length ) await canvas.scene.deleteEmbeddedDocuments("Token", ids); return true;`, { ids: twins }));
+    if ( ctx.expect(twins?.length === 2, "setup: three unlinked Commoners") ) {
+      const trio = [first.id, ...twins];
+      const common = await gm(`await game.settings.set("dnd5e", "initiativeGroupRoll", true); await put(args.trio[1], ["hidden"]);
+        const known = new Set(game.messages.map(m => m.id)), combat = await fight(args.trio);
+        try { await combat.rollNPC(); await wait(600); const of = id => combat.combatants.find(c => c.tokenId === id).initiative;
+          return { rolls: read(known, args.trio), values: args.trio.map(of) }; }
+        finally { await combat.delete(); await clean(actorOf(args.trio[1])); await game.settings.set("dnd5e", "initiativeGroupRoll", false); }`, { trio });
+      check(common?.rolls[trio[1]], 1, "common roll, the Hidden Commoner rolls apart");
+      const others = [trio[0], trio[2]].map(id => common?.rolls[id]).filter(Boolean);
+      check((others.length === 1) ? others[0] : null, 0, "common roll, one roll for the two others");
+      ctx.expect(Number.isFinite(common?.values[0]) && (common.values[2] === common.values[0]), `common roll, both have its result (${JSON.stringify(common?.values)})`);
     }
 
     // 5. The player.

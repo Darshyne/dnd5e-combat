@@ -142,12 +142,25 @@ function onPreRollAttack(config, dialogConfig, messageConfig) {
 function onPreRollAbilityCheck(config) {
   const actor = config.subject;
   const roll = config.rolls?.[0];
-  if ( !actor?.statuses?.has("frightened") || !roll ) return true;
-  if ( frightenedSourceSeen(tokenOnViewedScene(actor)) === false ) return true;
+  if ( !roll || !hamperedByFear(actor) ) return true;
   roll.options ??= {};
   roll.options.disadvantage = true;
   log(`${actor.name}: Frightened → disadvantage on ability check`);
   return true;
+}
+
+/** Frightened, and the source of the fear in sight, or unknown. */
+const hamperedByFear = actor => !!actor?.statuses?.has("frightened") && (frightenedSourceSeen(tokenOnViewedScene(actor)) !== false);
+
+/**
+ * §821: the same on Initiative, a Dexterity check. Every Initiative roll is built from this configuration (dnd5e.mjs:45286, 45359);
+ * those of `Combat#rollInitiative` (roll all, NPCs, combat launch) never reach the hook of ability checks. The others go through both
+ * hooks, which set the same flag.
+ */
+function onConfigureInitiative(actor, rollConfig) {
+  if ( !rollConfig?.options || !hamperedByFear(actor) ) return;
+  rollConfig.options.disadvantage = true;
+  log(`${actor.name}: Frightened → disadvantage on Initiative`);
 }
 
 /* -------------------------------------------- */
@@ -224,6 +237,7 @@ export function registerConditions() {
   route("dnd5e.preRollAttackV2", onPreRollAttack, { cancellable: true, label: "condition advantage and disadvantage" });
   route("dnd5e.preRollAttackV2", onGivenTargetModes, { cancellable: true, label: "advantage and disadvantage given per target" });
   route("dnd5e.preRollAbilityCheckV2", onPreRollAbilityCheck, { label: "Frightened: disadvantage on checks" });
+  route("dnd5e.preConfigureInitiative", onConfigureInitiative, { label: "Frightened: disadvantage on Initiative" });
 
   const statuses = { executor: true, label: "turn statuses not synchronized" };
   route("updateCombatant", (combatant, changes) => {

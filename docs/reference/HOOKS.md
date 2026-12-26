@@ -925,8 +925,10 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 ### `dnd5e.preConfigureInitiative`
 
-1. Family First Advantage not applied
-2. surprise: initiative Disadvantage
+1. Frightened: disadvantage on Initiative
+2. Family First Advantage not applied
+3. surprise: initiative Disadvantage
+4. hidden: initiative Advantage
 
 ### `dnd5e.preCreateMeasuredTemplate`
 

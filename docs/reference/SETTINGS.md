@@ -158,7 +158,7 @@ avec l'interrupteur « Règles maison ».
 | `groupRollMenu` | Demander un jet : entrée du menu contextuel | world | Boolean | `true` |  | simple | `ui/group-roll.mjs` |
 | `menuPortraits` | Portraits des éléments superposés | user | Boolean | `true` |  | simple | `ui/actor-menu.mjs` |
 | `nonLethalMenu` | Coups non létaux dans le menu contextuel | world | Boolean | `false` |  | avancé | `ui/pointer.mjs` |
-| `stackUnfold` | Pile dépliée (expérimental) | user | Boolean | `false` |  | avancé | `ui/stack-unfold-on.mjs` |
+| `stackUnfold` | Pile dynamique | user | Boolean | `true` |  | avancé | `ui/stack-unfold-on.mjs` |
 | `tokenHudMenu` | HUD du token : entrée du menu contextuel | user | Boolean | `true` |  | simple | `ui/actor-menu.mjs` |
 
 ## Onglet `chat`

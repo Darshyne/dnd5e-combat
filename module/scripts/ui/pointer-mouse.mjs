@@ -175,7 +175,7 @@ export function onPointerDown(event) {
   down = { x: event.clientX, y: event.clientY, button: event.button, at: Date.now(), me: actingToken()?.id ?? null,
     keys: pressKeys(event) };
   if ( aimingByClick() || ((event.button === 2) && cancellable()) ) return swallow(event);
-  // Experimental (ui/stack-unfold.mjs): a press on a chip of the unfolded stack is about that chip's token; Foundry never sees it.
+  // Dynamic stack (ui/stack-unfold.mjs): a press on a chip of the dynamic stack is about that chip's token; Foundry never sees it.
   const piled = unfoldPress(event, chip => !!actingToken() && selecting() && attackClick(event) && !!clickAttackTarget(actingToken(), chip, scenePoint(event)));
   if ( piled ) swallow(event);
   if ( piled && unfoldedThing() ) { down.thing = selecting() ? unfoldedThing() : null; return; }   // the chip of a chest, a trap: its own click at the release
@@ -305,7 +305,7 @@ function clickTarget(event, me, keys=event) {
 
 /** Opens the menu of a target, with the portraits of what lies under the same point (MNU-101). */
 function openAt(event, target) {
-  // Experimental: opened from a chip of the unfolded stack, the menu names what it is about (the portraits are cut there).
+  // Opened from a chip of the dynamic stack, the menu names what it is about (the portraits are cut there).
   if ( target ) openTargetMenu(event, target, stackOf(scenePoint(event), target), null, { named: !!(unfoldedToken() || unfoldedThing()) });
 }
 
@@ -420,11 +420,11 @@ function doubleRightOnToken(hover, me, below=null) {
   return double;
 }
 
-/** The hover's key while the pointer is on the chip of a thing of the unfolded stack. */
+/** The hover's key while the pointer is on the chip of a thing of the dynamic stack. */
 const THING_HOVER = "unfolded-thing";
 
 function hoveredToken() {
-  // MNU-157: over a pile, an open aim reads the token chosen with Tab (ui/aim-stack.mjs). Experimental: the chip of the unfolded stack first.
+  // MNU-157: over a pile, an open aim reads the token chosen with Tab (ui/aim-stack.mjs). The chip of the dynamic stack first.
   // The chip of a thing (a chest, a trap) is no token: nothing is under the mouse then, whatever Foundry hovers.
   return unfoldedToken() ?? (unfoldedThing() ? null : aimedToken(canvas.tokens.hover?.document ?? null));
 }
@@ -670,7 +670,7 @@ export const onPointerMove = foundry.utils.throttle(event => {
   if ( placing ) return clearPreview();
   const me = picking?.token ?? targeting?.token ?? actingToken();
   if ( !me?.object || me.object.animationContexts?.has(me.object.movementAnimationName) ) return clearPreview();
-  // Experimental (ui/stack-unfold.mjs): the chip of a thing (a chest, a trap) is under the pointer — its click opens a menu, the engine previews nothing.
+  // Dynamic stack (ui/stack-unfold.mjs): the chip of a thing (a chest, a trap) is under the pointer — its click opens a menu, the engine previews nothing.
   if ( unfoldedThing() ) {
     if ( lastHoverKey !== THING_HOVER ) { hideHitChance(); setReticleRefused(false); clearPreview(); }
     lastHoverKey = THING_HOVER;

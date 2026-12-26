@@ -5,7 +5,7 @@
  *
  * Setting: `menuPortraits` (user, on by default). Off: one element, one menu, as before.
  *
- * Experimental (setting `stackUnfold`, off by default): while the unfolded stack is on for this user, no portrait where a creature is
+ * Dynamic stack (setting `stackUnfold`): while the dynamic stack is on for this user, no portrait where a creature is
  * among the elements — the pile unfolds them there (ui/stack-unfold.mjs). A door over a neighbour's element, no creature there, never
  * unfolds: it keeps its portraits.
  */
@@ -34,7 +34,7 @@ function doorOffered(wall) {
   return (wall.document.door !== CONST.WALL_DOOR_TYPES.SECRET) && game.user.can("WALL_DOORS") && !game.paused;
 }
 
-/** The doors whose icon lies under a point of the scene, for this user: the menu's portraits, the unfolded stack's chips. */
+/** The doors whose icon lies under a point of the scene, for this user: the menu's portraits, the dynamic stack's chips. */
 export const doorsAt = point => canvas.walls.doors.filter(wall => doorOffered(wall) && inside(wall.doorControl, point));
 
 /** MNU-107: is this target still there for this user (the menu may stay open while a token leaves or hides)? `kept`: see `stackOf`. */
@@ -106,7 +106,7 @@ export function stackOf(point, target, shown=[]) {
   const kept = new Set(game.user.isGM ? shown.filter(t => t.kind === "token").map(t => t.document) : []);
   const stack = targetsAt(point, target.token, target, kept).map(t => (sameTarget(t, target) ? target : t)).filter(t => (t === target) || hasMenu(t));
   if ( (stack.length < STACK_MIN) || !stack.includes(target) ) return [];
-  // Experimental: the unfolded stack shows these elements wherever a creature is among them.
+  // The dynamic stack shows these elements wherever a creature is among them.
   return (unfoldOn() && stack.some(t => t.kind === "token")) ? [] : stack;
 }
 

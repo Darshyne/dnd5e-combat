@@ -498,7 +498,7 @@ Hooks.once("init", () => {
   gated(registerPolymorphAgain);   // #463: before the aiming and the legality — choosing the form costs nothing
   gated(registerPointer);
   gated(registerAimStack);   // MNU-147: after the mouse — Tab over a pile during an aim changes the token the click takes
-  gated(registerStackUnfold);   // experimental: the pile under a resting pointer unfolds, the chip under the pointer is the click's
+  gated(registerStackUnfold);   // the dynamic stack: the pile under a resting pointer unfolds, the chip under the pointer is the click's
   gated(registerClaimWatch);   // §39.3: a neighbour's claim on the click, asked again when the creature under the mouse changes
   gated(registerEffectApplier);   // §628: the GM's effect applier — its index is forgotten when a compendium changes
   gated(registerEffectApplierUI);   // §628: its menu entry's setting

@@ -1,5 +1,5 @@
 /**
- * EXPERIMENTAL (setting `stackUnfold`, off by default) — what the unfolded stack draws on this client. The logic (when it opens, which chip
+ * Setting `stackUnfold` (on by default) — what the dynamic stack draws on this client. The logic (when it opens, which chip
  * is picked, what a press does) is ui/stack-unfold.mjs; the geometry is core/table/stack-unfold.mjs.
  *
  * Copies of the tokens' images in `canvas.interface`, over the board. A token drawn with Foundry's dynamic ring is copied with its

@@ -29,7 +29,7 @@ export let menu = null;
  * What the open menu is about, to rebuild it in place: `{ target, stack, spot, point, hidden, shown }` (ui/menu-target.mjs; `stack`:
  * the targets shown as portraits, MNU-101, empty for a single element, and `spot` the point of the scene they lie under; `hidden`: §16.44, the
  * offensive actions of a neutral or friendly creature are left out, Shift held **once the menu is open** shows them; `shown`: they
- * are shown now; `named`: experimental, the menu opened from a chip of the unfolded stack — its first line names what it is about,
+ * are shown now; `named`: the menu opened from a chip of the dynamic stack — its first line names what it is about,
  * with no portrait beside it). Null for a menu of plain entries (a flight of stairs, the unarmed choice).
  */
 let menuState = null;

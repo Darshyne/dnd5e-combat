@@ -13,7 +13,7 @@
  * Everywhere else Tab stays Foundry's: no aim, one token or none under the pointer, an area's aim, Ctrl / Alt / Meta held, a field
  * being typed in, a window's button or field holding the keyboard (MNU-149).
  *
- * Experimental (ui/stack-unfold.mjs, the owner, 2026-12-25): while the unfolded stack is on for this user, the pointer on a chip
+ * Dynamic stack (ui/stack-unfold.mjs, the owner, 2026-12-25): while the dynamic stack is on for this user, the pointer on a chip
  * chooses the token and Tab is not the aim's — no key, no line in the banner.
  */
 

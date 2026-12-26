@@ -93,7 +93,7 @@ describe("MNU-101 to MNU-107: what is offered", () => {
       walls: { get doors() { return doors; } } };
   });
 
-  it("experimental — the unfolded stack on: no portrait where a creature is among the elements; a door over a neighbour's element keeps its own", () => {
+  it("the dynamic stack on: no portrait where a creature is among the elements; a door over a neighbour's element keeps its own", () => {
     const low = token("low"), high = token("high", {}, { elevation: 20 });
     const wall = door("d");
     on.listen = targets => { targets.push({ id: "chest", name: "Chest", entries: () => [{ label: "x" }] }); };

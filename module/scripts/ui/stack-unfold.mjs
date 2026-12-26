@@ -1,5 +1,5 @@
 /**
- * EXPERIMENTAL (setting `stackUnfold`, off by default) — the unfolded stack, on this client.
+ * Setting `stackUnfold` (on by default) — the dynamic stack, on this client.
  *
  * The pointer rests on several tokens lying on one spot: the pile unfolds upwards like a stack of chips seen at an angle, the bottom
  * one where the pile stands. The chip under the pointer stands out, and the engine's mouse reads its token instead of the one Foundry
@@ -23,7 +23,7 @@
  * While the setting is on, the context menu shows no portrait of what a pile unfolds (ui/menu-stack.mjs `stackOf`); a menu opened
  * from a chip keeps its first line, the name of what it is about.
  *
- * Geometry and first settings: core/table/stack-unfold.mjs. Setting: `stackUnfold` (user, off by default; ui/stack-unfold-on.mjs).
+ * Geometry and first settings: core/table/stack-unfold.mjs. Setting: `stackUnfold` (user, on by default; ui/stack-unfold-on.mjs).
  */
 
 import { orderStack, STACK_MIN } from "../core/table/menu-stack.mjs";
@@ -268,14 +268,14 @@ export function registerStackUnfold() {
   route("ready", () => {
     document.addEventListener("pointermove", onMove, { capture: true, passive: true });
     window.addEventListener("pointerdown", onDown, { capture: true, passive: true });
-  }, { always: true, label: "unfolded stack: listener not attached" });
+  }, { always: true, label: "dynamic stack: listener not attached" });
   // A token of the pile moved, changed or left: the picture would lie.
   const stale = doc => { if ( pile?.items.some(item => item.token?.document === doc) ) close(); };
-  route("updateToken", stale, { always: true, label: "unfolded stack: not folded" });
-  route("deleteToken", stale, { always: true, label: "unfolded stack: not folded" });
+  route("updateToken", stale, { always: true, label: "dynamic stack: not folded" });
+  route("deleteToken", stale, { always: true, label: "dynamic stack: not folded" });
   // A door of the pile opened, closed or left: its chip would lie.
   const staleDoor = doc => { if ( pile?.items.some(item => item.thing?.id === doc.uuid) ) close(); };
-  route("updateWall", staleDoor, { always: true, label: "unfolded stack: not folded" });
-  route("deleteWall", staleDoor, { always: true, label: "unfolded stack: not folded" });
-  route("canvasTearDown", () => { close(); }, { always: true, label: "unfolded stack: not folded" });
+  route("updateWall", staleDoor, { always: true, label: "dynamic stack: not folded" });
+  route("deleteWall", staleDoor, { always: true, label: "dynamic stack: not folded" });
+  route("canvasTearDown", () => { close(); }, { always: true, label: "dynamic stack: not folded" });
 }

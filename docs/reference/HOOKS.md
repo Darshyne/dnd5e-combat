@@ -161,7 +161,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 1. use lifecycle: open uses not closed
 2. mouse: reset
-3. unfolded stack: not folded
+3. dynamic stack: not folded
 4. vision: sources destroyed
 5. success at a cost: not cleared
 6. awaiting: hourglass not cleared with the canvas
@@ -608,7 +608,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 2. follow: the leader is gone
 3. mount: bond not cleared _(MJ)_
 4. creatureDefeated: removed token not forgotten _(MJ)_
-5. unfolded stack: not folded
+5. dynamic stack: not folded
 6. area: carried effects not kept in step _(MJ)_
 7. auras: recalculation requested
 8. grapple: does it still hold? _(MJ)_
@@ -619,7 +619,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 ### `deleteWall`
 
-1. unfolded stack: not folded
+1. dynamic stack: not folded
 2. vision: sources to rebuild
 3. perception: Devil's Sight or blind hearing not granted after an update
 
@@ -1331,7 +1331,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 15. mount: riders of an older world not drawn above their mounts _(MJ)_
 16. mouse: listeners not attached
 17. aim pile: listeners not attached
-18. unfolded stack: listener not attached
+18. dynamic stack: listener not attached
 19. actor menu: former Shift box not carried over
 20. real-time clock: not started
 21. vision: API check
@@ -1607,7 +1607,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 4. follow: the leader moved
 5. mount: rider not drawn above its mount _(MJ)_
 6. cover preview: not refreshed after a move
-7. unfolded stack: not folded
+7. dynamic stack: not folded
 8. menu HUD column: not repainted
 9. area: carried effects not realigned with a changed side _(MJ)_
 10. protection emanation: not ended on contact _(MJ)_
@@ -1629,7 +1629,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 ### `updateWall`
 
-1. unfolded stack: not folded
+1. dynamic stack: not folded
 2. vision: sources to rebuild
 3. perception: Devil's Sight or blind hearing not granted after an update
 

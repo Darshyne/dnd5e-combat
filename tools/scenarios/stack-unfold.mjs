@@ -1,5 +1,5 @@
 /**
- * EXPERIMENTAL (setting `stackUnfold`, off by default) — the unfolded stack (ui/stack-unfold.mjs): three creatures on one square, the top
+ * Setting `stackUnfold` (on by default) — the dynamic stack (ui/stack-unfold.mjs): three creatures on one square, the top
  * one flying, and a neighbour on the square above, where the top chip of the unfolded pile is drawn. On the GM's client and on a real
  * player's (« claude player », the Wizard in hand), with real pointer events. Nothing is rolled: the use the engine launches is
  * recorded and stopped.
@@ -73,7 +73,7 @@ finally {
 return out;`;
 
 export default {
-  name: "experimental — the unfolded stack: it opens under a resting pointer, each chip picks its creature, the click and the aim take it, GM and player",
+  name: "the dynamic stack: it opens under a resting pointer, each chip picks its creature, the click and the aim take it, GM and player",
   players: true,
 
   async run(ctx) {

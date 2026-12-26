@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { UNFOLD_DEFAULTS, unfoldChoice, unfoldHolds, unfoldKey, unfoldMoved, unfoldPick, unfoldSlots } from "../module/scripts/core/table/stack-unfold.mjs";
 
-/** Experimental (setting `stackUnfold`, off by default): the geometry of the unfolded stack. */
+/** Dynamic stack (setting `stackUnfold`): the geometry of the dynamic stack. */
 const GRID = 100;
 const pile = n => Array.from({ length: n }, (_, i) => ({ id: `t${i}`, x: 500, y: 500, w: GRID, h: GRID }));
 const flat = { ...UNFOLD_DEFAULTS, grow: 0, lean: 0 };
 
-describe("unfolded stack: where the chips rest", () => {
+describe("dynamic stack: where the chips rest", () => {
   it("the bottom stays on its spot, each next one a step higher, seen at an angle", () => {
     const slots = unfoldSlots(pile(3), { grid: GRID }, flat);
     expect(slots.map(s => s.y)).toEqual([500, 455, 410]);
@@ -45,7 +45,7 @@ describe("unfolded stack: where the chips rest", () => {
   });
 });
 
-describe("unfolded stack: the chip under the pointer", () => {
+describe("dynamic stack: the chip under the pointer", () => {
   const slots = unfoldSlots(pile(3), { grid: GRID }, flat);
   it("each chip keeps a band of its own; the one drawn on top wins where two overlap", () => {
     expect(unfoldPick(slots, { x: 500, y: 525 })).toBe(0);
@@ -65,7 +65,7 @@ describe("unfolded stack: the chip under the pointer", () => {
   });
 });
 
-describe("unfolded stack: what a click is about", () => {
+describe("dynamic stack: what a click is about", () => {
   it("the top one stays picked until the pointer moves", () => {
     expect(unfoldChoice({ picked: 2, under: 1, moved: false })).toBe(2);
     expect(unfoldChoice({ picked: 2, under: 1, moved: true })).toBe(1);

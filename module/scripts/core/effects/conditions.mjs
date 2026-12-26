@@ -221,15 +221,17 @@ export function grappleHolds({ grapplerStatuses, withinReach }) {
  * l'entraînent (Étourdi, Paralysé, Pétrifié, Inconscient) et Mort.
  * §409 : aussi pour tout sort lancé (`castsSpell` : rituel, sort d'une minute ou plus) et toute activité longue (`longActivation` :
  * minute, heure, jour).
- * @param {{statuses: string[], cost: string|null, castsSpell?: boolean, longActivation?: boolean}} use  États de l'utilisateur, coût.
+ * §821: a legendary action too (`legendary`), though it costs nothing of the turn budget (Monster Manual 2024, "Parts of a Stat Block").
+ * @param {{statuses: string[], cost: string|null, castsSpell?: boolean, longActivation?: boolean, legendary?: boolean}} use  États de l'utilisateur, coût.
  * @returns {string[]}  ["incapacitated"], ["incapacitatedCasting"] (sort ou activité longue sans coût d'action), ou [].
  */
-export function conditionUseIssues({ statuses, cost, noReactions=false, actionOrBonus=false, budget=null, castsSpell=false, longActivation=false }) {
+export function conditionUseIssues({ statuses, cost, noReactions=false, actionOrBonus=false, budget=null, castsSpell=false, longActivation=false,
+  legendary=false }) {
   // §409 (issue #44) : lancer un sort (rituel ou temps d'incantation d'une minute ou plus compris) ou une activité longue demande d'agir,
   // tour après tour — un Neutralisé ne le peut pas, quel que soit le coût lu.
   const acting = ["action", "bonus", "reaction"].includes(cost);
-  if ( !acting && !castsSpell && !longActivation ) return [];
-  if ( INCAPACITATING.some(s => statuses.includes(s)) ) return [acting ? "incapacitated" : "incapacitatedCasting"];
+  if ( !acting && !castsSpell && !longActivation && !legendary ) return [];
+  if ( INCAPACITATING.some(s => statuses.includes(s)) ) return [(acting || (legendary && !castsSpell)) ? "incapacitated" : "incapacitatedCasting"];
   if ( !acting ) return [];
   // §16.47 : « ne peut pas prendre de Réaction » (Tentacules de Hadar).
   if ( (cost === "reaction") && noReactions ) return ["noReactions"];

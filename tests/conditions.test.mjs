@@ -212,6 +212,14 @@ describe("§17.3 : ce que les états interdisent", () => {
     expect(conditionUseIssues({ statuses: ["incapacitated"], cost: null })).toEqual([]);
     expect(conditionUseIssues({ statuses: ["prone"], cost: "action" })).toEqual([]);
   });
+  it("a legendary action is an action: refused while Incapacitated, whether it casts a spell or not (§821)", () => {
+    for ( const status of ["incapacitated", "stunned", "paralyzed", "petrified", "unconscious", "dead"] ) {
+      expect(conditionUseIssues({ statuses: [status], cost: null, legendary: true })).toEqual(["incapacitated"]);
+    }
+    expect(conditionUseIssues({ statuses: ["stunned"], cost: null, legendary: true, castsSpell: true })).toEqual(["incapacitatedCasting"]);
+    expect(conditionUseIssues({ statuses: ["prone", "poisoned"], cost: null, legendary: true })).toEqual([]);
+    expect(conditionUseIssues({ statuses: [], cost: null, legendary: true, noReactions: true, actionOrBonus: true, budget: { action: 0, bonus: 0 } })).toEqual([]);
+  });
   it("Charmé : attaque, dégâts ou effet magique contre le charmeur", () => {
     expect(forbiddenAgainstCharmer({ attack: true, damage: false, magical: false })).toBe(true);
     expect(forbiddenAgainstCharmer({ attack: false, damage: false, magical: true })).toBe(true);

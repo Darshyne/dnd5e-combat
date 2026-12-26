@@ -15,6 +15,10 @@
  * Les filtres se combinent (mot ET § ET scène) et choisissent dans la passe complète : un scénario interactif ou de diagnostic
  * reste sauté, comme sans filtre. Liste complète : docs/reference/SCENARIOS.md.
  *
+ * Order of play (since 2026-12-26): the scenarios of tools/scenarios/ are played grouped by scene — the default arena first, then
+ * each other scene by its name, alphabetical inside a scene —, whatever the order of the names given; scenarios kept elsewhere (a
+ * path) come after, in the order given. A change of scene costs about 3 s. `--list` prints the order played.
+ *
  * Un scénario marqué `interactive: true` (il attend un clic du MJ) ou `audit: true` (un diagnostic qui relève, sans vérifier) ne se
  * joue que nommé. `scene` : "keep" (Restored Keep), un nom de scène (« metres », « Redbrand Hideout [30x20] » : la scène de ce
  * nom, le scénario sauté si elle manque), ou rien (l'arène de test).
@@ -37,6 +41,7 @@ import { pathToFileURL } from "node:url";
 import { connect } from "./lib/connector.mjs";
 import { withoutNoise } from "./lib/console-noise.mjs";
 import { matches, scenarioMeta } from "./lib/scenario-meta.mjs";
+import { byScene } from "./lib/scenario-order.mjs";
 import { ARENA, ARENE_ABJURATION, ARENE_FRAPPES, ARENE_INVOCATIONS, ARENE_PRIX, ARENE_REFUS, ARENE_SORTS, ARENE_VISION, RESTORED_KEEP } from "./lib/stages.mjs";
 
 const MODULE_ID = "dnd5e-combat";
@@ -686,13 +691,32 @@ const filtered = filters.words.length || filters.sections.length || filters.scen
 const external = args.filter(a => existsSync(a) && (statSync(a).isDirectory() || a.endsWith(".mjs"))).map(a => resolve(a));
 const wanted = args.filter(a => !external.includes(resolve(a)));
 const listed = d => readdirSync(d).filter(f => f.endsWith(".mjs")).sort().map(f => join(d, f));
-const files = [
-  ...(external.length && !wanted.length ? [] : listed(dir).filter(f => !wanted.length || wanted.includes(basename(f, ".mjs")))),
-  ...external.flatMap(p => statSync(p).isDirectory() ? listed(p) : [p])
-];
+const own = (external.length && !wanted.length) ? [] : listed(dir).filter(f => !wanted.length || wanted.includes(basename(f, ".mjs")));
+const files = [...own, ...external.flatMap(p => statSync(p).isDirectory() ? listed(p) : [p])];
+/**
+ * The scene a scenario declares, read from the scenario itself: most declare it through a constant (`scene: ARENE_SORTS.name`), which
+ * the reader of its text (lib/scenario-meta.mjs) does not see. A file that does not load is ordered by its text; the play says why.
+ */
+async function declaredScene(file) {
+  try { return (await import(pathToFileURL(file).href)).default?.scene ?? ""; }
+  catch(err) {
+    console.error(`⚠ ${basename(file)} not loaded to order the play (${String(err.message).split("\n")[0]}): ordered by its text`);
+    return scenarioMeta(readFileSync(file, "utf8")).scene;
+  }
+}
+/**
+ * The order of play (lib/scenario-order.mjs): the launcher's own scenarios grouped by scene, the default arena first, alphabetical
+ * inside a scene; scenarios kept elsewhere (paths on the command line) after them, in the order given. `--list` prints this order.
+ */
+async function inOrderOfPlay(list) {
+  const mine = list.filter(f => own.includes(f));
+  const grouped = byScene(await Promise.all(mine.map(async file => ({ file, scene: await declaredScene(file) }))), ARENA.name);
+  return [...grouped.map(entry => entry.file), ...list.filter(f => !own.includes(f))];
+}
 if ( filtered || listOnly ) {
-  const kept = files.map(file => ({ file, id: basename(file, ".mjs"), meta: scenarioMeta(readFileSync(file, "utf8")) }))
-    .filter(entry => !filtered || matches(entry.id, entry.meta, filters));
+  const read = new Map(files.map(file => [file, { file, id: basename(file, ".mjs"), meta: scenarioMeta(readFileSync(file, "utf8")) }]));
+  const chosen = files.filter(file => !filtered || matches(read.get(file).id, read.get(file).meta, filters));
+  const kept = (await inOrderOfPlay(chosen)).map(file => read.get(file));
   files.length = 0;
   files.push(...kept.map(entry => entry.file));
   if ( listOnly ) {
@@ -703,6 +727,7 @@ ${kept.length} scénario(s)${filtered ? " retenu(s) par les filtres" : ""}`);
   }
   if ( filtered ) console.log(`Filtres : ${kept.length} scénario(s) — ${kept.map(entry => entry.id).join(", ")}`);
 }
+else files.splice(0, files.length, ...await inOrderOfPlay(files));
 if ( !files.length ) {
   console.error(`aucun scénario ${argv.join(" ")} dans ${dir}`);
   process.exit(2);

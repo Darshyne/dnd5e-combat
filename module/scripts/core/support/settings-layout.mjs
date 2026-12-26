@@ -92,9 +92,9 @@ export const SETTINGS_TABS = Object.freeze([
     ] },
   // Issue #460: the context menu of actors — how it opens, then the settings of the entries it offers (moved here: same keys, same values).
   { id: "menu", icon: "fa-solid fa-bars",
-    keys: ["actorMenuGesture", "menuPortraits", "actorMenuOffensiveRed", ...HUD_KEYS, "createOnCanvasButton", "tokenHudMenu", "groupRollMenu", "nonLethalMenu", "effectApplierMenu", "debugMenu"],
+    keys: ["actorMenuGesture", "menuPortraits", "actorMenuOffensiveRed", ...HUD_KEYS, "stackUnfold", "createOnCanvasButton", "tokenHudMenu", "groupRollMenu", "nonLethalMenu", "effectApplierMenu", "debugMenu"],
     groups: [
-      g("menuOpen", "fa-solid fa-computer-mouse", ["actorMenuGesture", "menuPortraits"]),
+      g("menuOpen", "fa-solid fa-computer-mouse", ["actorMenuGesture", "menuPortraits", "stackUnfold"]),
          g("menuLook", "fa-solid fa-palette", ["actorMenuOffensiveRed"]),
          g("menuHud", "fa-solid fa-table-cells", HUD_KEYS,
            { sub: Object.fromEntries(HUD_KEYS.slice(1).map(key => [key, offIf("actorMenuHud", false)])) }),

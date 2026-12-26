@@ -34,8 +34,9 @@ export function doorEntries(token, wall) {
   const state = doorState(wall);
   const entries = [];
   // #470: with no token (the GM's menu), nothing that acts as a creature: no open / close, key, pick or force.
-  if ( token && (state === "open") ) entries.push({ icon: "fa-solid fa-door-closed", label: loc("Menu.Fermer"), run: () => setDoorOpen(token, wall, false) });
-  else if ( token ) entries.push({ icon: "fa-solid fa-door-open", label: loc("Menu.Ouvrir"), run: () => setDoorOpen(token, wall, true) });
+  // Experimental (setting `stackUnfold`, off by default): `primary` — what a left click on the door's chip of the unfolded stack does at once.
+  if ( token && (state === "open") ) entries.push({ icon: "fa-solid fa-door-closed", label: loc("Menu.Fermer"), primary: true, run: () => setDoorOpen(token, wall, false) });
+  else if ( token ) entries.push({ icon: "fa-solid fa-door-open", label: loc("Menu.Ouvrir"), primary: true, run: () => setDoorOpen(token, wall, true) });
   // §244 : la clé si on la porte, crocheter, forcer (sauf porte qui ne le peut pas) ; un essai déjà fait le dit.
   // MOV-173: from out of reach a player is offered what a closed door offers; the lock's entries, key included, would tell it is locked.
   if ( token && (state === "locked") && mayUseDoor(game.user, wall.document) ) for ( const { method, spent } of lockEntriesFor(token, wall) ) {

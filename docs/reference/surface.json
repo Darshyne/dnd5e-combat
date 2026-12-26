@@ -698,6 +698,7 @@
     "sneakAttackMode",
     "sneakDefaultSettled",
     "somaticHands",
+    "stackUnfold",
     "stealthRules",
     "successAtCost",
     "successAtCostHold",

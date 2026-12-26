@@ -31,8 +31,17 @@ describe("états de l'attaquant", () => {
   it("un attaquant invisible a l'avantage", () => {
     expect(netMode(attack({ attacker: ["invisible"] }))).toBe(1);
   });
-  it("ne reprend pas ce que dnd5e applique déjà tout seul (Empoisonné)", () => {
+  it("a condition dnd5e lists for attack rolls gives Disadvantage and its reason (#491: Poisoned, Heavily Encumbered)", () => {
+    const poisoned = attack({ attacker: ["poisoned"], attackerConditions: ["poisoned"] });
+    expect([keys(poisoned.disadvantage), netMode(poisoned)]).toEqual([["attacker.poisoned"], -1]);
+    expect(netMode(attack({ attackerConditions: ["poisoned"], target: ["restrained"] }))).toBe(0);
+  });
+  it("opposite: the status alone (an immune creature) changes nothing", () => {
     expect(attack({ attacker: ["poisoned"] })).toEqual({ advantage: [], disadvantage: [] });
+  });
+  it("a condition with its own rule is not counted twice, and keeps that rule", () => {
+    expect(keys(attack({ attacker: ["restrained"], attackerConditions: ["restrained"] }).disadvantage)).toEqual(["attacker.restrained"]);
+    expect(attack({ attacker: ["frightened"], attackerConditions: ["frightened"], frightenedSourceSeen: false }).disadvantage).toEqual([]);
   });
 });
 

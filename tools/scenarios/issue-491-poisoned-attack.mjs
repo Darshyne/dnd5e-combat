@@ -5,7 +5,8 @@
  * "Arène des refus" (`node tools/arene-refus.mjs`), no combat; attacks rolled as the sheet's button does, no window.
  *  1. The Guerrier's greatsword at the Mannequin: a plain roll (control). Poisoned: Disadvantage, "attacker Poisoned" given once and
  *     shown on the card, the hit chance lower; the same with an Unarmed Strike and with the Mage's Fire Bolt (a spell attack).
- *  2. No creature targeted by the user, a target named by the message (how the engine rolls a reaction's attack): Disadvantage too.
+ *  2. No creature targeted by the user, a target named by the message (how the engine rolls a reaction's attack): Disadvantage too; that
+ *     target Restrained: a normal roll.
  *  3. Opposites: the Mannequin Restrained (Advantage): a normal roll, both reasons; immune to Poisoned: a plain roll; the condition
  *     ended: a plain roll. An ability check while Poisoned: Disadvantage, two d20 and no more.
  *  4. An active effect that already gives Disadvantage on attacks, and Poisoned: two d20 and no more.
@@ -28,7 +29,7 @@ const ROLL = `
   const actor = scene.tokens.get(args.token).actor;
   const activity = actor.items.get(args.item).system.activities.find(a => a.type === "attack");
   const named = args.named ? scene.tokens.get(args.named) : null;
-  const data = named ? { system: { targets: [{ name: named.name, img: named.texture.src, uuid: named.actor.uuid, ac: 10 }] } } : {};
+  const data = named ? { system: { targets: [{ name: named.name, img: named.texture.src, actor: named.actor.uuid, token: named.uuid, ac: 10 }] } } : {};
   const before = new Set(game.messages.map(m => m.id));
   const rolls = await activity.rollAttack({}, { configure: false }, { data });
   const card = game.messages.find(m => !before.has(m.id) && (m.type === "attack"));
@@ -104,6 +105,9 @@ export default {
     r = await roll(fighter, sword);
     ctx.expect((r?.mode === 0) && (r.dice === 1) && (keys(r).join() === "attacker.poisoned") && (keys(r, "advantage").join() === "target.restrained"),
       `Poisoned, at a Restrained target: both cancel out (${said(r)})`);
+    r = await roll(fighter, sword, { target: null, named: dummy });
+    ctx.expect((r?.mode === 0) && (r.dice === 1) && (keys(r).join() === "attacker.poisoned") && (keys(r, "advantage").join() === "target.restrained"),
+      `Poisoned, a Restrained target named by the message only: both cancel out (${said(r)})`);
     await status(dummy, "restrained", false);
     const check = await gm(`const rolls = await canvas.tokens.get(args.t).actor.rollAbilityCheck({ ability: "str" }, { configure: false }, { create: false });
       return { mode: rolls[0].options.advantageMode, dice: rolls[0].dice[0].results.length };`, { t: fighter.id });

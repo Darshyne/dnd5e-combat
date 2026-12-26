@@ -1,9 +1,9 @@
 /**
  * #464 — the attack a click or a menu entry of a weapon makes at this point of the turn: its first attack, or, once the Attack action is
- * used up with this same weapon, the one it has for the Bonus Action (rule: core/turn/second-attack.mjs). Read only: what is refused, and
+ * used up with this same weapon, the one it has for the Bonus Action (rule: core/turn/turn.mjs, `secondAttack`). Read only: what is refused, and
  * what it costs, stays with the legality check of the use itself (runtime/turn/turn.mjs).
  */
-import { secondAttack } from "../../core/turn/second-attack.mjs";
+import { secondAttack, isDoubleClick } from "../../core/turn/turn.mjs";
 import { combatantFor, readBudget, isOwnTurn, costFor } from "../../adapter/turn/turn.mjs";
 import { useIssues } from "./turn.mjs";
 
@@ -23,4 +23,23 @@ export function attackForTurn(main) {
   const at = secondAttack({ struck: true, melee: isMelee(main), issues: useIssues(main).budgetKeys,
     others: bonus.map(a => ({ cost: "bonus", melee: isMelee(a), spends: spends(a), issues: useIssues(a).budgetKeys })) });
   return bonus[at] ?? main;
+}
+
+/** This client's last click that engaged a target. */
+let lastClick = null;
+
+/**
+ * The attack a click makes: `activity`, except at the end of a double click, which must not add the Bonus Action attack to the first one
+ * — then the weapon's first attack, which the use lock (#418) or the legality window stops, as for any weapon.
+ * @param {Activity} activity
+ * @param {{ token: TokenDocument, target: TokenDocument, at: number }} click  `at`: the event's own `timeStamp`, this browser's clock.
+ * @returns {Activity}
+ */
+export function attackOfClick(activity, { token, target, at }) {
+  const click = { key: [token?.uuid, target?.uuid, activity?.item?.uuid].join(), at };
+  const double = isDoubleClick(lastClick, click);
+  lastClick = click;
+  if ( !double || (activity.type !== "attack") ) return activity;
+  const main = activity.item.system.activities.find(a => a.type === "attack");
+  return (attackForTurn(main) === activity) ? main : activity;
 }

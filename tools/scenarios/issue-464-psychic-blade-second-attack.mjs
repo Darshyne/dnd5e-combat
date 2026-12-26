@@ -10,7 +10,7 @@
  *  4. turn 3, thrown from 20 ft by the menu: Action and 1d6, then Bonus Action and 1d4, the blade never spent;
  *  5. turn 4, the Bonus Action already spent: after the Action attack, the Action attack and its window;
  *  6. turn 5, a Mace (one activity): its second attack is refused as before; the action spent with the Mace opens nothing on the blade;
- *  7. turns 6 to 8, a double click 90, 250 and 450 ms apart (#418): one attack, the Bonus Action kept; then, on the Zombi's turn with
+ *  7. turn 6, a second click 1200 ms after the first: the Bonus Attack; next turns, a double click 90, 250 and 450 ms apart (#418): one attack, the Bonus Action kept; then, on the Zombi's turn with
  *     that Bonus Action unspent, the Action attack is offered again;
  *  8. out of combat: two clicks, the Action attack twice, no window.
  * Put back: the player's click setting (before their client closes), the Wizard's weapons in hand, the lent weapons, both places, the Zombi's hit points, the combat.
@@ -71,14 +71,18 @@ const STRIKE = `
   CONFIG.Dice.randomUniform = rigged;
   view.dispatchEvent(new PointerEvent("pointerdown", { ...base, button: 0, buttons: 1 }));
   await wait(60);
-  view.dispatchEvent(new PointerEvent("pointerup", { ...base, button: 0, buttons: 0 }));
+  const up = new PointerEvent("pointerup", { ...base, button: 0, buttons: 0 });
+  view.dispatchEvent(up);
+  let gap = null;
   if ( args.twice ) {
     await wait(args.twice);
     view.dispatchEvent(new PointerEvent("pointerdown", { ...base, button: 0, buttons: 1 }));
     await wait(40);
-    view.dispatchEvent(new PointerEvent("pointerup", { ...base, button: 0, buttons: 0 }));
+    const second = new PointerEvent("pointerup", { ...base, button: 0, buttons: 0 });
+    gap = Math.round(second.timeStamp - up.timeStamp);
+    view.dispatchEvent(second);
   }
-  return { last, hover };`;
+  return { last, hover, gap };`;
 
 /** What came of it: the usage, its attack and damage; dnd5e's roll windows are answered « normal », the do-it-anyway window given up. */
 const LOOK = `
@@ -248,18 +252,27 @@ export default {
     await hold(blade);
     mainOffered(await peek(), "6c. action spent with the Mace, the blade in hand");
 
-    // 7. A double click, quick or slow; then, the Bonus Action still there, the end of the turn.
-    for ( const gap of [90, 250, 450] ) {
-      const label = `7. double click, ${gap} ms`;
+    // 7. Two clicks: a deliberate second one, then a double click, quick or slow; then, the Bonus Action still there, the turn's end.
+    const twoClicks = async (label, wait) => {
       await newTurn();
-      const double = await strike(label, { twice: gap });
-      ctx.expect((double.activity === main.id) && (double.damage ?? "").includes("1d6"), `${label}: the Action attack is made (${double.activity}, ${double.damage})`);
+      const s = await strike(label, { twice: wait });
+      ctx.expect((s.activity === main.id) && (s.damage ?? "").includes("1d6"), `${label}: the Action attack is made (${s.activity}, ${s.damage})`);
       await pause(4000);
       const uses = await ctx.asPlayer(`const all = game.messages.contents;
         document.querySelectorAll('.application button[data-action="go"]').forEach(b => b.closest(".application").querySelector('[data-action="close"]')?.click());
-        return all.slice(all.findIndex(m => m.id === args.last) + 1).filter(m => (m.type === "usage") && (m.speaker?.token === args.mage)).length;`, { ...ids, last: double.last });
-      const left = (await budget()).bonus;
-      ctx.expect((uses === 1) && (left === 1), `${label}: one attack, the Bonus Action kept (${uses} use(s), bonus ${left})`);
+        return all.slice(all.findIndex(m => m.id === args.last) + 1).filter(m => (m.type === "usage") && (m.speaker?.token === args.mage))
+          .map(m => m.getAssociatedActivity?.()?.id);`, { ...ids, last: s.last });
+      return { gap: s.gap, uses, left: (await budget()).bonus };
+    };
+    const calm = await twoClicks("7. a second click 1200 ms after", 1200);
+    ctx.expect((calm.uses.length === 2) && (calm.uses[1] === bonus.id) && (calm.left === 0),
+      `7. a second click ${calm.gap} ms after the first: the Bonus Attack is made (${calm.uses.length} uses, bonus ${calm.left})`);
+    for ( const wait of [90, 250, 450] ) {
+      let r = null;
+      // The page can be slower than asked: only two clicks really 600 ms apart at most are a double click.
+      for ( let n = 0; (n < 4) && !(r?.gap <= 600); n++ ) r = await twoClicks(`7. double click, ${wait} ms`, wait);
+      ctx.expect((r.gap <= 600) && (r.uses.length === 1) && (r.left === 1),
+        `7. double click, ${wait} ms asked, ${r.gap} real: one attack, the Bonus Action kept (${r.uses.length} use(s), bonus ${r.left})`);
     }
     const still = await peek();
     ctx.expect(still?.click?.activity === bonus.id, `7. the turn goes on: a click would make the Bonus Attack (${JSON.stringify(still?.click)})`);

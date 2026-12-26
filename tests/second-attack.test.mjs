@@ -1,7 +1,11 @@
 /** #464: a weapon with an Action attack and a Bonus Action attack (Psychic Blade) — which one the turn's next attack is, and the budget that says so. */
-import { describe, it, expect } from "vitest";
-import { secondAttack } from "../module/scripts/core/turn/second-attack.mjs";
-import { freshBudget, spendUse, refundUse, checkUse } from "../module/scripts/core/turn/turn.mjs";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+const state = vi.hoisted(() => ({ main: ["noAction"], bonus: [] }));
+vi.mock("../module/scripts/adapter/turn/turn.mjs", () => ({ combatantFor: () => ({}), isOwnTurn: () => true,
+  readBudget: () => ({ struckWith: ["blade", "mace"] }), costFor: a => a.cost }));
+vi.mock("../module/scripts/runtime/turn/turn.mjs", () => ({ useIssues: a => ({ budgetKeys: (a.cost === "bonus") ? state.bonus : state.main }) }));
+import { attackForTurn, attackOfClick } from "../module/scripts/runtime/turn/second-attack.mjs";
+import { secondAttack, freshBudget, spendUse, refundUse, checkUse } from "../module/scripts/core/turn/turn.mjs";
 
 const mine = { isOwnTurn: true, attacksPerAction: 1 };
 const attack = (weapon, extra={}) => ({ cost: "action", weaponAttack: true, weapon, ...extra });
@@ -55,5 +59,41 @@ describe("the weapons of the turn's Action attacks (`struckWith`)", () => {
     expect(struckWith).toEqual([]);
     expect(spendUse(old, attack("blade"), mine).struckWith).toEqual(["blade"]);
     expect(refundUse(old, old, old).struckWith).toBeUndefined();
+  });
+});
+
+describe("a click on an enemy (`attackOfClick`)", () => {
+  const weapon = id => {
+    const item = { id, uuid: `Item.${id}`, system: {} };
+    item.system.activities = ["action", "bonus"].map(cost => ({ type: "attack", cost, uuid: `${id}.${cost}`, item, attack: { type: { value: "melee" } } }));
+    return item.system.activities;
+  };
+  const [main, bonus] = weapon("blade");
+  const me = { uuid: "me" }, foe = { uuid: "foe" };
+  let t = 0;
+  const click = (activity, gap, { token=me, target=foe }={}) => attackOfClick(activity, { token, target, at: (t += gap) });
+  beforeEach(() => { state.main = ["noAction"]; state.bonus = []; click(main, 10000); });
+
+  it("the Bonus Action attack is the one to make (the test's own ground)", () => expect(attackForTurn(main)).toBe(bonus));
+  it("a double click stays the first attack, a third quick click too", () => {
+    for ( const gap of [90, 250, 450, 600] ) expect(click(bonus, gap)).toBe(main);
+  });
+  it("a deliberate second click makes the Bonus Action attack, however long the first attack took", () => {
+    expect(click(bonus, 601)).toBe(bonus);
+    click(main, 10000);
+    expect(click(bonus, 8000)).toBe(bonus);
+  });
+  it("another target, another token or another weapon is not the same gesture", () => {
+    expect(click(bonus, 100, { target: { uuid: "other" } })).toBe(bonus);
+    click(main, 10000);
+    expect(click(bonus, 100, { token: { uuid: "ally" } })).toBe(bonus);
+    click(main, 10000);
+    const [, other] = weapon("mace");
+    expect(click(other, 100)).toBe(other);
+  });
+  it("any other activity goes through untouched", () => {
+    const heal = { type: "heal", item: main.item };
+    expect(click(heal, 100)).toBe(heal);
+    expect(click(main, 100)).toBe(main);
   });
 });

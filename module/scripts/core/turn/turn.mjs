@@ -396,3 +396,32 @@ export function standUpCost({ speed, remaining, fixed=null }) {
 export function movementAllowance(budget, speed) {
   return speed * (1 + dashCount(budget)) + (Number(budget.bonusMove) || 0);
 }
+
+/**
+ * #464 — a weapon with two attacks, one for the Attack action and one for the Bonus Action (the Soulknife's Psychic Blade): which one a
+ * click or a menu entry of that weapon makes.
+ * @param {object} args
+ * @param {object[]} args.others     The weapon's other attacks: `{ cost, melee, spends, issues }` — `spends`: it uses up something else
+ *                                   than its cost (a charge, a limited use), which stays the player's choice; `issues`: its budget refusals.
+ * @param {boolean} args.melee       Is the weapon's main attack a melee one? (The other one must be of the same kind.)
+ * @param {string[]} args.issues     The main attack's budget refusals (core/turn/turn.mjs, `checkUse`).
+ * @param {boolean} args.struck      Has the wielder attacked with this weapon, with the Attack action, this turn?
+ * @returns {number}  The index in `others` of the Bonus Action attack to make, or -1: the main attack, as always — its refusal then shows.
+ */
+export function secondAttack({ others=[], melee=true, issues=[], struck=false }={}) {
+  if ( !struck || !issues.includes("noAction") ) return -1;
+  return others.findIndex(o => (o.cost === "bonus") && (o.melee === melee) && !o.spends && !o.issues.length);
+}
+
+/** Two clicks this close (ms) are one gesture, a double click. */
+export const DOUBLE_CLICK_MS = 600;
+
+/**
+ * #464, #418 — is this click the end of a double click? Counted from click to click, whatever time the first attack takes: a click made
+ * after a slow attack is a new one. `key`: who strikes whom with what — another token, target or weapon is another gesture.
+ * @param {{ key: string, at: number }|null} last
+ * @param {{ key: string, at: number }} click  `at`: from the same clock as `last`.
+ */
+export function isDoubleClick(last, click) {
+  return !!last && (last.key === click.key) && ((click.at - last.at) <= DOUBLE_CLICK_MS);
+}

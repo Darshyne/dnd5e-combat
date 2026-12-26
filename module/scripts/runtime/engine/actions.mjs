@@ -36,7 +36,7 @@ import { shownName } from "../table/shown-name.mjs";
 import { areEnemies } from "../../adapter/table/factions.mjs";
 import { onTeleport } from "../movement/teleport.mjs";
 import { askAnyway } from "../turn/turn.mjs";
-import { attackForTurn } from "../turn/second-attack.mjs";
+import { attackForTurn, attackOfClick } from "../turn/second-attack.mjs";
 import { onDashTemplate, onDashUsed } from "../movement/dash.mjs";
 import { onPreMoveToken, noteWindward, acceptedBeforeWalk } from "../movement/move-gate.mjs";
 import { identifierOf, withoutDasOf } from "../../adapter/content/content.mjs";
@@ -800,6 +800,7 @@ export async function reactionApproach(actor, target, activity) {
 }
 
 export async function engage(token, target, activity, { mode=null, fast=false, usage=null, event=null, choice=null, issues=[] }={}) {
+  if ( event ) activity = attackOfClick(activity, { token, target, at: event.timeStamp });   // #464: a double click is one attack
   // §150 : le mode qu'un voisin a mis dans la configuration d'utilisation (`{ "dnd5e-combat": { attackMode } }` : la main secondaire de la
   // Barre) — sans lui, il se perdait entre la visée et le jet.
   mode ??= usage?.[0]?.[MODULE_ID]?.attackMode ?? null;

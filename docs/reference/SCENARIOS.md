@@ -850,7 +850,7 @@ la sélection sans rien jouer.
 | `srd61-barbare` |  | §434 §433 | Coup brutal du SRD 6.1 : handicapant, puissant, chancelant, fendant, deux effets |
 | `srd61-clerc` |  | §434 §433 | Disciple de la vie du SRD 6.1 : sort enchanté, non enchanté, ancienne forme (bonus compté une fois) |
 | `srd61-roublard` |  | §434 §433 | Frappe rusée (Poison) et Frappes sournoises (Assommer) du SRD 6.1 : effet commun, sauvegarde rejouée, fin sur dégâts |
-| `stack-unfold-door` |  |  | the unfolded stack: a door whose icon lies on a creature gets its chip, a click on the chip opens the door's menu, GM and player |
+| `stack-unfold-door` |  |  | the unfolded stack: a door whose icon lies on a creature gets its chip, a left click on the chip opens the door, a right click its menu, GM and player |
 | `stack-unfold-sizes` |  |  | the unfolded stack: under a larger chip, a smaller one keeps a band of its own, GM and player |
 | `stack-unfold-things` |  |  | the unfolded stack: a chest and a trap a neighbour declares under a creature get their chips, a click opens their menu, GM and player |
 | `stack-unfold` |  |  | the unfolded stack: it opens under a resting pointer, each chip picks its creature, the click and the aim take it, GM and player |

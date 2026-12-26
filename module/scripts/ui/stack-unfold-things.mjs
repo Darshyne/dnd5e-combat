@@ -60,6 +60,13 @@ export function thingTarget(thing) {
  */
 export const thingHovered = thing => !!thing?.door && (hoveredDoor()?.document.uuid === thing.id);
 
+/**
+ * The entry a left click on a thing's chip runs at once, or null (that click then opens its menu): the one marked `primary` — a
+ * door's « Open » or « Close » (ui/menu-entries-place.mjs; none for the GM with no token in hand), what its module marks so for a
+ * declared element.
+ */
+export const thingPrimary = target => entriesOf(target).find(entry => entry.primary === true) ?? null;
+
 /** The door Foundry has under the pointer, as a chip's id; null with none. */
 export const hoveredDoorId = () => hoveredDoor()?.document.uuid ?? null;
 

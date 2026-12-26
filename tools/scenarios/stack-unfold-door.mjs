@@ -1,30 +1,32 @@
 /**
  * EXPERIMENTAL (branch experimental/stack-unfold) — the unfolded stack and a door (ui/stack-unfold-things.mjs): a creature standing
- * against a door, the door's icon half on its square. Played on the GM's client and on a real player's (« claude player », the
- * Wizard in hand); real pointer events. The door stops movement only: the Wizard keeps the creature in sight.
+ * against a door, the door's icon half on its square, the door on the Wizard's side of it: who opens a door walks to its own side. Played on the
+ * GM's client and on a real player's (« claude player », the Wizard in hand); real pointer events. The door stops movement only: the
+ * Wizard keeps the creature in sight. A page run stays well under the connector's time for one command: a wait is its own run.
  *  1. the pointer rests on the door's icon, over the creature: the pile unfolds with a chip for the door under the creature's; the
  *     door is the one picked, as Foundry has it under the pointer, and it is named;
  *  2. the pointer on the creature's chip picks the creature;
- *  3. the pointer on the door's chip, away from its icon: a left click opens the door's menu; the door does not move, nothing is
- *     selected; the pile waits under the menu;
- *  4. a right click there, the hand shaking, opens it too;
- *  5. a left click on the icon itself, the door picked: the click stays what it was without the pile — no menu of the chip;
- *  6. the door opens while the pile is unfolded: the pile folds (its chip would lie);
- *  7. in an aim nothing unfolds there: a door cannot be aimed at, and one creature is no pile;
- *  8. opposite: the setting off — nothing unfolds on the icon.
+ *  3. the pointer on the door's chip, away from its icon: a left click opens the door at once, as « Open » of its menu would (the
+ *     character in hand goes to it first) — no menu, nothing selected; the door open, the pile folds;
+ *  4. a right click there, the hand shaking, opens the door's menu: the door does not move, the pile waits under the menu;
+ *  5. opposite: the door locked — the same left click opens neither the door nor a menu (the handle resists);
+ *  6. a left click on the icon itself, the door picked: the click stays what it was without the pile — no menu of the chip;
+ *  7. the door opens while the pile is unfolded: the pile folds (its chip would lie);
+ *  8. in an aim nothing unfolds there: a door cannot be aimed at, and one creature is no pile;
+ *  9. opposite: the setting off — nothing unfolds on the icon.
  * Restored: the placed token and door, the settings, the targets, the pause.
  */
 import { pause, stage } from "../lib/aim-stack-page.mjs";
 
-/** GM page: a closed door along the left edge of the creature's square, movement only; a point of its icon that is on the creature. */
+/** GM page: a closed door along one edge of the creature's square (`A.x`; the creature on `A.side`, -1 left, 1 right), movement only; a point of its icon that is on the creature. */
 const DOOR = String.raw`
 const [w] = await canvas.scene.createEmbeddedDocuments("Wall", [{ c: [A.x, A.y - 30, A.x, A.y + 30], door: 1, ds: 0, sight: 0, light: 0, sound: 0 }]);
 for ( let i = 0; (i < 40) && !canvas.walls.get(w.id)?.doorControl; i++ ) await new Promise(r => setTimeout(r, 100));
 await new Promise(r => setTimeout(r, 500));
 const control = canvas.walls.get(w.id)?.doorControl;
 if ( !control ) return null;
-const right = control.x + control.hitArea.x + control.hitArea.width;
-return { id: w.id, uuid: w.uuid, right, icon: { x: A.x + ((right - A.x) / 2), y: A.y } };`;
+const left = control.x + control.hitArea.x, edge = (A.side > 0) ? (left + control.hitArea.width) : left;
+return { id: w.id, uuid: w.uuid, edge, icon: { x: A.x + ((edge - A.x) / 2), y: A.y } };`;
 
 /** Page side, after the aim pile's tools: `A.steps` (`[op, a, b]`), what the named steps saw. */
 const PAGE = String.raw`
@@ -61,6 +63,7 @@ try {
     else if ( op === "escape" ) await press("Escape");
     else if ( op === "close" ) await closeAim(A.point);
     else if ( op === "wait" ) await pause(a);
+    else if ( op === "untilState" ) { for ( let n = 0; (n < (b / 200)) && (canvas.scene.walls.get(A.door.id)?.ds !== a); n++ ) await pause(200); await pause(500); }
     else if ( op === "swing" ) { await canvas.scene.walls.get(A.door.id).update({ ds: 1 }); await pause(400); }
     else if ( op === "untilDoor" ) { await new Promise(done => { Hooks.once("updateWall", () => done()); setTimeout(done, 12000); }); await pause(400); }
     else if ( op === "set" ) { await game.settings.set("dnd5e-combat", a, b); await pause(200); }
@@ -73,17 +76,19 @@ finally {
 return out;`;
 
 export default {
-  name: "experimental — the unfolded stack: a door whose icon lies on a creature gets its chip, a click on the chip opens the door's menu, GM and player",
+  name: "experimental — the unfolded stack: a door whose icon lies on a creature gets its chip, a left click on the chip opens the door, a right click its menu, GM and player",
   players: true,
 
   async run(ctx) {
-    const s = await stage(ctx, { tokens: [{ name: "Guard", j: 1, ac: 15, disposition: -1 }] });
+    const s = await stage(ctx, { tokens: [{ name: "Guard", i: 1, j: 1, ac: 15, disposition: -1 }] });
     if ( !s ) return;
     if ( !ctx.expect(!!s.items.attack, `the Wizard has a ranged attack (${s.items.attack?.name ?? "none"})`) ) return;
-    const guard = s.cell(0, 1);
-    const door = await s.script(DOOR, { x: s.at.x, y: guard.y });
+    // The door between the creature and the Wizard: the square the Wizard walks to, on its side of the door, is free.
+    const guard = s.cell(1, 1), side = (s.mage.x > guard.x) ? -1 : 1;
+    const door = await s.script(DOOR, { x: guard.x - (side * s.at.size / 2), y: guard.y, side });
     if ( !ctx.expect(!!door, "the door is placed and has its icon") ) return;
-    const shut = wait => s.script(`const w = canvas.scene.walls.get(A.id); if ( w && (w.ds !== 0) ) await w.update({ ds: 0 }); await new Promise(r => setTimeout(r, A.wait)); return true;`, { id: door.id, wait });
+    const state = (ds, wait) => s.script(`const w = canvas.scene.walls.get(A.id); if ( w && (w.ds !== A.ds) ) await w.update({ ds: A.ds }); await new Promise(r => setTimeout(r, A.wait)); return true;`, { id: door.id, ds, wait });
+    const shut = wait => state(0, wait);
     ctx.restore(() => s.script(`if ( canvas.scene.walls.get(A.id) ) await canvas.scene.deleteEmbeddedDocuments("Wall", [A.id]); await new Promise(r => setTimeout(r, 600)); return true;`, { id: door.id }));
     const on = [["set", "stackUnfold", true]];
 
@@ -93,20 +98,30 @@ export default {
       const pile = a.open.stack;
       if ( !ctx.expect(!!pile && (pile.chips.join() === "door,Guard"), `${who}: the pointer on the door's icon, over the creature — the pile unfolds with the door's chip under the creature's (${JSON.stringify(pile?.chips ?? null)}; Foundry's door: ${a.open.door === door.id})`) ) { await s.back(); continue; }
       ctx.expect((a.open.door === door.id) && (pile.picked === "door") && (pile.label === a.words.door), `${who}: the door is the one picked, as Foundry has it under the pointer, and it is named (${pile.picked}; « ${pile.label} »)`);
-      // The door's chip stands on the creature's centre; its icon stays on the left edge of the square.
-      const [low, high] = pile.slots, chip = { x: low.x + (s.at.size * 0.3), y: low.y + 10 };
-      if ( !ctx.expect(chip.x > door.right + 4, `the trial point of the door's chip is off its icon (${Math.round(chip.x)} > ${Math.round(door.right)})`) ) { await s.back(); continue; }
+      // The door's chip stands on the creature's centre; its icon stays on the edge of the square.
+      const [low, high] = pile.slots, chip = { x: low.x + (side * s.at.size * 0.3), y: low.y + 10 };
+      if ( !ctx.expect(((chip.x - door.edge) * side) > 4, `the trial point of the door's chip is off its icon (${Math.round(chip.x)}, the icon ends at ${Math.round(door.edge)})`) ) { await s.back(); continue; }
 
-      const b = await run([...on, ["rest"], ["move", high], ["see", "guard"], ["move", chip], ["see", "chip"], ["click", chip], ["see", "menu"], ["escape"], ["away"], ["see", "folded"]]);
+      const b = await run([...on, ["rest"], ["move", high], ["see", "guard"], ["move", chip], ["see", "chip"], ["click", chip], ["see", "clicked"]]);
+      Object.assign(b, await run([["untilState", 1, 9000], ["see", "opened"], ["away"]]));
       ctx.expect(b.guard.stack?.picked === "Guard", `${who}: the pointer on the creature's chip picks the creature (${b.guard.stack?.picked})`);
       ctx.expect((b.chip.stack?.picked === "door") && (b.chip.door === null), `${who}: the pointer on the door's chip, away from its icon, picks the door (${b.chip.stack?.picked}; Foundry's door: ${b.chip.door})`);
-      ctx.expect((b.menu.menu ?? "").startsWith(a.words.door) && b.menu.menu.includes(a.words.open), `${who}: a left click there opens the door's menu (« ${b.menu.menu} »)`);
-      ctx.expect((b.menu.state === 0) && (b.menu.hand.join() === "Magicien") && !b.menu.used && !!b.menu.stack?.pinned, `${who}: the door does not move, nothing is selected, the pile waits under the menu (door state ${b.menu.state}; in hand ${b.menu.hand.join(", ")}; pinned ${b.menu.stack?.pinned})`);
-      ctx.expect(b.folded.stack === null, `${who}: the menu closed and the pointer away, the pile folds`);
+      ctx.expect((b.clicked.menu === null) && (b.opened.menu === null) && (b.opened.state === 1), `${who}: a left click there opens the door at once, with no menu (menu « ${b.opened.menu} »; door state ${b.opened.state})`);
+      ctx.expect((b.opened.hand.join() === "Magicien") && !b.opened.used && (b.opened.stack === null), `${who}: the character in hand went to open it, nothing else is selected or used, and the door open, the pile folds (in hand ${b.opened.hand.join(", ")}; pile ${JSON.stringify(b.opened.stack?.chips ?? null)})`);
+      await shut(600);
       await s.back();
 
-      const c = await run([...on, ["rest"], ["move", chip], ["shaky", chip, 2], ["see", "menu"], ["escape"], ["away"]]);
-      ctx.expect((c.menu.menu ?? "").startsWith(a.words.door) && c.menu.menu.includes(a.words.open), `${who}: a right click on the door's chip, the hand shaking, opens it too (« ${c.menu.menu} »)`);
+      const c = await run([...on, ["rest"], ["move", chip], ["shaky", chip, 2], ["see", "menu"], ["escape"], ["away"], ["see", "folded"]]);
+      ctx.expect((c.menu.menu ?? "").startsWith(a.words.door) && c.menu.menu.includes(a.words.open), `${who}: a right click on the door's chip, the hand shaking, opens the door's menu (« ${c.menu.menu} »)`);
+      ctx.expect((c.menu.state === 0) && (c.menu.hand.join() === "Magicien") && !c.menu.used && !!c.menu.stack?.pinned, `${who}: the door does not move, nothing is selected, the pile waits under the menu (door state ${c.menu.state}; in hand ${c.menu.hand.join(", ")}; pinned ${c.menu.stack?.pinned})`);
+      ctx.expect(c.folded.stack === null, `${who}: the menu closed and the pointer away, the pile folds`);
+      await s.back();
+
+      await state(2, 600);
+      const l = await run([...on, ["rest"], ["move", chip], ["see", "chip"], ["click", chip]]);
+      Object.assign(l, await run([["wait", 6000], ["see", "after"], ["away"]]));
+      ctx.expect((l.chip.stack?.picked === "door") && (l.after.menu === null) && (l.after.state === 2), `${who}: opposite — the door locked: the same left click opens neither the door nor a menu (picked ${l.chip.stack?.picked}; menu « ${l.after.menu} »; door state ${l.after.state})`);
+      await shut(600);
       await s.back();
 
       const d = await run([...on, ["rest"], ["see", "before"], ["click", door.icon], ["wait", 1500], ["see", "after"], ["away"]]);

@@ -15,9 +15,10 @@
  *
  * A door whose icon lies on a creature, and what a neighbour module declares under one (a chest, a pile of objects, a trap:
  * ui/stack-unfold-things.mjs) have their chip too, outside an aim: none is a token for the engine's mouse (`unfoldedThing`). A right
- * click on its chip opens its menu; so does a left click, unless its module marks one entry as the element's own left click
- * (`primary`, ui/menu-declared.mjs): that entry then runs at once (a chest opens). The pointer on the door's own icon: the pile
- * opens with the door picked, and a press there stays what it was without the pile.
+ * click on its chip opens its menu; so does a left click, unless one of its entries is marked as the element's own left click
+ * (`primary`, ui/stack-unfold-things.mjs `thingPrimary`): that entry then runs at once (a door opens or closes, a chest is
+ * searched). The pointer on the door's own icon: the pile opens with the door picked, and a press there stays what it was without
+ * the pile.
  *
  * While the setting is on, the context menu shows no portrait of what a pile unfolds (ui/menu-stack.mjs `stackOf`); a menu opened
  * from a chip keeps its first line, the name of what it is about.
@@ -30,14 +31,13 @@ import { UNFOLD_DEFAULTS as U, unfoldChoice, unfoldHolds, unfoldKey, unfoldMoved
 import { route } from "../runtime/router.mjs";
 import { shownName } from "../runtime/table/shown-name.mjs";
 import { theaterActive } from "../runtime/table/theater-state.mjs";
-import { declaredPrimary } from "./menu-declared.mjs";
 import { muteMenuOutline } from "./menu-outline.mjs";
 import { stackOf, tokensAt } from "./menu-stack.mjs";
 import { closeMenu, menu, openTargetMenu } from "./pointer-menu.mjs";
 import { exclusive, picking, placing, targeting } from "./pointer.mjs";
 import { replayHover } from "./pointer-mouse.mjs";
 import { registerUnfoldSetting, unfoldOn as on } from "./stack-unfold-on.mjs";
-import { hoveredDoorId, thingHovered, thingsAt, thingTarget } from "./stack-unfold-things.mjs";
+import { hoveredDoorId, thingHovered, thingPrimary, thingsAt, thingTarget } from "./stack-unfold-things.mjs";
 import { buildView, destroyView, labelOf, placeView } from "./stack-unfold-view.mjs";
 
 /** Room kept under the top of the window, in screen pixels: the scene's navigation bar lies there. */
@@ -220,13 +220,13 @@ export function unfoldedThing() {
 
 /**
  * A click on the chip of a thing, read as the scene has it now for the token in hand; nothing when it is no longer there. A left click
- * runs at once the entry its module marks as the element's own left click (`primary`); any other click, or with no such entry, opens
- * its menu.
+ * runs at once the entry marked as the element's own left click (`thingPrimary`: a door's « Open » or « Close », what a neighbour
+ * marks so); any other click, or with no such entry, opens its menu.
  */
 export function clickThing(event, thing) {
   const target = thingTarget(thing);
   if ( !target ) return;
-  const direct = ((event.button === 0) && (target.kind === "declared")) ? declaredPrimary(target) : null;
+  const direct = (event.button === 0) ? thingPrimary(target) : null;
   if ( !direct ) return openTargetMenu(event, target, stackOf(thing.point, target), thing.point, { named: true });
   closeMenu();
   exclusive(() => direct.run(event));

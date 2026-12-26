@@ -1,5 +1,5 @@
 /**
- * EXPERIMENTAL (branch experimental/stack-unfold) — the unfolded stack's setting, alone in its file: what stands down while it is on
+ * EXPERIMENTAL (setting `stackUnfold`, off by default) — the unfolded stack's setting, alone in its file: what stands down while it is on
  * (the aim's Tab over a pile, ui/aim-stack.mjs; the menu's portraits, ui/menu-stack.mjs) asks here, without loading the pile itself.
  *
  * Setting: `stackUnfold` (user, off by default). The pile: ui/stack-unfold.mjs.

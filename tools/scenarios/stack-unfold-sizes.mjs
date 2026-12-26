@@ -1,5 +1,5 @@
 /**
- * EXPERIMENTAL (branch experimental/stack-unfold) — the unfolded stack and sizes (core/table/stack-unfold.mjs `unfoldSlots`): a Medium
+ * EXPERIMENTAL (setting `stackUnfold`, off by default) — the unfolded stack and sizes (core/table/stack-unfold.mjs `unfoldSlots`): a Medium
  * creature under a Large one that flies over it. On the GM's client and on a real player's (« claude player », the Wizard in hand);
  * real pointer events.
  *  1. the pointer rests on the small one's square: the pile unfolds, the small one at the bottom, the large one above;

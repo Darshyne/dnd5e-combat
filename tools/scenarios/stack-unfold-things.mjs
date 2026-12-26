@@ -1,5 +1,5 @@
 /**
- * EXPERIMENTAL (branch experimental/stack-unfold) — the unfolded stack and what is neither a token nor a door (ui/stack-unfold-things.mjs):
+ * EXPERIMENTAL (setting `stackUnfold`, off by default) — the unfolded stack and what is neither a token nor a door (ui/stack-unfold-things.mjs):
  * a creature standing on a chest and a trap that a neighbour module declares there (hook `pointTargets`, spec MNU-130). A probe plays
  * the neighbour, on the GM's client and on a real player's (« claude player », the Wizard in hand); real pointer events.
  *  1. the pointer rests on the creature: the pile unfolds with a chip for the trap, one for the chest, the creature on top and picked;

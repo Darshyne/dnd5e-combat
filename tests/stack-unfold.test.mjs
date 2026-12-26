@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { UNFOLD_DEFAULTS, unfoldChoice, unfoldHolds, unfoldKey, unfoldMoved, unfoldPick, unfoldSlots } from "../module/scripts/core/table/stack-unfold.mjs";
 
-/** Experimental (branch experimental/stack-unfold): the geometry of the unfolded stack. */
+/** Experimental (setting `stackUnfold`, off by default): the geometry of the unfolded stack. */
 const GRID = 100;
 const pile = n => Array.from({ length: n }, (_, i) => ({ id: `t${i}`, x: 500, y: 500, w: GRID, h: GRID }));
 const flat = { ...UNFOLD_DEFAULTS, grow: 0, lean: 0 };

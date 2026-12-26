@@ -14,7 +14,7 @@ export function declaredAt(point, token) {
   // elevation? }`: `id` unique and stable, `name` and image as THIS user may see them, `entries()` its menu, `{ icon, label, run(event),
   // group? }` each, `bounds` `{ x, y, width, height }` in scene pixels for the frame. Push only what this user sees and may use: a target
   // pushed is a portrait shown. Nothing else: the hook fires several times per right-click. Never push what already is a token or a door.
-  // Experimental (branch experimental/stack-unfold): one entry may carry `primary: true` — what a left click on the element's chip of
+  // Experimental (setting `stackUnfold`, off by default): one entry may carry `primary: true` — what a left click on the element's chip of
   // the unfolded stack does at once (ui/stack-unfold-things.mjs `thingPrimary`); with none, that click opens the menu. A target may
   // carry `area: true`: the point only lies in an area the element spreads over (a trap's zone of effect), not on the element itself —
   // it keeps its portrait, the unfolded stack gives it no chip.

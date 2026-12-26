@@ -1,5 +1,5 @@
 /**
- * EXPERIMENTAL (branch experimental/stack-unfold) — the unfolded stack and a door (ui/stack-unfold-things.mjs): a creature standing
+ * EXPERIMENTAL (setting `stackUnfold`, off by default) — the unfolded stack and a door (ui/stack-unfold-things.mjs): a creature standing
  * against a door, the door's icon half on its square, the door on the Wizard's side of it: who opens a door walks to its own side. Played on the
  * GM's client and on a real player's (« claude player », the Wizard in hand); real pointer events. The door stops movement only: the
  * Wizard keeps the creature in sight. A page run stays well under the connector's time for one command: a wait is its own run.

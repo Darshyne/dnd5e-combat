@@ -1,5 +1,5 @@
 /**
- * EXPERIMENTAL (branch experimental/stack-unfold, never released as is) — the unfolded stack, on this client.
+ * EXPERIMENTAL (setting `stackUnfold`, off by default) — the unfolded stack, on this client.
  *
  * The pointer rests on several tokens lying on one spot: the pile unfolds upwards like a stack of chips seen at an angle, the bottom
  * one where the pile stands. The chip under the pointer stands out, and the engine's mouse reads its token instead of the one Foundry

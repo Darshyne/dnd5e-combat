@@ -1,5 +1,5 @@
 /**
- * EXPERIMENTAL (branch experimental/stack-unfold, never released as is) — the unfolded stack: when the pointer rests on several
+ * EXPERIMENTAL (setting `stackUnfold`, off by default) — the unfolded stack: when the pointer rests on several
  * elements lying on one spot, the pile unfolds upwards like a stack of chips seen at an angle, and the chip under the pointer is
  * the one a click is about. A picture only: the real tokens are never moved (ui/stack-unfold.mjs draws copies).
  *

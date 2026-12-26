@@ -1,5 +1,5 @@
 /**
- * EXPERIMENTAL (branch experimental/stack-unfold) — what is no token in the unfolded stack. A door whose icon lies on a creature;
+ * EXPERIMENTAL (setting `stackUnfold`, off by default) — what is no token in the unfolded stack. A door whose icon lies on a creature;
  * a chest, a pile of objects, a trap, a lever… that a neighbour module declares under the pointer for the context menu's portraits
  * (hook `pointTargets`, ui/menu-declared.mjs, spec MNU-130). Each one gets a chip under the creatures standing on it. The engine
  * names none of the neighbours' elements.

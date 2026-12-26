@@ -5,7 +5,7 @@
  *
  * Setting: `menuPortraits` (user, on by default). Off: one element, one menu, as before.
  *
- * Experimental (branch experimental/stack-unfold): while the unfolded stack is on for this user, no portrait where a creature is
+ * Experimental (setting `stackUnfold`, off by default): while the unfolded stack is on for this user, no portrait where a creature is
  * among the elements — the pile unfolds them there (ui/stack-unfold.mjs). A door over a neighbour's element, no creature there, never
  * unfolds: it keeps its portraits.
  */

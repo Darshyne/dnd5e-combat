@@ -12,7 +12,9 @@
  *     menu too, and runs nothing;
  *  5. the neighbour takes the chest back while the pile is unfolded: a click on its chip opens nothing and runs nothing;
  *  6. in an aim nothing unfolds there: a thing cannot be aimed at, and one creature is no pile;
- *  7. opposite: the neighbour declares nothing — one creature, no pile.
+ *  7. opposite: the neighbour declares nothing — one creature, no pile;
+ *  8. the neighbour declares an area there (`area`: a trap's zone of effect): it has no chip — alone with the creature, no pile; with
+ *     the chest, the chest's chip alone; opposite, the pile off: the menu of the creature keeps its portrait.
  * Restored: the placed token, the settings, the probes, the targets, the pause.
  */
 import { stage } from "../lib/aim-stack-page.mjs";
@@ -24,10 +26,11 @@ const menus = await import("/modules/dnd5e-combat/scripts/ui/pointer-menu.mjs");
 const HOOK = "dnd5e-combat.pointTargets";
 if ( !window.dasUnfoldProbe ) {
   const probe = window.dasUnfoldProbe = { give: [], ran: [], asked: 0 };
-  const thing = (key, name, look, primary=false) => ({ id: "das-probe." + key, name, ...look, bounds: { x: A.square.x, y: A.square.y, width: A.square.size, height: A.square.size },
+  const thing = (key, name, look, primary=false, area=false) => ({ id: "das-probe." + key, name, ...look, ...(area ? { area: true } : {}), bounds: { x: A.square.x, y: A.square.y, width: A.square.size, height: A.square.size },
     entries: () => [{ icon: "fa-solid fa-gear", label: "Probe: set up the " + key, run: () => { probe.ran.push(key + " set up"); } },
       { icon: "fa-solid fa-hand", label: "Probe: use the " + key, ...(primary ? { primary: true } : {}), run: () => { probe.ran.push(key); } }] });
-  const things = { chest: thing("chest", "Probe chest", { img: "icons/svg/chest.svg" }, true), trap: thing("trap", "Probe trap", { icon: "fa-solid fa-skull-crossbones" }) };
+  const things = { chest: thing("chest", "Probe chest", { img: "icons/svg/chest.svg" }, true), trap: thing("trap", "Probe trap", { icon: "fa-solid fa-skull-crossbones" }),
+    zone: thing("zone", "Probe zone", { icon: "fa-solid fa-burst" }, false, true) };
   probe.id = Hooks.on(HOOK, (targets, { point }) => {
     probe.asked++;
     const { x, y, size } = A.square;
@@ -52,7 +55,7 @@ const shakyClick = async (p, button=0) => {
 const moveTo = async p => { const at = client(p); view.dispatchEvent(mk("pointermove", at)); await pause(120); view.dispatchEvent(mk("pointermove", { x: at.x + 1, y: at.y })); await pause(280); };
 const menuText = () => (menus.menu ? menus.menu.innerText.replace(/\s+/g, " ").trim().slice(0, 160) : null);
 const out = {};
-const was = { unfold: game.settings.get("dnd5e-combat", "stackUnfold"), click: game.settings.get("dnd5e-combat", "clickToAttack") };
+const was = { unfold: game.settings.get("dnd5e-combat", "stackUnfold"), click: game.settings.get("dnd5e-combat", "clickToAttack"), portraits: game.settings.get("dnd5e-combat", "menuPortraits") };
 try {
   canvas.tokens.get(A.mage).control({ releaseOthers: true });
   for ( const [op, a, b] of A.steps ) {
@@ -60,7 +63,8 @@ try {
     else if ( op === "rest" ) { uses.length = 0; await hoverAt(A.point); await pause(350); }
     else if ( op === "aim" ) { out.opened = await aimAt("attack", A.point); await pause(350); }
     else if ( op === "move" ) await moveTo(a);
-    else if ( op === "see" ) out[a] = { ...snap(), stack: now(), hand: canvas.tokens.controlled.map(t => t.document.name).sort(), menu: menuText(), ran: [...probe.ran], used: uses.length };
+    else if ( op === "see" ) out[a] = { ...snap(), stack: now(), hand: canvas.tokens.controlled.map(t => t.document.name).sort(), menu: menuText(), ran: [...probe.ran], used: uses.length,
+      portraits: [...document.querySelectorAll(".dnd5e-combat-menu-portraits button")].map(el => el.getAttribute("aria-label") ?? el.title ?? "").join(" | ") };
     else if ( op === "click" ) await clickAt(a, b ?? 0);
     else if ( op === "shaky" ) await shakyClick(a, b ?? 0);
     else if ( op === "entry" ) { [...document.querySelectorAll(".dnd5e-combat-menu > button")].find(el => el.textContent.trim() === a)?.click(); await pause(500); }
@@ -73,6 +77,7 @@ try {
 finally {
   if ( game.settings.get("dnd5e-combat", "stackUnfold") !== was.unfold ) await game.settings.set("dnd5e-combat", "stackUnfold", was.unfold);
   if ( game.settings.get("dnd5e-combat", "clickToAttack") !== was.click ) await game.settings.set("dnd5e-combat", "clickToAttack", was.click);
+  if ( game.settings.get("dnd5e-combat", "menuPortraits") !== was.portraits ) await game.settings.set("dnd5e-combat", "menuPortraits", was.portraits);
   document.querySelector(".dnd5e-combat-menu")?.remove();
 }
 return out;`;
@@ -128,6 +133,14 @@ export default {
 
       const f = await run([["set", "stackUnfold", true], ["give", []], ["rest"], ["see", "alone"], ["away"]]);
       ctx.expect(f.alone.stack === null, `${who}: opposite — the neighbour declares nothing: one creature, no pile (${JSON.stringify(f.alone.stack?.chips ?? null)})`);
+      await s.back();
+
+      const g = await run([["set", "stackUnfold", true], ["give", ["zone"]], ["rest"], ["see", "zone"], ["away"], ["give", ["chest", "zone"]], ["rest"], ["see", "both"], ["away"]]);
+      ctx.expect(g.zone.stack === null, `${who}: an area the neighbour declares there (a trap's zone of effect) has no chip — alone with the creature, no pile (${JSON.stringify(g.zone.stack?.chips ?? null)})`);
+      ctx.expect(g.both.stack?.chips.join() === "chest,Guard", `${who}: with the chest there too, the chest's chip alone under the creature's (${JSON.stringify(g.both.stack?.chips ?? null)})`);
+      await s.back();
+      const h = await run([["set", "stackUnfold", false], ["set", "menuPortraits", true], ["give", ["zone"]], ["rest"], ["click", point, 2], ["see", "menu"], ["escape"], ["away"]]);
+      ctx.expect(/Probe zone/.test(h.menu.portraits) && (h.menu.portraits.split(" | ").length === 2), `${who}: opposite — the pile off, the menu of the creature keeps the area's portrait beside the creature's (« ${h.menu.portraits} »)`);
       await s.back();
     }
   }

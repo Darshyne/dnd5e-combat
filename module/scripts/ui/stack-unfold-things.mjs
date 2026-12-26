@@ -31,7 +31,9 @@ const handless = me => !me && (!game.user.isGM || !!canvas.tokens.controlled.len
 
 /**
  * The doors and the declared elements under a point of the scene, as chips, in the order of the menu's portraits (the doors first):
- * `{ id, name, img | icon, elevation, point, door? }`. Empty when no menu would open there for this user.
+ * `{ id, name, img | icon, elevation, point, door? }`. Empty when no menu would open there for this user. A declared element that is
+ * only an area around the point (`area`: a trap's zone of effect, away from its trigger) has no chip: it would give a pile to every
+ * creature standing in it (the owner, 2026-12-26). The menu's portraits keep it.
  * @param {{ x: number, y: number }} point
  */
 export function thingsAt(point) {
@@ -39,7 +41,7 @@ export function thingsAt(point) {
   if ( handless(me) ) return [];
   const doors = doorsAt(point).map(wall => doorTarget(wall, me)).filter(target => entriesOf(target).length)
     .map(target => ({ id: target.document.uuid, door: true, point, ...portraitOf(target) }));
-  const declared = declaredAt(point, me).filter(target => declaredEntries(target).length)
+  const declared = declaredAt(point, me).filter(target => !target.declared.area && declaredEntries(target).length)
     .map(target => ({ id: target.id, elevation: target.declared.elevation, point: target.point, ...portraitOf(target) }));
   return [...doors, ...declared];
 }

@@ -1,0 +1,138 @@
+/**
+ * EXPERIMENTAL (branch experimental/stack-unfold) — the unfolded stack and a door (ui/stack-unfold-things.mjs): a creature standing
+ * against a door, the door's icon half on its square. Played on the GM's client and on a real player's (« claude player », the
+ * Wizard in hand); real pointer events. The door stops movement only: the Wizard keeps the creature in sight.
+ *  1. the pointer rests on the door's icon, over the creature: the pile unfolds with a chip for the door under the creature's; the
+ *     door is the one picked, as Foundry has it under the pointer, and it is named;
+ *  2. the pointer on the creature's chip picks the creature;
+ *  3. the pointer on the door's chip, away from its icon: a left click opens the door's menu; the door does not move, nothing is
+ *     selected; the pile waits under the menu;
+ *  4. a right click there, the hand shaking, opens it too;
+ *  5. a left click on the icon itself, the door picked: the click stays what it was without the pile — no menu of the chip;
+ *  6. the door opens while the pile is unfolded: the pile folds (its chip would lie);
+ *  7. in an aim nothing unfolds there: a door cannot be aimed at, and one creature is no pile;
+ *  8. opposite: the setting off — nothing unfolds on the icon.
+ * Restored: the placed token and door, the settings, the targets, the pause.
+ */
+import { pause, stage } from "../lib/aim-stack-page.mjs";
+
+/** GM page: a closed door along the left edge of the creature's square, movement only; a point of its icon that is on the creature. */
+const DOOR = String.raw`
+const [w] = await canvas.scene.createEmbeddedDocuments("Wall", [{ c: [A.x, A.y - 30, A.x, A.y + 30], door: 1, ds: 0, sight: 0, light: 0, sound: 0 }]);
+for ( let i = 0; (i < 40) && !canvas.walls.get(w.id)?.doorControl; i++ ) await new Promise(r => setTimeout(r, 100));
+await new Promise(r => setTimeout(r, 500));
+const control = canvas.walls.get(w.id)?.doorControl;
+if ( !control ) return null;
+const right = control.x + control.hitArea.x + control.hitArea.width;
+return { id: w.id, uuid: w.uuid, right, icon: { x: A.x + ((right - A.x) / 2), y: A.y } };`;
+
+/** Page side, after the aim pile's tools: `A.steps` (`[op, a, b]`), what the named steps saw. */
+const PAGE = String.raw`
+const unfold = await import("/modules/dnd5e-combat/scripts/ui/stack-unfold.mjs");
+const menus = await import("/modules/dnd5e-combat/scripts/ui/pointer-menu.mjs");
+const round = n => Math.round(n * 100) / 100;
+const label = id => ((id === A.door.uuid) ? "door" : named(id));
+const now = () => { const u = unfold.unfoldedNow(); return u ? { chips: u.ids.map(label), picked: label(u.picked), things: u.things.map(label), inside: u.inside,
+  open: round(u.open), label: u.label, pinned: u.pinned, slots: u.slots, drawn: u.real.map(r => r.drawn).join() } : null; };
+const shakyClick = async (p, button=0) => {
+  const at = client(p), end = { x: at.x + 2, y: at.y + 1 }, held = (button === 2) ? 2 : 1;
+  view.dispatchEvent(mk("pointerdown", at, { button, buttons: held }));
+  await pause(30);
+  view.dispatchEvent(mk("pointermove", end, { buttons: held }));
+  await pause(30);
+  view.dispatchEvent(mk("pointerup", end, { button, buttons: 0 }));
+  await pause(700);
+};
+const moveTo = async p => { const at = client(p); view.dispatchEvent(mk("pointermove", at)); await pause(120); view.dispatchEvent(mk("pointermove", { x: at.x + 1, y: at.y })); await pause(280); };
+const menuText = () => (menus.menu ? menus.menu.innerText.replace(/\s+/g, " ").trim().slice(0, 160) : null);
+const out = { words: { door: game.i18n.localize("DND5ECOMBAT.Menu.Porte"), open: game.i18n.localize("DND5ECOMBAT.Menu.Ouvrir") } };
+const was = { unfold: game.settings.get("dnd5e-combat", "stackUnfold") };
+try {
+  canvas.tokens.get(A.mage).control({ releaseOthers: true });
+  for ( const [op, a, b] of A.steps ) {
+    if ( op === "rest" ) { uses.length = 0; await hoverAt(A.point); await pause(350); }
+    else if ( op === "aim" ) { out.opened = await aimAt("attack", A.point); await pause(350); }
+    else if ( op === "move" ) await moveTo(a);
+    else if ( op === "see" ) out[a] = { ...snap(), stack: now(), hand: canvas.tokens.controlled.map(t => t.document.name).sort(), menu: menuText(), used: uses.length,
+      door: canvas.walls.hover?.id ?? null, state: canvas.scene.walls.get(A.door.id)?.ds ?? null };
+    else if ( op === "click" ) await clickAt(a, b ?? 0);
+    else if ( op === "shaky" ) await shakyClick(a, b ?? 0);
+    else if ( op === "away" ) { view.dispatchEvent(mk("pointermove", { x: 5, y: 5 })); await pause(900); }
+    else if ( op === "escape" ) await press("Escape");
+    else if ( op === "close" ) await closeAim(A.point);
+    else if ( op === "wait" ) await pause(a);
+    else if ( op === "swing" ) { await canvas.scene.walls.get(A.door.id).update({ ds: 1 }); await pause(400); }
+    else if ( op === "untilDoor" ) { await new Promise(done => { Hooks.once("updateWall", () => done()); setTimeout(done, 12000); }); await pause(400); }
+    else if ( op === "set" ) { await game.settings.set("dnd5e-combat", a, b); await pause(200); }
+  }
+}
+finally {
+  if ( game.settings.get("dnd5e-combat", "stackUnfold") !== was.unfold ) await game.settings.set("dnd5e-combat", "stackUnfold", was.unfold);
+  document.querySelector(".dnd5e-combat-menu")?.remove();
+}
+return out;`;
+
+export default {
+  name: "experimental — the unfolded stack: a door whose icon lies on a creature gets its chip, a click on the chip opens the door's menu, GM and player",
+  players: true,
+
+  async run(ctx) {
+    const s = await stage(ctx, { tokens: [{ name: "Guard", j: 1, ac: 15, disposition: -1 }] });
+    if ( !s ) return;
+    if ( !ctx.expect(!!s.items.attack, `the Wizard has a ranged attack (${s.items.attack?.name ?? "none"})`) ) return;
+    const guard = s.cell(0, 1);
+    const door = await s.script(DOOR, { x: s.at.x, y: guard.y });
+    if ( !ctx.expect(!!door, "the door is placed and has its icon") ) return;
+    const shut = wait => s.script(`const w = canvas.scene.walls.get(A.id); if ( w && (w.ds !== 0) ) await w.update({ ds: 0 }); await new Promise(r => setTimeout(r, A.wait)); return true;`, { id: door.id, wait });
+    ctx.restore(() => s.script(`if ( canvas.scene.walls.get(A.id) ) await canvas.scene.deleteEmbeddedDocuments("Wall", [A.id]); await new Promise(r => setTimeout(r, 600)); return true;`, { id: door.id }));
+    const on = [["set", "stackUnfold", true]];
+
+    for ( const [who, play] of s.sides ) {
+      const run = steps => play(PAGE, { point: door.icon, door, steps });
+      const a = await run([...on, ["rest"], ["see", "open"]]);
+      const pile = a.open.stack;
+      if ( !ctx.expect(!!pile && (pile.chips.join() === "door,Guard"), `${who}: the pointer on the door's icon, over the creature — the pile unfolds with the door's chip under the creature's (${JSON.stringify(pile?.chips ?? null)}; Foundry's door: ${a.open.door === door.id})`) ) { await s.back(); continue; }
+      ctx.expect((a.open.door === door.id) && (pile.picked === "door") && (pile.label === a.words.door), `${who}: the door is the one picked, as Foundry has it under the pointer, and it is named (${pile.picked}; « ${pile.label} »)`);
+      // The door's chip stands on the creature's centre; its icon stays on the left edge of the square.
+      const [low, high] = pile.slots, chip = { x: low.x + (s.at.size * 0.3), y: low.y + 10 };
+      if ( !ctx.expect(chip.x > door.right + 4, `the trial point of the door's chip is off its icon (${Math.round(chip.x)} > ${Math.round(door.right)})`) ) { await s.back(); continue; }
+
+      const b = await run([...on, ["rest"], ["move", high], ["see", "guard"], ["move", chip], ["see", "chip"], ["click", chip], ["see", "menu"], ["escape"], ["away"], ["see", "folded"]]);
+      ctx.expect(b.guard.stack?.picked === "Guard", `${who}: the pointer on the creature's chip picks the creature (${b.guard.stack?.picked})`);
+      ctx.expect((b.chip.stack?.picked === "door") && (b.chip.door === null), `${who}: the pointer on the door's chip, away from its icon, picks the door (${b.chip.stack?.picked}; Foundry's door: ${b.chip.door})`);
+      ctx.expect((b.menu.menu ?? "").startsWith(a.words.door) && b.menu.menu.includes(a.words.open), `${who}: a left click there opens the door's menu (« ${b.menu.menu} »)`);
+      ctx.expect((b.menu.state === 0) && (b.menu.hand.join() === "Magicien") && !b.menu.used && !!b.menu.stack?.pinned, `${who}: the door does not move, nothing is selected, the pile waits under the menu (door state ${b.menu.state}; in hand ${b.menu.hand.join(", ")}; pinned ${b.menu.stack?.pinned})`);
+      ctx.expect(b.folded.stack === null, `${who}: the menu closed and the pointer away, the pile folds`);
+      await s.back();
+
+      const c = await run([...on, ["rest"], ["move", chip], ["shaky", chip, 2], ["see", "menu"], ["escape"], ["away"]]);
+      ctx.expect((c.menu.menu ?? "").startsWith(a.words.door) && c.menu.menu.includes(a.words.open), `${who}: a right click on the door's chip, the hand shaking, opens it too (« ${c.menu.menu} »)`);
+      await s.back();
+
+      const d = await run([...on, ["rest"], ["see", "before"], ["click", door.icon], ["wait", 1500], ["see", "after"], ["away"]]);
+      ctx.expect((d.before.stack?.picked === "door") && (d.after.menu === null), `${who}: a left click on the icon itself, the door picked, stays the click it was without the pile: no menu of the chip (menu « ${d.after.menu} »; door state ${d.after.state}; pile ${JSON.stringify(d.after.stack?.chips ?? null)})`);
+      await shut(600);
+      await s.back();
+
+      // The GM opens the door from its own page; for the player, the GM opens it while the player's page waits for the news.
+      let e;
+      if ( who === "GM" ) e = await run([...on, ["rest"], ["see", "open"], ["swing"], ["see", "after"], ["away"]]);
+      else {
+        const swing = pause(5000).then(() => s.script(`await canvas.scene.walls.get(A.id).update({ ds: 1 }); return true;`, { id: door.id }));
+        e = await run([...on, ["rest"], ["see", "open"], ["untilDoor"], ["see", "after"], ["away"]]);
+        await swing;
+      }
+      ctx.expect(!!e.open.stack && (e.after.state === 1) && (e.after.stack === null), `${who}: the door opens while the pile is unfolded — the pile folds (before ${JSON.stringify(e.open.stack?.chips ?? null)}; door state ${e.after.state}; after ${JSON.stringify(e.after.stack?.chips ?? null)})`);
+      await shut(600);
+      await s.back();
+
+      const f = await run([...on, ["aim"], ["rest"], ["see", "aim"], ["close"]]);
+      ctx.expect(f.opened && (f.aim.stack === null), `${who}: in an aim nothing unfolds there: a door cannot be aimed at, and one creature is no pile (${JSON.stringify(f.aim.stack?.chips ?? null)})`);
+      await s.back();
+
+      const g = await run([["set", "stackUnfold", false], ["rest"], ["see", "off"], ["away"]]);
+      ctx.expect((g.off.stack === null) && (g.off.door === door.id), `${who}: opposite — the setting off: nothing unfolds on the icon (${JSON.stringify(g.off.stack?.chips ?? null)})`);
+      await s.back();
+    }
+  }
+};

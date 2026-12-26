@@ -619,8 +619,9 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 ### `deleteWall`
 
-1. vision: sources to rebuild
-2. perception: Devil's Sight or blind hearing not granted after an update
+1. unfolded stack: not folded
+2. vision: sources to rebuild
+3. perception: Devil's Sight or blind hearing not granted after an update
 
 ### `destroyToken`
 
@@ -1626,8 +1627,9 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 ### `updateWall`
 
-1. vision: sources to rebuild
-2. perception: Devil's Sight or blind hearing not granted after an update
+1. unfolded stack: not folded
+2. vision: sources to rebuild
+3. perception: Devil's Sight or blind hearing not granted after an update
 
 ### `updateWorldTime`
 

@@ -1,14 +1,17 @@
 /**
- * EXPERIMENTAL (branch experimental/stack-unfold) — what is neither a token nor a door in the unfolded stack: a chest, a pile of
- * objects, a trap, a lever… that a neighbour module declares under the pointer for the context menu's portraits (hook `pointTargets`,
- * ui/menu-declared.mjs, spec MNU-130). Each one gets a chip under the creatures standing on it. The engine names none of them.
+ * EXPERIMENTAL (branch experimental/stack-unfold) — what is no token in the unfolded stack. A door whose icon lies on a creature;
+ * a chest, a pile of objects, a trap, a lever… that a neighbour module declares under the pointer for the context menu's portraits
+ * (hook `pointTargets`, ui/menu-declared.mjs, spec MNU-130). Each one gets a chip under the creatures standing on it. The engine
+ * names none of the neighbours' elements.
  *
- * Read as the menu reads them: only what the neighbour pushes for this user and the token in hand, and only what has a menu. A chip
- * is a picture: a press on it asks the neighbour again, and opens the menu of what is still declared there.
+ * Read as the menu reads them (ui/menu-stack.mjs): only what this user may point at with the token in hand, and only what has a
+ * menu. A chip is a picture: a press on it reads the scene again, and opens the menu of what is still there.
  */
 
+import { hoveredDoor } from "./menu-entries-place.mjs";
 import { declaredAt, declaredEntries } from "./menu-declared.mjs";
-import { portraitOf } from "./menu-stack.mjs";
+import { doorsAt, portraitOf } from "./menu-stack.mjs";
+import { doorTarget, entriesOf } from "./menu-target.mjs";
 import { actingToken } from "./pointer.mjs";
 
 /** The chip of a thing: a dark disc, its image or its icon on it. Sizes on a face one unit wide. */
@@ -22,24 +25,43 @@ const GLYPH_SPAN = 0.5;
 /** The ring of a picked thing: it has no border on the board to take its colour from. */
 export const THING_RING = 0xffffff;
 
+/** No menu opens on the scene for this user: a player with no token in hand, the GM with several selected (MNU-70). */
+const handless = me => !me && (!game.user.isGM || !!canvas.tokens.controlled.length);
+
 /**
- * The declared elements under a point of the scene, as chips: `{ id, name, img | icon, elevation, point }`. Empty when no menu would
- * open there for this user: a player with no token in hand, the GM with several selected (MNU-70).
+ * The doors and the declared elements under a point of the scene, as chips, in the order of the menu's portraits (the doors first):
+ * `{ id, name, img | icon, elevation, point, door? }`. Empty when no menu would open there for this user.
  * @param {{ x: number, y: number }} point
  */
 export function thingsAt(point) {
   const me = actingToken();
-  if ( !me && (!game.user.isGM || canvas.tokens.controlled.length) ) return [];
-  return declaredAt(point, me).filter(target => declaredEntries(target).length)
+  if ( handless(me) ) return [];
+  const doors = doorsAt(point).map(wall => doorTarget(wall, me)).filter(target => entriesOf(target).length)
+    .map(target => ({ id: target.document.uuid, door: true, point, ...portraitOf(target) }));
+  const declared = declaredAt(point, me).filter(target => declaredEntries(target).length)
     .map(target => ({ id: target.id, elevation: target.declared.elevation, point: target.point, ...portraitOf(target) }));
+  return [...doors, ...declared];
 }
 
-/** The menu target of a chip's thing as its module declares it now, for the token in hand now; null when it is no longer there. */
+/** The menu target of a chip's thing as the scene has it now, for the token in hand now; null when it is no longer there. */
 export function thingTarget(thing) {
   const me = actingToken();
-  if ( !me && (!game.user.isGM || canvas.tokens.controlled.length) ) return null;
+  if ( handless(me) ) return null;
+  if ( thing.door ) {
+    const wall = doorsAt(thing.point).find(door => door.document.uuid === thing.id);
+    return wall ? doorTarget(wall, me) : null;
+  }
   return declaredAt(thing.point, me).find(target => target.id === thing.id) ?? null;
 }
+
+/**
+ * Is this chip's thing the very door Foundry has under the pointer? A press on its icon then stays what it was without the pile: the
+ * engine's or Foundry's own click on a door.
+ */
+export const thingHovered = thing => !!thing?.door && (hoveredDoor()?.document.uuid === thing.id);
+
+/** The door Foundry has under the pointer, as a chip's id; null with none. */
+export const hoveredDoorId = () => hoveredDoor()?.document.uuid ?? null;
 
 /**
  * The character Font Awesome draws for these classes (`fa-solid fa-box-open`), read from the page's own stylesheet: the first quoted

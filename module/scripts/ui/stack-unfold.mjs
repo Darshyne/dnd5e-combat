@@ -13,10 +13,12 @@
  * client meanwhile. No token is moved nor written, nothing is sent to the other clients. The pile is read by the menu's reader
  * (`tokensAt`, ui/menu-stack.mjs): only what this user sees and may point at, named as the menu names it (`shownName`).
  *
- * What a neighbour module declares under a creature (a chest, a pile of objects, a trap: ui/stack-unfold-things.mjs) has its chip
- * too, outside an aim: it is no token for the engine's mouse (`unfoldedThing`), and a click on it, left or right, opens its menu.
+ * A door whose icon lies on a creature, and what a neighbour module declares under one (a chest, a pile of objects, a trap:
+ * ui/stack-unfold-things.mjs) have their chip too, outside an aim: none is a token for the engine's mouse (`unfoldedThing`), and a
+ * click on its chip, left or right, opens its menu. The pointer on the door's own icon: the pile opens with the door picked, and a
+ * press there stays what it was without the pile.
  *
- * Geometry and first settings: core/table/stack-unfold.mjs. Setting: `stackUnfold` (user, off by default). A door has no chip yet.
+ * Geometry and first settings: core/table/stack-unfold.mjs. Setting: `stackUnfold` (user, off by default).
  */
 
 import { MODULE_ID } from "../constants.mjs";
@@ -30,7 +32,7 @@ import { stackOf, tokensAt } from "./menu-stack.mjs";
 import { menu, openTargetMenu } from "./pointer-menu.mjs";
 import { picking, placing, targeting } from "./pointer.mjs";
 import { replayHover } from "./pointer-mouse.mjs";
-import { thingsAt, thingTarget } from "./stack-unfold-things.mjs";
+import { hoveredDoorId, thingHovered, thingsAt, thingTarget } from "./stack-unfold-things.mjs";
 import { buildView, destroyView, labelOf, placeView } from "./stack-unfold-view.mjs";
 
 export const UNFOLD_SETTING = "stackUnfold";
@@ -137,8 +139,12 @@ function open() {
   const point = scenePoint(last);
   const items = pileAt(point);
   if ( !items.length || (pile && pile.inside) ) return;
+  // The pointer is on a door's icon. With a chip, the door is the one picked, as Foundry has it; with none (no menu for this user),
+  // nothing unfolds: a click there stays the door's. In an aim the creatures under the icon unfold: a door cannot be aimed at.
+  const door = aiming() ? null : hoveredDoorId();
+  if ( door && !items.some(item => item.thing?.id === door) ) return;
   close();
-  const hovered = items.findIndex(item => !!item.token && (item.token === canvas.tokens.hover));
+  const hovered = items.findIndex(item => door ? (item.thing?.id === door) : (!!item.token && (item.token === canvas.tokens.hover)));
   pile = { ...buildView(items, slotsOf(items)), key: keyOf(items), under: underKey(point), items, picked: (hovered >= 0) ? hovered : items.length - 1,
     at: { ...last }, moved: false, inside: true, goal: 1, progress: 0, timer: null };
   canvas.app.ticker.add(tick);
@@ -215,21 +221,23 @@ export function unfoldedThing() {
 /** A click on the chip of a thing: its menu, as its module declares it now for the token in hand; nothing when it is no longer there. */
 export function openThingMenu(event, thing) {
   const target = thingTarget(thing);
-  if ( target ) openTargetMenu(event, target, stackOf(target.point, target), target.point);
+  if ( target ) openTargetMenu(event, target, stackOf(thing.point, target), thing.point);
 }
 
 /**
  * A press on the board. True when it is about a chip of the unfolded pile and must not reach Foundry, which would act on what really
  * lies under the pointer; a plain left click then selects the chip's token when this user may (`attacks(document)`: is that click
- * the engine's click attack instead?); the chip of a thing selects nothing (`unfoldedThing`, its menu opens at the release). False when the pile is not concerned — or when the chip's token is the very one Foundry has under the
- * pointer: Foundry's own press does the same, the drag included.
+ * the engine's click attack instead?); the chip of a thing selects nothing (`unfoldedThing`, its menu opens at the release). False
+ * when the pile is not concerned — or when the chip's token, or its door, is the very one Foundry has under the pointer: the press
+ * does the same without the pile, the drag included.
  */
 export function unfoldPress(event, attacks=() => false) {
   if ( pile?.pinned ) {   // this press on the board has just closed the menu the pile waited under
     last = { x: event.clientX, y: event.clientY };
     unpin();
   }
-  if ( unfoldedThing() ) return true;
+  const thing = unfoldedThing();
+  if ( thing ) return !thingHovered(thing);
   const doc = unfoldedToken();
   if ( !doc || (doc === (canvas.tokens.hover?.document ?? null)) ) return false;
   if ( (event.button === 0) && doc.isOwner && !attacks(doc) ) doc.object?.control({ releaseOthers: !event.shiftKey });
@@ -261,5 +269,9 @@ export function registerStackUnfold() {
   const stale = doc => { if ( pile?.items.some(item => item.token?.document === doc) ) close(); };
   route("updateToken", stale, { always: true, label: "unfolded stack: not folded" });
   route("deleteToken", stale, { always: true, label: "unfolded stack: not folded" });
+  // A door of the pile opened, closed or left: its chip would lie.
+  const staleDoor = doc => { if ( pile?.items.some(item => item.thing?.id === doc.uuid) ) close(); };
+  route("updateWall", staleDoor, { always: true, label: "unfolded stack: not folded" });
+  route("deleteWall", staleDoor, { always: true, label: "unfolded stack: not folded" });
   route("canvasTearDown", () => { close(); }, { always: true, label: "unfolded stack: not folded" });
 }

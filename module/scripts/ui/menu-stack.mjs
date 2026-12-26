@@ -29,6 +29,9 @@ function doorOffered(wall) {
   return (wall.document.door !== CONST.WALL_DOOR_TYPES.SECRET) && game.user.can("WALL_DOORS") && !game.paused;
 }
 
+/** The doors whose icon lies under a point of the scene, for this user: the menu's portraits, the unfolded stack's chips. */
+export const doorsAt = point => canvas.walls.doors.filter(wall => doorOffered(wall) && inside(wall.doorControl, point));
+
 /** MNU-107: is this target still there for this user (the menu may stay open while a token leaves or hides)? `kept`: see `stackOf`. */
 export function targetOffered(target) {
   if ( target.kind === "token" ) {
@@ -75,7 +78,7 @@ export function tokensAt(point, kept=new Set()) {
 function targetsAt(point, token, first, kept=new Set()) {
   // Several tokens selected: a click on a token is Foundry's (MNU-70), so are those under a door's icon.
   const tokens = (!token && canvas.tokens.controlled.length) ? [] : tokensAt(point, kept);
-  const doors = canvas.walls.doors.filter(wall => doorOffered(wall) && inside(wall.doorControl, point));
+  const doors = doorsAt(point);
   const elements = [
     ...tokens.map(t => ({ id: t.document.uuid, elevation: t.document.elevation, sort: t.document.sort, target: { ...tokenTarget(t.document, token), ...(kept.has(t.document) ? { kept: true } : {}) } })),
     ...doors.map(w => ({ id: w.document.uuid, elevation: -Infinity, target: doorTarget(w, token) })),

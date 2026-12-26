@@ -163,7 +163,9 @@ export default {
       for ( const stop = Date.now() + 30000; !start?.error && (Date.now() < stop); await pause(400) ) {
         seen = await ctx.asPlayer(LOOK, { ...ids, last: start?.last ?? null });
         refused ??= seen?.refused ?? null;
-        if ( refused || seen?.damage ) break;
+        // A window with no attack made ends the wait at once; when the first of two clicks attacks, its damage can come after the
+        // second one's window: it is still waited for.
+        if ( seen?.damage || (refused && !seen?.usage && !twice) ) break;
       }
       if ( seen?.usage ) await ctx.settle(seen.usage, { timeoutMs: 20000 }).catch(() => null);
       await pause(1500);

@@ -43,6 +43,15 @@ const MODULE_ID = "dnd5e-combat";
 const TERMINAL = new Set(["done", "missed", "undone"]);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+/**
+ * One line when a wait of the context runs to its timeout, printed whether or not the scenario catches the error it throws next: a
+ * swallowed timeout costs its whole length without a word (seven waits of 60 s in one scenario, measured on 2026-12-26), and the
+ * output of a pass now lists them all (`⏱`).
+ */
+function gaveUp(wait, timeoutMs, detail) {
+  console.log(`    ⏱ ${wait} gave up after ${Math.round(timeoutMs / 1000)} s (${detail})`);
+}
+
 /** Une fonction de test courte du moteur (réponse dans les 8 s). */
 async function callEngine(mcp, fn, args={}) {
   const r = await mcp.call("call-module-api", { moduleId: MODULE_ID, fn, args, waitMs: 8000 });
@@ -164,6 +173,7 @@ function makeContext(mcp) {
           for ( const w of stuck ) await callEngine(mcp, "closeWindow", { id: w.id }).catch(() => {});
           // Le dialogue fermé, le déplacement reprend et se termine : on vide l'appel en attente.
           await mcp.call("call-module-api", { callId: r.callId, waitMs: 8000 }).catch(() => {});
+          gaveUp(`engine("${fn}")`, timeoutMs, stuck.length ? `window(s) closed: ${stuck.map(w => w.title ?? w.id).join(", ")}` : "no answer");
           throw new Error(`${fn} : pas de réponse après ${timeoutMs} ms${stuck.length ? ` — fenêtre(s) fermée(s) : ${stuck.map(w => w.title ?? w.id).join(", ")}` : ""}`);
         }
         r = await mcp.call("call-module-api", { callId: r.callId, waitMs: 8000 });
@@ -551,7 +561,11 @@ function makeContext(mcp) {
       return m ? (m.flags?.[MODULE_ID]?.resolution ?? m.flags?.resolution ?? null) : null;
     },
 
-    /** Attend qu'une résolution soit tranchée (done / missed / undone). */
+    /**
+     * Attend qu'une résolution soit tranchée (done / missed / undone).
+     * A give-up is said in the launcher's output even when the scenario swallows the error (`settle(…).catch(() => null)`, written in
+     * 409 scenarios): the wait's length, the last step seen, and whether there was a message to follow at all.
+     */
     async settle(messageId, { timeoutMs=30000 }={}) {
       const until = Date.now() + timeoutMs;
       let last = null;
@@ -560,6 +574,7 @@ function makeContext(mcp) {
         if ( last && TERMINAL.has(last.step) ) return last;
         await sleep(500);
       }
+      gaveUp("settle", timeoutMs, `step: ${last?.step ?? "none"}${messageId ? "" : ", no message id"}`);
       throw new Error(`résolution ${messageId} non tranchée après ${timeoutMs} ms (étape : ${last?.step ?? "aucune"})`);
     },
 

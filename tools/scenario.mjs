@@ -887,11 +887,14 @@ async function restoreScene(mcp, snap) {
   if ( snap.regions && snap.tiles ) {
     for ( const [kind, known] of [["Region", snap.regions], ["Tile", snap.tiles]] ) {
       const { objects } = await mcp.call("list-scene-objects", { types: [kind] }).catch(() => ({ objects: {} }));
-      for ( const o of (objects?.[kind] ?? []).filter(o => !known.has(o.id)) ) {
+      const born = (objects?.[kind] ?? []).filter(o => !known.has(o.id));
+      for ( const o of born ) {
         await mcp.call("delete-scene-object", { type: kind, objectId: o.id }).catch(() => {});
         fixed.push(`${kind === "Region" ? "région" : "tuile"} « ${o.name ?? o.id} » retirée`);
       }
-      await new Promise(resolve => setTimeout(resolve, 500));
+      // The deletion spreads (a region takes its chest with it) before the next kind is listed: nothing to wait for when nothing
+      // was deleted (two fixed 0.5 s per scenario until 2026-12-26, 15 min of a full pass).
+      if ( born.length ) await sleep(500);
     }
   }
   if ( fixed.length ) console.log(`    ↺ filet de sécurité : ${fixed.join(" ; ")}`);

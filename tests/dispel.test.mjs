@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { autoDispelLevel, dispelAim, dispelPlan, dispelRule } from "../module/scripts/core/spells/dispel.mjs";
+import { autoDispelLevel, dispelAim, dispelPlan, dispelRule, heldZones } from "../module/scripts/core/spells/dispel.mjs";
 import { validateEntry } from "../module/scripts/core/content/content.mjs";
 
 describe("§37.2 : Dissipation de la magie", () => {
@@ -71,5 +71,13 @@ describe("Dispel Magic aimed at a spell area", () => {
   it("where areas overlap, only those in range are offered", () => {
     expect(dispelAim([web, fog], ["fog", "web"])).toEqual({ zones: [web, fog] });
     expect(dispelAim([web, fog], ["fog"])).toEqual({ zones: [fog] });
+  });
+});
+
+describe("Dispel Magic on the creature that concentrates on a spell area", () => {
+  it("only the areas its own concentration holds are offered", () => {
+    const web = { key: "web", concentration: "mage.web" }, moonbeam = { key: "moonbeam", concentration: "druid.moonbeam" }, grease = { key: "grease", concentration: null };
+    expect(heldZones([web, moonbeam, grease], ["mage.web"])).toEqual([web]);
+    expect(heldZones([web, moonbeam, grease], [])).toEqual([]);
   });
 });

@@ -12,9 +12,10 @@
  */
 
 import { MODULE_ID } from "../../constants.mjs";
-import { dispelAim, dispelPlan, dispelRule } from "../../core/spells/dispel.mjs";
+import { dispelAim, dispelPlan, dispelRule, heldZones } from "../../core/spells/dispel.mjs";
 import { spellsOn, endSpell, castingAbilityOf, castingCheck, spellZonesNear, spellZonesAt } from "../../adapter/spells/dispel.mjs";
 import { askChoice, handleChoiceQuery } from "../../adapter/engine/choices.mjs";
+import { isConcentrationEffect } from "../../adapter/spells/concentration.mjs";
 import { speakerTokenOf } from "../../adapter/turn/turn.mjs";
 import { lengthIn } from "../../adapter/movement/units.mjs";
 import { contentOf, identifierOf } from "../../adapter/content/content.mjs";
@@ -41,6 +42,12 @@ async function onUsage(message) {
     const actor = token?.actor ?? (await fromUuid(t.actor ?? ""));
     if ( !actor ) continue;
     const spells = spellsOn(actor, { except: item });
+    // By the rule the spell is on the area, not on the creature that concentrates on it. A caster who clicked that creature to end its
+    // area is first asked about its areas in range; nothing chosen, the usual answer follows.
+    if ( !spells.length ) {
+      const held = heldZones(zonesInRange(casterTokenOf(message, caster), item), [...actor.effects].filter(isConcentrationEffect).map(e => e.uuid));
+      if ( held.length && (await dispelZone(message, item, caster, slot, rule, held)) ) continue;
+    }
     const byKey = new Map(spells.map(s => [s.key, s]));
     const ended = [];
     const resisted = [];
@@ -116,6 +123,9 @@ async function keepWithSlot(item, spell) {
   return { by: holder.name, slot: chosen.level };
 }
 
+/** The token that casts: the one that speaks on the card, else the caster's on the scene. */
+const casterTokenOf = (message, caster) => speakerTokenOf(message) ?? caster?.getActiveTokens?.(false, true)?.[0] ?? null;
+
 /** The spell areas in range of the caster's token for this item. */
 function zonesInRange(casterToken, item) {
   const range = item.system?.range ?? {};
@@ -171,10 +181,9 @@ export async function dispelAreaWithActivity(token, activity, usage, zones) {
   await relaunchUse(activity, { ...config, [MODULE_ID]: { ...(config[MODULE_ID] ?? {}), dispelZone: zone.key } }, dialog, message);
 }
 
-/** §403 : sans créature désignée, une zone de sort à portée, au choix du lanceur (aucune : rien). */
-async function dispelZone(message, item, caster, slot, rule) {
-  const casterToken = speakerTokenOf(message) ?? caster?.getActiveTokens?.(false, true)?.[0] ?? null;
-  const zones = zonesInRange(casterToken, item);
+/** §403 : sans créature désignée, une zone de sort à portée, au choix du lanceur (aucune : rien). `held`: only these areas. True if one was resolved. */
+async function dispelZone(message, item, caster, slot, rule, held=null) {
+  const zones = held ?? zonesInRange(casterTokenOf(message, caster), item);
   // The area chosen in the aim: nothing left to ask.
   const aimed = message.getFlag(MODULE_ID, "dispelZone");
   if ( aimed && !zones.some(z => z.key === aimed) ) { log(`${item.name}: the area aimed at is gone or out of range, nothing to dispel`); return; }
@@ -197,6 +206,7 @@ async function dispelZone(message, item, caster, slot, rule) {
       resisted: (ends || kept) ? [] : [{ name: zone.name, level: zone.level, total, dc: step.dc, ...(step.none ? { beyond: true } : {}) }],
       kept: kept ? [{ name: zone.name, level: zone.level, ...kept }] : [] } } }
   });
+  return true;
 }
 
 export function registerDispel() {

@@ -55,3 +55,8 @@ export function dispelAim(under, inRange) {
   const zones = under.filter(z => inRange.includes(z.key));
   return zones.length ? { zones } : { refused: "outOfRange" };
 }
+
+/** The spell areas these concentrations hold (uuids of concentration effects). */
+export function heldZones(zones, concentrations) {
+  return zones.filter(z => concentrations.includes(z.concentration));
+}

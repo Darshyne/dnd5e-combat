@@ -23,6 +23,7 @@ import { loc } from "../runtime/shared.mjs";
 import { shownName } from "../runtime/table/shown-name.mjs";
 import { endUsage } from "../runtime/engine/lifecycle.mjs";
 import { fireTargetAt, igniteWithActivity } from "../runtime/areas/flammable.mjs";
+import { dispelAreaWithActivity, dispelTargetAt } from "../runtime/spells/dispel.mjs";
 import { showHitChance, showSaveChance, hideHitChance, showBadge, hitChanceShown } from "./hitchance.mjs";
 import { showAttackLine } from "./attack-line.mjs";
 import { floatNotice } from "./feedback.mjs";
@@ -93,6 +94,9 @@ function swallow(event) {
 
 /** Une visée qui attend un clic du joueur (cible, projectiles ou groupe, ruée, rappel d'un familier) ; pas la pose d'une zone. */
 const aimingByClick = () => !!(targeting || picking || dashing || recalling);
+
+/** The area an aim can take when no creature is under the mouse: something to set on fire, or a spell area to dispel. */
+const areaTargetAt = (token, activity, point) => fireTargetAt(token, activity, point) ?? dispelTargetAt(token, activity, point);
 
 /** Fermer la visée en cours ; une visée multiple relâche aussi les cibles déjà choisies. */
 function cancelAiming() {
@@ -231,12 +235,13 @@ export function onPointerUp(event) {
   if ( targeting ) {
     // §189 : pas de créature sous la souris — une flaque d'huile, une toile, pour une action de feu (un token sur la zone l'emporte).
     if ( !hover ) {
-      const aim = fireTargetAt(targeting.token, targeting.activity, scenePoint(event));
+      // The same for a spell area, for Dispel Magic.
+      const aim = areaTargetAt(targeting.token, targeting.activity, scenePoint(event));
       if ( !aim ) return;
       if ( aim.refused ) return floatNotice(targeting.token, loc("Retour.HorsDePortee"), "refused");
       const { token, activity, usage } = targeting;
       stopTargeting();
-      return exclusive(() => igniteWithActivity(token, activity, usage, aim.zone));
+      return exclusive(() => aim.zones ? dispelAreaWithActivity(token, activity, usage, aim.zones) : igniteWithActivity(token, activity, usage, aim.zone));
     }
     // §411 (issue #44, lot 4) : une cible refusée (hors de portée, mauvais type, rebond impossible) n'est plus un clic perdu — le geste part,
     // et la fenêtre de légalité dit ce qui cloche (Renoncer, ou faire quand même : le MJ prévenu). Le réticule rouge reste l'aperçu.
@@ -735,8 +740,8 @@ export const onPointerMove = foundry.utils.throttle(event => {
     }
   }
   // §189 : en visée d'une action de feu, une flaque d'huile, une toile, se vise comme une cible.
-  else if ( !hover && targeting && fireTargetAt(me, targeting.activity, point) ) {
-    const refused = !!fireTargetAt(me, targeting.activity, point).refused;
+  else if ( !hover && targeting && areaTargetAt(me, targeting.activity, point) ) {
+    const refused = !!areaTargetAt(me, targeting.activity, point).refused;
     setReticleRefused(refused);
     cursor = refused ? "outOfRange" : "spell";
   }

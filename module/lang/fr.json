@@ -344,6 +344,7 @@
   "DND5ECOMBAT.Deplacement.CibleHorsDatteinte": "{name} est hors d'atteinte ce tour-ci.",
   "DND5ECOMBAT.Deplacement.CibleHorsDeVue": "Aucune case atteignable d'où voir {name}.",
   "DND5ECOMBAT.Visee.Choisir": "{name} : cliquez sur la cible (clic droit ou Échap pour annuler).",
+  "DND5ECOMBAT.Visee.ChoisirOuZone": "{name} : cliquez sur la cible, ou sur une zone de sort à portée (clic droit ou Échap pour annuler).",
   "DND5ECOMBAT.Visee.Annulee": "Action annulée.",
   "DND5ECOMBAT.Visee.Pile": "{name} ({rank}/{count}) — Tab : cible suivante",
   "DND5ECOMBAT.Visee.PileTouche": "Tab : cible suivante",

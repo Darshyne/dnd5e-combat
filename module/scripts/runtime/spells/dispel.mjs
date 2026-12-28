@@ -12,9 +12,9 @@
  */
 
 import { MODULE_ID } from "../../constants.mjs";
-import { dispelPlan, dispelRule } from "../../core/spells/dispel.mjs";
-import { spellsOn, endSpell, castingAbilityOf, castingCheck, spellZonesNear } from "../../adapter/spells/dispel.mjs";
-import { askChoice } from "../../adapter/engine/choices.mjs";
+import { dispelAim, dispelPlan, dispelRule } from "../../core/spells/dispel.mjs";
+import { spellsOn, endSpell, castingAbilityOf, castingCheck, spellZonesNear, spellZonesAt } from "../../adapter/spells/dispel.mjs";
+import { askChoice, handleChoiceQuery } from "../../adapter/engine/choices.mjs";
 import { speakerTokenOf } from "../../adapter/turn/turn.mjs";
 import { lengthIn } from "../../adapter/movement/units.mjs";
 import { contentOf, identifierOf } from "../../adapter/content/content.mjs";
@@ -23,6 +23,9 @@ import { log, loc, notice } from "../shared.mjs";
 import { reactionState } from "../../adapter/engine/reactions.mjs";
 import { slotsFor, spendSlot } from "../../adapter/turn/ready.mjs";
 import { spendBudget } from "../turn/neighbours.mjs";
+import { levelAtLeast } from "../engine/levels.mjs";
+import { endUsage, holdUsage } from "../engine/lifecycle.mjs";
+import { relaunchUse } from "../engine/relaunch.mjs";
 
 async function onUsage(message) {
   if ( (message.type !== "usage") || message.getFlag(MODULE_ID, "areaTick") || message.getFlag(MODULE_ID, "resave") ) return;
@@ -113,16 +116,70 @@ async function keepWithSlot(item, spell) {
   return { by: holder.name, slot: chosen.level };
 }
 
-/** §403 : sans créature désignée, une zone de sort à portée, au choix du lanceur (aucune : rien). */
-async function dispelZone(message, item, caster, slot, rule) {
-  const casterToken = speakerTokenOf(message) ?? caster?.getActiveTokens?.(false, true)?.[0] ?? null;
+/** The spell areas in range of the caster's token for this item. */
+function zonesInRange(casterToken, item) {
   const range = item.system?.range ?? {};
   const reach = Number.isFinite(Number(range.value)) && casterToken
     ? lengthIn(Number(range.value), range.units || "ft", casterToken.parent.grid.units) : 0;
-  const zones = casterToken ? spellZonesNear(casterToken, reach, { except: item }) : [];
+  return casterToken ? spellZonesNear(casterToken, reach, { except: item }) : [];
+}
+
+/** The question « which magical effect? » about these spell areas, « None » first. */
+const zoneQuestion = (caster, item, zones) => ({ actor: caster.uuid, item: item.name, prompt: loc("Dissipation.Zone"),
+  options: [{ id: "none", label: loc("Dissipation.AucuneZone") }, ...zones.map(z => ({ id: z.key, label: loc("Dissipation.ZoneNom", { spell: z.name, level: z.level, caster: z.caster }) }))] });
+
+/** Does this activity dispel, at this automation level? */
+const dispels = activity => levelAtLeast("full") && !!dispelRule(contentOf(activity?.item).entry?.dispel);
+
+/** An area the user does not see on the canvas is neither named nor taken by a click. */
+const seen = zones => zones.filter(z => z.region.object?.isVisible);
+
+/**
+ * While a dispelling spell is aimed, the spell areas under this point: `{ zones }`, `{ refused: "outOfRange" }`, or null. Called only
+ * when no creature is under the mouse, like `fireTargetAt` (runtime/areas/flammable.mjs): a token standing on the area stays the target.
+ */
+export function dispelTargetAt(token, activity, point) {
+  if ( !token?.parent || !point || !dispels(activity) ) return null;
+  const under = spellZonesAt(seen(spellZonesNear(token, Infinity, { except: activity.item })), point);
+  return dispelAim(under, under.length ? zonesInRange(token, activity.item).map(z => z.key) : []);
+}
+
+/** Can a spell area be the target of this use? The aim's prompt says so. */
+export function dispelsAreaInRange(token, activity) {
+  return !!token?.parent && dispels(activity) && (seen(zonesInRange(token, activity.item)).length > 0);
+}
+
+/**
+ * The dispelling spell goes at the spell area aimed at: its use (cost, slot, card) without a targeted creature; the card carries the
+ * area, `dispelZone` ends it without asking. Areas that overlap under the click: which one is asked here first, where the click was
+ * made, before anything is spent. `usage`: the configurations the aim suspended.
+ */
+export async function dispelAreaWithActivity(token, activity, usage, zones) {
+  const [config={}, dialog={}, original={}] = usage ?? [];
+  let zone = zones[0];
+  if ( zones.length > 1 ) {
+    const answer = await holdUsage(activity, handleChoiceQuery(zoneQuestion(activity.actor, activity.item, zones)));
+    zone = zones.find(z => z.key === answer?.id);
+    if ( !zone ) { log(`${activity.item.name}: no area chosen, nothing is spent`); endUsage(activity); return; }
+  }
+  for ( const t of [...(game.user.targets ?? [])] ) t.setTarget(false, { releaseOthers: false });
+  // As `engage` does: dnd5e froze the targets in the message at the first use, they are read again.
+  const message = foundry.utils.deepClone(original ?? {});
+  if ( message.data?.system ) delete message.data.system.targets;
+  foundry.utils.setProperty(message, `data.flags.${MODULE_ID}.dispelZone`, zone.key);
+  log(`${activity.item.name}: ${token.name} aims at the area ${zone.name}`);
+  await relaunchUse(activity, { ...config, [MODULE_ID]: { ...(config[MODULE_ID] ?? {}), dispelZone: zone.key } }, dialog, message);
+}
+
+/** §403 : sans créature désignée, une zone de sort à portée, au choix du lanceur (aucune : rien). */
+async function dispelZone(message, item, caster, slot, rule) {
+  const casterToken = speakerTokenOf(message) ?? caster?.getActiveTokens?.(false, true)?.[0] ?? null;
+  const zones = zonesInRange(casterToken, item);
+  // The area chosen in the aim: nothing left to ask.
+  const aimed = message.getFlag(MODULE_ID, "dispelZone");
+  if ( aimed && !zones.some(z => z.key === aimed) ) { log(`${item.name}: the area aimed at is gone or out of range, nothing to dispel`); return; }
   if ( !zones.length ) { log(`${item.name}: no target designated and no spell area in range, nothing to dispel`); return; }
-  const answer = await askChoice(caster, { actor: caster.uuid, item: item.name, prompt: loc("Dissipation.Zone"),
-    options: [{ id: "none", label: loc("Dissipation.AucuneZone") }, ...zones.map(z => ({ id: z.key, label: loc("Dissipation.ZoneNom", { spell: z.name, level: z.level, caster: z.caster }) }))] });
+  const answer = aimed ? { id: aimed } : await askChoice(caster, zoneQuestion(caster, item, zones));
   const zone = zones.find(z => z.key === answer?.id);
   if ( !zone ) { log(`${item.name}: no area chosen`); return; }
   const [step] = dispelPlan([zone], slot, rule);

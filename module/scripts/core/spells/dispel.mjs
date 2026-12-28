@@ -43,3 +43,15 @@ export function dispelPlan(spells, slotLevel, { upTo=null, beyond="check" }={}) 
     return (beyond === "none") ? { key, level: lvl, auto: false, dc: null, none: true } : { key, level: lvl, auto: false, dc: 10 + lvl };
   });
 }
+
+/**
+ * What a click on the ground designates while a dispelling spell is aimed.
+ * @param {Array<{key: string}>} under  The spell areas under the clicked point.
+ * @param {string[]} inRange            The keys of the spell areas in range of the caster.
+ * @returns {{zones: object[]}|{refused: "outOfRange"}|null}  null: no spell area there. Several zones: they overlap, one is to be chosen.
+ */
+export function dispelAim(under, inRange) {
+  if ( !under.length ) return null;
+  const zones = under.filter(z => inRange.includes(z.key));
+  return zones.length ? { zones } : { refused: "outOfRange" };
+}

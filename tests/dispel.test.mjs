@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { autoDispelLevel, dispelPlan, dispelRule } from "../module/scripts/core/spells/dispel.mjs";
+import { autoDispelLevel, dispelAim, dispelPlan, dispelRule } from "../module/scripts/core/spells/dispel.mjs";
 import { validateEntry } from "../module/scripts/core/content/content.mjs";
 
 describe("§37.2 : Dissipation de la magie", () => {
@@ -52,5 +52,24 @@ describe("§496 (B16) : la clé `dispel` se valide", () => {
     for ( const bad of [false, 3, {}, { upTo: 10 }, { upTo: 2.5 }, { upTo: 3, beyond: "test" }, { upTo: 3, keepBySlot: false }, { upTo: 3, extra: 1 }] ) {
       expect(validateEntry({ dispel: bad }).length, JSON.stringify(bad)).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("Dispel Magic aimed at a spell area", () => {
+  const web = { key: "web" }, fog = { key: "fog" };
+
+  it("a click where there is no spell area designates nothing", () => {
+    expect(dispelAim([], ["web"])).toBeNull();
+  });
+
+  it("the area under the click is the target when it is in range, and refused when it is not", () => {
+    expect(dispelAim([web], ["fog", "web"])).toEqual({ zones: [web] });
+    expect(dispelAim([web], ["fog"])).toEqual({ refused: "outOfRange" });
+    expect(dispelAim([web], [])).toEqual({ refused: "outOfRange" });
+  });
+
+  it("where areas overlap, only those in range are offered", () => {
+    expect(dispelAim([web, fog], ["fog", "web"])).toEqual({ zones: [web, fog] });
+    expect(dispelAim([web, fog], ["fog"])).toEqual({ zones: [fog] });
   });
 });

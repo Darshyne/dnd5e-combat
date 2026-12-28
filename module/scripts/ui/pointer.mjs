@@ -21,6 +21,7 @@ import { stormOf, cloudOf, cloudCircle, boltRadiusPx } from "../adapter/spells/s
 import { dressStorm, strike, setBoltAim, freshCloudOf, castStorm, strikeActivityOf, launchStrike } from "../runtime/spells/storm.mjs";
 import { clampToCircle } from "../core/spells/storm.mjs";
 import { askStorm } from "./storm.mjs";
+import { dispelsAreaInRange } from "../runtime/spells/dispel.mjs";
 import { contentOf, rangeUnitsOf, identifierOf } from "../adapter/content/content.mjs";
 import { turnKeyAt } from "../adapter/turn/turn.mjs";
 import { projectilesOf, projectileCount, targetCount } from "../adapter/spells/projectiles.mjs";
@@ -493,7 +494,8 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
   // §125 : une action que le moteur lance sur les cibles qu'il a choisies (visée, projectiles, groupe) — retenues jusqu'à leur relâchement.
   if ( ours.engaged || ours.picks || ours.projectileOf ) noteInFlight(activity);
   // §189 : une action de feu tirée sur une flaque d'huile, une toile — sans créature ciblée, rien à viser.
-  if ( !setting("targetingMode") || usageConfig[MODULE_ID]?.engaged || usageConfig[MODULE_ID]?.confirmed || ours.igniteZone ) return true;
+  // The same for a spell area chosen as the target of Dispel Magic.
+  if ( !setting("targetingMode") || usageConfig[MODULE_ID]?.engaged || usageConfig[MODULE_ID]?.confirmed || ours.igniteZone || ours.dispelZone ) return true;
   // §125 : les cibles d'une action précédente pas encore réglée (son animation, ses jets) ne servent pas à une autre — vu : un Mot
   // de guérison lancé juste après une Moquerie cruelle a soigné le Zombi encore ciblé. Relâchées, et la visée s'ouvre.
   if ( leftoverTargets(activity) ) { clearTargets(); log(`${activity.item?.name}: previous action's targets released, targeting opened`); }
@@ -506,7 +508,8 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
     startGroup(token, activity, usageConfig, dialogConfig, messageConfig).catch(err => console.error(`${MODULE_ID} | group targeting`, err));
     return false;
   }
-  openTargeting(token, activity, [usageConfig, dialogConfig, messageConfig], { prompt: loc("Visee.Choisir", { name: activity.item.name }), fresh: false });
+  openTargeting(token, activity, [usageConfig, dialogConfig, messageConfig],
+    { prompt: loc(dispelsAreaInRange(token, activity) ? "Visee.ChoisirOuZone" : "Visee.Choisir", { name: activity.item.name }), fresh: false });
   return false;
 }
 

@@ -90,3 +90,8 @@ export function spellZonesNear(caster, range, { except=null }={}) {
   }
   return out;
 }
+
+/** Among these spell areas (`spellZonesNear`), those that lie under this point of the scene, whatever their height. */
+export function spellZonesAt(zones, { x, y }) {
+  return zones.filter(({ region }) => region.testPoint({ x, y, elevation: Number.isFinite(region.elevation?.bottom) ? region.elevation.bottom : 0 }));
+}

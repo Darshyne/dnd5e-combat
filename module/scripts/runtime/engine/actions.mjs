@@ -769,10 +769,10 @@ export function rangeStatus(token, target, activity, mode=null) {
   return { out, blind, gap, reach };
 }
 
-/** Client setting `rangedApproach`: for ranged actions, approach to range instead of refusing. Missing (tests): enabled. */
+/** Client setting `rangedApproach`: for ranged actions, approach to range instead of refusing. Disabled until the user opts in. */
 export function rangedApproachOn() {
-  try { return game.settings.get(MODULE_ID, "rangedApproach") !== false; }
-  catch { return true; }
+  try { return game.settings.get(MODULE_ID, "rangedApproach") === true; }
+  catch { return false; }
 }
 
 /**

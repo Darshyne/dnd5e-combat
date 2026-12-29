@@ -56,6 +56,7 @@ const activity = { type: "spell", actor: null, item: { name: "Fire Bolt" } };
 beforeEach(() => {
   state.planPath.mockReset();
   globalThis.canvas = { scene };
+  globalThis.game = { settings: { get: () => true } };
 });
 
 describe("approach within range of a distant action", () => {

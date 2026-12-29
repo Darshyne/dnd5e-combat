@@ -2,13 +2,8 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-<<<<<<< HEAD
-191 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
+195 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
 `client` = ce poste, `user` = ce joueur. **Onglet** : celui de la fenêtre de réglages DAS (`core/support/settings-layout.mjs`) ; sans onglet,
-=======
-160 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
-`client` = ce poste, `user` = ce joueur. **Onglet** : celui de la fenêtre de réglages DAS (`core/settings-layout.mjs`) ; sans onglet,
->>>>>>> 525fc048 (Approach to firing or placement range)
 le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêtre dédiée). Le libellé est celui de `lang/fr.json`.
 **Classe** (#386, `core/support/settings-view.mjs`) : `simple` se montre toujours ; `avancé` avec l'interrupteur « Avancé » ; `règle maison`
 avec l'interrupteur « Règles maison ».
@@ -120,7 +115,6 @@ avec l'interrupteur « Règles maison ».
 
 ## Onglet `mouse`
 
-<<<<<<< HEAD
 | Clé | Libellé | Portée | Type | Défaut | Choix | Classe | Fichier |
 |---|---|---|---|---|---|---|---|
 | `ammoPrompt` | Demander la munition à tirer | client | Boolean | `true` |  | avancé | `runtime/attack/ammo.mjs` |
@@ -135,6 +129,10 @@ avec l'interrupteur « Règles maison ».
 | `hitChance` | Chance de toucher au survol | client | Boolean | `true` |  | simple | `ui/hitchance.mjs` |
 | `hitChancePlayers` | Chance de toucher : ce que voient les joueurs | world | String | `"full"` | full, percent, advantage, off | simple | `ui/hitchance.mjs` |
 | `quickRolls` | Jets sans fenêtre (attaque, dégâts, soins) | client | Boolean | `true` |  | simple | `ui/pointer.mjs` |
+| `rangedApproach` | Approcher pour les actions à distance | client | Boolean | `false` |  | avancé | `ui/pointer.mjs` |
+| `rangeDisplay` | Afficher la portée des actions | client | Boolean | `false` |  | avancé | `ui/pointer.mjs` |
+| `rangeDisplayOutOfCombat` | Afficher la portée hors combat | client | Boolean | `true` |  | avancé | `ui/pointer.mjs` |
+| `rangeShape` | Forme de la portée | client | String | `"circle"` | circle, grid | avancé | `ui/pointer.mjs` |
 | `releaseTargets` | Relâcher les cibles automatiquement | client | Boolean | `true` |  | avancé | `ui/pointer.mjs` |
 | `situationalCursor` | Curseur selon la situation | client | Boolean | `true` |  | avancé | `ui/pointer.mjs` |
 | `targetingBanner` | Visée : bandeau de consigne | client | Boolean | `true` |  | avancé | `ui/pointer.mjs` |
@@ -165,30 +163,6 @@ avec l'interrupteur « Règles maison ».
 | `nonLethalMenu` | Coups non létaux dans le menu contextuel | world | Boolean | `false` |  | avancé | `ui/pointer.mjs` |
 | `stackUnfold` | Pile dynamique | user | Boolean | `true` |  | avancé | `ui/stack-unfold-on.mjs` |
 | `tokenHudMenu` | HUD du token : entrée du menu contextuel | user | Boolean | `true` |  | simple | `ui/actor-menu.mjs` |
-=======
-| Clé | Libellé | Portée | Type | Défaut | Choix | Fichier |
-|---|---|---|---|---|---|---|
-| `ammoPrompt` | Demander la munition à tirer | client | Boolean | `true` |  | `runtime/ammo.mjs` |
-| `attackLine` | Ligne de visée | world | Boolean | `false` |  | `ui/attack-line.mjs` |
-| `attackLineCurve` | Ligne de visée courbe | world | Boolean | `false` |  | `ui/attack-line.mjs` |
-| `attackLineMelee` | Ligne de visée au contact | world | Boolean | `true` |  | `ui/attack-line.mjs` |
-| `attackLinePulse` | Ligne de visée animée | world | Boolean | `true` |  | `ui/attack-line.mjs` |
-| `clickToAttack` | Attaque de base au clic sur un ennemi | client | String | `"off"` | always, combat, off | `ui/pointer.mjs` |
-| `closeSheetOnUse` | Fermer la fiche en choisissant une attaque ou un sort | client | Boolean | `true` |  | `ui/pointer.mjs` |
-| `coverPreview` | Aperçu de l'abri | world | Boolean | `false` |  | `ui/hitchance.mjs` |
-| `fastAttack` | Attaque à la souris sans dialogue | client | Boolean | `true` |  | `ui/pointer.mjs` |
-| `hitChance` | Chance de toucher au survol | client | Boolean | `true` |  | `ui/hitchance.mjs` |
-| `hitChancePlayers` | Chance de toucher : ce que voient les joueurs | world | String | `"full"` | full, percent, advantage, off | `ui/hitchance.mjs` |
-| `quickRolls` | Jets sans fenêtre (attaque, dégâts, soins) | client | Boolean | `true` |  | `ui/pointer.mjs` |
-| `rangedApproach` | Approcher pour les actions à distance | client | Boolean | `true` |  | `ui/pointer.mjs` |
-| `rangeDisplay` | Afficher la portée des actions | client | Boolean | `true` |  | `ui/pointer.mjs` |
-| `rangeDisplayOutOfCombat` | Afficher la portée hors combat | client | Boolean | `true` |  | `ui/pointer.mjs` |
-| `rangeShape` | Forme de la portée | client | String | `"circle"` | circle, grid | `ui/pointer.mjs` |
-| `releaseTargets` | Relâcher les cibles automatiquement | client | Boolean | `true` |  | `ui/pointer.mjs` |
-| `situationalCursor` | Curseur selon la situation | client | Boolean | `true` |  | `ui/pointer.mjs` |
-| `targetingBanner` | Visée : bandeau de consigne | client | Boolean | `true` |  | `ui/pointer.mjs` |
-| `targetingMode` | Mode visée | client | Boolean | `true` |  | `ui/pointer.mjs` |
->>>>>>> 525fc048 (Approach to firing or placement range)
 
 ## Onglet `chat`
 

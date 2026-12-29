@@ -4079,7 +4079,7 @@
   "DND5ECOMBAT.Reglages.Imposes.Fixe": "Your GM set: {names}.",
   "DND5ECOMBAT.Reglages.Imposes.Libre": "Your GM gave back: {names}.",
   "DND5ECOMBAT.Reglages.Imposes.PourJoueurs": "Imposed on players",
-  "DND5ECOMBAT.Reglages.Imposes.PourJoueursAide": "You impose this setting on the players. Click to open the « Players » tab."
+  "DND5ECOMBAT.Reglages.Imposes.PourJoueursAide": "You impose this setting on the players. Click to open the « Players » tab.",
   "DND5ECOMBAT.Setting.rangeDisplay.Name": "Show action range",
   "DND5ECOMBAT.Setting.rangeDisplay.Hint": "Shows the normal range and, when applicable, the long range as a lighter outline while aiming, placing an area, or hovering an action.",
   "DND5ECOMBAT.Setting.rangeDisplayOutOfCombat.Name": "Show range outside combat",

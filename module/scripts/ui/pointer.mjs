@@ -816,11 +816,11 @@ function onCreateTemplate(activity, regionData) {
         const after = rangedPlacementProblem(area, shapes);
         if ( moved.arrived && !after ) return create(false);
         return forceOrReopen(after ? { far: "Zone.HorsPortee", hidden: "Zone.SansChemin", apart: "Zone.NonContigue" }[after] : key);
-      })().catch(err => console.error(`${MODULE_ID} | ranged area approach`, err));
+      })().catch(err => log("ranged area approach", err));
       return false;
     }
   }
-  forceOrReopen(key).catch(err => console.error(`${MODULE_ID} | ranged area placement`, err));
+  forceOrReopen(key).catch(err => log("ranged area placement", err));
   return false;
 }
 
@@ -1070,8 +1070,8 @@ export function registerPointer() {
   client("closeSheetOnUse", { type: Boolean, default: true });
   client("teleportPlanning", { type: Boolean, default: true });
   client("targetingBanner", { type: Boolean, default: true, onChange: () => announceTargeting() });
-  client("rangedApproach", { ...settingText("rangedApproach"), type: Boolean, default: true, onChange: () => replayHover() });
-  client("rangeDisplay", { ...settingText("rangeDisplay"), type: Boolean, default: true, onChange: () => announceTargeting() });
+  client("rangedApproach", { ...settingText("rangedApproach"), type: Boolean, default: false, onChange: () => replayHover() });
+  client("rangeDisplay", { ...settingText("rangeDisplay"), type: Boolean, default: false, onChange: () => announceTargeting() });
   client("rangeDisplayOutOfCombat", { ...settingText("rangeDisplayOutOfCombat"), type: Boolean, default: true, onChange: () => announceTargeting() });
   client("rangeShape", { ...settingText("rangeShape"), type: String, default: "circle", onChange: () => announceTargeting(),
     choices: { circle: "DND5ECOMBAT.Setting.rangeShape.circle", grid: "DND5ECOMBAT.Setting.rangeShape.grid" } });

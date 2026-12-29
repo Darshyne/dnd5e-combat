@@ -1,11 +1,11 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ planPath: vi.fn(), previewPath: vi.fn(), showAttackLine: vi.fn() }));
-vi.mock("../module/scripts/adapter/movement.mjs", async original => ({
+vi.mock("../module/scripts/adapter/movement/movement.mjs", async original => ({
   ...(await original()), cellUnder: (_token, { x }) => ({ i: 0, j: x }),
   planPath: state.planPath, previewPath: state.previewPath
 }));
-vi.mock("../module/scripts/runtime/actions.mjs", async original => ({
+vi.mock("../module/scripts/runtime/engine/actions.mjs", async original => ({
   ...(await original()), currentTeleport: () => null, hostileTo: () => true,
   basicAttack: () => ({ activity: { type: "attack" } }), approaches: () => true,
   contactAction: () => false, contactRefusal: () => null, planeRefusal: () => null,
@@ -40,6 +40,7 @@ describe("movement preview while targeting", () => {
     vi.stubGlobal("game", { combat, user: { isGM: false }, settings: { get: (_ns, key) => settings[key] } });
     vi.stubGlobal("canvas", { ready: true, app: { view: board }, canvasCoordinatesFromClient: p => p,
       tokens: { active: true, controlled: [{ document: token }], hover: { document: target } } });
+    vi.stubGlobal("Hooks", { call: () => true });
     vi.stubGlobal("ui", {});
     vi.stubGlobal("document", { body: { dataset: {} } });
     const plan = { arrives: true, waypoints: [{ x: 5, y: 0 }] };

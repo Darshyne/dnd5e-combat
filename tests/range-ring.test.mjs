@@ -1,9 +1,9 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 
-vi.mock("../module/scripts/adapter/turn.mjs", () => ({
+vi.mock("../module/scripts/adapter/turn/turn.mjs", () => ({
   committedPosition: token => token._source, combatantFor: () => null
 }));
-vi.mock("../module/scripts/runtime/actions.mjs", () => ({ reachCells: activity => activity.reach }));
+vi.mock("../module/scripts/runtime/engine/actions.mjs", () => ({ reachCells: activity => activity.reach }));
 import { showRange, clearRange, rangeShapeOf, rangeShown, onRangeTokenUpdate } from "../module/scripts/ui/range-ring.mjs";
 
 let token, graphics, settings;

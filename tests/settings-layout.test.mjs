@@ -12,7 +12,7 @@ describe("plan de la fenêtre de réglages", () => {
     expect(targeting.keys).toEqual(expect.arrayContaining(["rangeDisplay", "rangeDisplayOutOfCombat"]));
     expect(targeting.sub.rangeDisplayOutOfCombat).toEqual({ parent: "rangeDisplay", off: [false] });
     expect(targeting.keys).not.toContain("rangeShape");
-    expect(targeting.keys).not.toContain("situationalCursor");
+    expect(targeting.keys).toContain("situationalCursor");
   });
   it("files the out-of-combat path preview in movement settings", () => {
     const movement = SETTINGS_TABS.find(tab => tab.id === "movement");

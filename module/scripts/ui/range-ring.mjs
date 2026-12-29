@@ -6,8 +6,8 @@
  */
 
 import { MODULE_ID } from "../constants.mjs";
-import { committedPosition, combatantFor } from "../adapter/turn.mjs";
-import { reachCells } from "../runtime/actions.mjs";
+import { committedPosition, combatantFor } from "../adapter/turn/turn.mjs";
+import { reachCells } from "../runtime/engine/actions.mjs";
 
 /** Beyond this, long range is not drawn (a 600-ft long arc would cover the whole scene). */
 const MAX_LONG_CELLS = 200;

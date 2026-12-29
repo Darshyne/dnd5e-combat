@@ -66,11 +66,7 @@ export const SETTINGS_TABS = Object.freeze([
       g("climb", "fa-solid fa-person-hiking", ["climbSystem", "climbSystemButton", "climbRules", "autoFall", "highJumpMenu"],
         { sub: { climbRules: offIf("climbSystem", false), autoFall: offIf("climbSystem", false), highJumpMenu: offIf("climbSystem", false) } }),
       g("height", "fa-solid fa-arrows-up-down", ["altitude", "volumes"]),
-<<<<<<< HEAD:module/scripts/core/support/settings-layout.mjs
-      g("mouseMove", "fa-solid fa-route", ["clickToMove", "pathPreview", "teleportPlanning", "allySpaceOutOfCombat", "sharedSpaceProne"]),
-=======
-      g("mouseMove", "fa-solid fa-route", ["clickToMove", "pathPreview", "pathPreviewOutOfCombat", "teleportPlanning"]),
->>>>>>> 9d2268fb (fix: show movement paths while aiming in and out of combat):module/scripts/core/settings-layout.mjs
+      g("mouseMove", "fa-solid fa-route", ["clickToMove", "pathPreview", "pathPreviewOutOfCombat", "teleportPlanning", "allySpaceOutOfCombat", "sharedSpaceProne"]),
       g("fire", "fa-solid fa-fire", ["fireSpread"], { tag: "house" }),
       g("doors", "fa-solid fa-door-closed", ["doorReach", "lockFailure", "grateWalls"])   // §476 : murs grilles
     ] },
@@ -85,11 +81,11 @@ export const SETTINGS_TABS = Object.freeze([
     ],
     tools: [{ id: "factions", icon: "fa-solid fa-flag" }] },
   { id: "mouse", icon: "fa-solid fa-crosshairs",
-    keys: ["clickToAttack", "targetingMode", "fastAttack", "quickRolls", "ammoPrompt", "releaseTargets", "targetingBanner",
+    keys: ["clickToAttack", "targetingMode", "fastAttack", "quickRolls", "ammoPrompt", "releaseTargets", "situationalCursor", "targetingBanner",
       "closeSheetOnUse", "rangeDisplay", "rangeDisplayOutOfCombat", "hitChance", "hitChancePlayers", "coverPreview", "attackLine", "attackLineMelee", "attackLineCurve", "attackLinePulse"],
     groups: [
       g("clickAttack", "fa-solid fa-hand-pointer", ["clickToAttack", "fastAttack", "quickRolls", "ammoPrompt"]),
-      g("targeting", "fa-solid fa-crosshairs", ["targetingMode", "releaseTargets", "targetingBanner", "rangeDisplay", "rangeDisplayOutOfCombat"],
+      g("targeting", "fa-solid fa-crosshairs", ["targetingMode", "releaseTargets", "targetingBanner", "situationalCursor", "rangeDisplay", "rangeDisplayOutOfCombat"],
         { sub: { rangeDisplayOutOfCombat: offIf("rangeDisplay", false) } }),
       g("hitChance", "fa-solid fa-percent", ["hitChance", "hitChancePlayers", "coverPreview", "attackLine", "attackLineMelee", "attackLineCurve", "attackLinePulse"],
         { sub: { attackLineMelee: offIf("attackLine", false), attackLineCurve: offIf("attackLine", false), attackLinePulse: offIf("attackLine", false) } }),   // §634

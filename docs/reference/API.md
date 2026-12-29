@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-409 fonctions dans 37 groupes, relevées sur l'objet réel du module chargé. La description est le
+411 fonctions dans 37 groupes, relevées sur l'objet réel du module chargé. La description est le
 commentaire de la fonction dans le code (début seulement) ; le fichier est relatif à `module/scripts/`. Les valeurs non
 fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de test du connecteur, MJ seulement.
 
@@ -554,6 +554,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.ui.carriedLight` | `(item)` | `ui/api.mjs` | L'état d'une source de lumière portée (item ou uuid) : `{ uuid, name, img, lit, left, full, fuel }`, ou null si l'item n'en est pas une. |
 | `api.ui.carriedLights` | `(actor)` | `ui/api.mjs` | §121 : `carriedLights(actor)` — les sources de lumière portées de l'acteur : `{ uuid, name, img, lit, left, full, fuel }` (`left`, `full` en secondes ou null ; `fuel` : `{ identifier, name, quantity }` ou null). `toggle… |
 | `api.ui.cell` | `(activity)` | `ui/api.mjs` | §205 : les raisons (`issues`) et le coût (`cost`) d'une case d'interface en un seul calcul. Les deux passent par `useIssues` : une barre qui les demandait séparément le faisait deux fois par case (28 cases : ~14 ms chac… |
+| `api.ui.clearRange` | `()` | `ui/api.mjs` | `clearRange()`: end of hover — clears the range outline on this client, or restores that of targeting or area placement in progress (an action launched without a dialog from the bar opens targeting before the mouse leav… |
 | `api.ui.clickAttackAt` | `(point)` | `ui/click-attack.mjs` | §813: `clickAttackAt(point)` — the token (its document) that a plain left click of this client at this point of the scene would attack with the engine's click attack, for the token in hand; null when that click is no at… |
 | `api.ui.clickAttacks` | `(target)` | `ui/click-attack.mjs` | §813: `clickAttacks(target)` — would a plain left click of this client on that token (a Token or its document) be the engine's click attack, for the token in hand? True for a living enemy while the setting allows it; fa… |
 | `api.ui.cost` | `(activity)` | `ui/api.mjs` | §137 : ce que coûterait cette activité au budget du tour, tel que le moteur le jugera — « action », « bonus », « reaction », autre chose ou null. Diffère de l'activation de la donnée quand une règle la change (Observate… |
@@ -573,6 +574,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.ui.quickConditions` | `(target)` | `ui/quick-conditions.mjs` | The public reading of the drawer (`api.ui.quickConditions(token)`), for an interface that offers it elsewhere than on the map: the same rows, plus `toggle(id)` (sets or removes the condition on that token; a cover condi… |
 | `api.ui.ritual` | `(activity)` | `ui/api.mjs` | §139 : comment ce sort se lancerait maintenant — « ritual » : en rituel d'office (sans emplacement, même non préparé avec Savoir rituel) ; « ask » : le joueur choisira rituel ou emplacement ; « none » : comme d'habitude… |
 | `api.ui.showGroundMenu` | `(point, at=null)` | `ui/pointer-menu.mjs` | MNU-72: opens the menu of a square (`point`: `{ x, y }` of the viewed scene) as a right-click there does, for the token in hand or, for the GM with none, with `token: null`; at `at` (`{ clientX, clientY }`; absent: on t… |
+| `api.ui.showRange` | `(token, activity, options={})` | `ui/api.mjs` | Range of an activity around the acting token — called by an interface when hovering an action. `token` and `activity` accept a UUID or document (or rendered Token). Display respects `rangeDisplay` and `rangeDisplayOutOf… |
 | `api.ui.showTokenMenu` | `(target, point=null)` | `ui/pointer-menu.mjs` | Opens the engine's context menu of `target` for the token in hand or, for the GM with no token selected, what needs no acting creature (#470), as a right-click on it does (its own menu on itself), at `point` (`{ clientX… |
 | `api.ui.spellWeapons` | `(actor)` | `ui/api.mjs` | §554: the actor's active spell weapons (a spell that puts an attack in hand while it lasts: Flame Blade, Produce Flame) — `[{ uuid, item, itemId, activityId, effect, name, img, level, favorite }]`, `uuid` the attack act… |
 | `api.ui.targeting` | `()` | `ui/pointer.mjs` | §118 : la visée que ce client attend, pour les modules voisins (`api.ui.targeting()`) — tant qu'elle est ouverte, le clic gauche est au moteur, quel que soit ce qu'il y a sous la souris (cadavre, coffre, marchand). `{ t… |

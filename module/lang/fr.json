@@ -4081,7 +4081,7 @@
   "DND5ECOMBAT.Reglages.Imposes.Fixe": "Votre MJ a fixé : {names}.",
   "DND5ECOMBAT.Reglages.Imposes.Libre": "Votre MJ a rendu libre : {names}.",
   "DND5ECOMBAT.Reglages.Imposes.PourJoueurs": "Imposé aux joueurs",
-  "DND5ECOMBAT.Reglages.Imposes.PourJoueursAide": "Vous imposez ce réglage aux joueurs. Cliquez pour ouvrir l'onglet « Joueurs »."
+  "DND5ECOMBAT.Reglages.Imposes.PourJoueursAide": "Vous imposez ce réglage aux joueurs. Cliquez pour ouvrir l'onglet « Joueurs ».",
   "DND5ECOMBAT.Setting.rangeDisplay.Name": "Afficher la portée des actions",
   "DND5ECOMBAT.Setting.rangeDisplay.Hint": "Affiche la portée normale et, le cas échéant, la portée longue en contour pâle pendant la visée, la pose d'une zone ou le survol d'une action.",
   "DND5ECOMBAT.Setting.rangeDisplayOutOfCombat.Name": "Afficher la portée hors combat",

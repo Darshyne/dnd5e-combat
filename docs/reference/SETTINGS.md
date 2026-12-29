@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-191 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
+195 réglages, relevés sur chaque `game.settings.register` du module chargé. **Portée** : `world` = la table (MJ),
 `client` = ce poste, `user` = ce joueur. **Onglet** : celui de la fenêtre de réglages DAS (`core/support/settings-layout.mjs`) ; sans onglet,
 le réglage est une mémoire interne ou se règle ailleurs (interrupteur, fenêtre dédiée). Le libellé est celui de `lang/fr.json`.
 **Classe** (#386, `core/support/settings-view.mjs`) : `simple` se montre toujours ; `avancé` avec l'interrupteur « Avancé » ; `règle maison`
@@ -129,6 +129,10 @@ avec l'interrupteur « Règles maison ».
 | `hitChance` | Chance de toucher au survol | client | Boolean | `true` |  | simple | `ui/hitchance.mjs` |
 | `hitChancePlayers` | Chance de toucher : ce que voient les joueurs | world | String | `"full"` | full, percent, advantage, off | simple | `ui/hitchance.mjs` |
 | `quickRolls` | Jets sans fenêtre (attaque, dégâts, soins) | client | Boolean | `true` |  | simple | `ui/pointer.mjs` |
+| `rangedApproach` | Approcher pour les actions à distance | client | Boolean | `false` |  | avancé | `ui/pointer.mjs` |
+| `rangeDisplay` | Afficher la portée des actions | client | Boolean | `false` |  | avancé | `ui/pointer.mjs` |
+| `rangeDisplayOutOfCombat` | Afficher la portée hors combat | client | Boolean | `true` |  | avancé | `ui/pointer.mjs` |
+| `rangeShape` | Forme de la portée | client | String | `"circle"` | circle, grid | avancé | `ui/pointer.mjs` |
 | `releaseTargets` | Relâcher les cibles automatiquement | client | Boolean | `true` |  | avancé | `ui/pointer.mjs` |
 | `situationalCursor` | Curseur selon la situation | client | Boolean | `true` |  | avancé | `ui/pointer.mjs` |
 | `targetingBanner` | Visée : bandeau de consigne | client | Boolean | `true` |  | avancé | `ui/pointer.mjs` |

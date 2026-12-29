@@ -236,10 +236,10 @@ export function rangedCenter(shapeData) {
  * d'origine — le centre d'une sphère, d'un cylindre ; pour un cube, une face (le centre, moins la moitié du côté).
  * #380 step 4 (AOE-30): `height`, the origin's aimed height (a Cylinder's base), counts too, from the caster's feet or head.
  */
-export function rangedTooFar(area, shapeData, height=null) {
+export function rangedTooFar(area, shapeData, height=null, position=null) {
   const grid = area.token.parent.grid;
-  const from = tokenCenter(area.token);
-  const pos = committedPosition(area.token);
+  const pos = position ? { ...committedPosition(area.token), ...position } : committedPosition(area.token);
+  const from = tokenCenter(area.token, pos);
   const slack = (shapeData.type === "rectangle") ? (area.side / 2) * (grid.distance / grid.size) : 0;
   const feet = pos.elevation ?? 0;
   const head = feet + ((pos.depth ?? 1) * grid.distance);

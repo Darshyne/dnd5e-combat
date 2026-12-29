@@ -398,12 +398,13 @@ export function manualCoverOf(target) {
  * @param {TokenDocument} token
  * @param {{x: number, y: number}} point
  * @param {number|null} [elevation]  #380 step 4: the point's aimed height; by default the caster's eyes (a level line).
+ * @param {object|null} [position]  Hypothetical caster position.
  * @returns {boolean|null}
  */
-export function clearPathTo(token, point, elevation=null) {
+export function clearPathTo(token, point, elevation=null, position=null) {
   const scene = token?.parent;
   if ( !point || !canJudgeCover(scene) ) return null;
-  const pos = committedPosition(token);
+  const pos = position ? { ...committedPosition(token), ...position } : committedPosition(token);
   const eye = eyeElevation(token, pos);
   const level = scene.levels?.get?.(pos.level ?? token._source.level) ?? undefined;
   const surfaces = typeof scene.testSurfaceCollision === "function";

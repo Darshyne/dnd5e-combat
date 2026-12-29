@@ -16,7 +16,7 @@ import { useIssues, gripOf } from "../runtime/turn/turn.mjs";
 import { refusal } from "../runtime/engine/forced.mjs";
 import { lightState, globalLightState } from "./illumination.mjs";
 import { openUsages } from "../runtime/engine/lifecycle.mjs";
-import { menuEntriesFor, doorMenuFor, groundMenuFor, showGroundMenu, showTokenMenu, pendingTargeting } from "./pointer.mjs";
+import { menuEntriesFor, doorMenuFor, groundMenuFor, showGroundMenu, showTokenMenu, pendingTargeting, syncRange } from "./pointer.mjs";
 import { quickConditionsFor } from "./quick-conditions.mjs";
 import { openEffectApplier } from "./effect-applier.mjs";
 import { poolsOf } from "../adapter/damage/absorb.mjs";
@@ -32,6 +32,7 @@ import { TIMER_ICONS } from "../core/table/timers.mjs";
 import { awaitingState } from "./awaiting.mjs";
 import { climbingOf } from "../adapter/movement/climb.mjs";
 import { coverPreviewOf } from "../adapter/attack/cover-preview.mjs";
+import { showRange as showRangeOf } from "./range-ring.mjs";
 import { currentTheme, currentThemeClasses, applyTheme } from "./theme.mjs";
 import { cursorKinds } from "./cursor-kinds.mjs";
 
@@ -191,6 +192,14 @@ function ritual(activity) {
 const docOf = x => (typeof x === "string") ? fromUuidSync(x, { strict: false }) : (x?.document ?? x);
 
 /**
+ * Range of an activity around the acting token — called by an interface when hovering an action. `token` and `activity` accept
+ * a UUID or document (or rendered Token). Display respects `rangeDisplay` and `rangeDisplayOutOfCombat`.
+ */
+function showRange(token, activity, options={}) {
+  showRangeOf(docOf(token), docOf(activity), options);
+}
+
+/**
  * #33 : l'abri qu'aurait `target` contre une attaque de `attacker` avec `activity`, tel que CE client peut le montrer — le calcul
  * du verdict, mais un joueur ne compte que les créatures qu'il voit (l'invisible ne se trahit pas) ; « none » est un résultat.
  * @param {TokenDocument|Token|string} attacker
@@ -290,6 +299,13 @@ export const uiApi = {
   /** #33 : `cover(attacker, target, activity, { posA?, attackMode? })` — l'aperçu de l'abri pour ce client (voir plus haut). */
   cover,
   targeting: pendingTargeting,
+  /** `showRange(token, activity, { mode? })`: range outline for a neighboring interface, on this client. */
+  showRange,
+  /**
+   * `clearRange()`: end of hover — clears the range outline on this client, or restores that of targeting or area placement
+   * in progress (an action launched without a dialog from the bar opens targeting before the mouse leaves the cell).
+   */
+  clearRange: () => syncRange(),
   /**
    * §636: `usages()` — the uses open on this client, from the first `dnd5e.preUseActivity` of an activity to its card or its giving
    * up: `[{ id, kind, activity, item, actor, token, since }]` (uuids; `kind` `spell` / `attack` / `other`). Their beginning and end

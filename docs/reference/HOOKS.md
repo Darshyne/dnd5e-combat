@@ -4,13 +4,15 @@
 
 ## Hooks émis par le moteur
 
-55 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
+61 hooks `dnd5e-combat.*`, relevés sur chaque `Hooks.call` / `Hooks.callAll` du code. **Annulable** : émis par
 `Hooks.call` — un écouteur qui rend `false` arrête la suite. La description est le commentaire placé juste avant la constante
 qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a un) ; les § renvoient au journal.
 
 | Hook | Annulable | Arguments | Émis dans | § | Description |
 |---|---|---|---|---|---|
 | `dnd5e-combat.ammunition` |  | `item, ammoState(item)?.current ?? null` | `adapter/attack/ammo.mjs` | §274 | §274 : sur chaque client, quand la munition retenue d'une arme change (DAS, ou la fenêtre de dnd5e après le jet) : `(item, ammoId)`, l'id de la munition que tirera le prochain jet, ou null. Lecture seule. |
+| `dnd5e-combat.attackModifiers` |  | `context` | `adapter/engine/triggers.mjs` |  | Public hook `dnd5e-combat.attackModifiers(context)`: neighbours push the name of a reason into `advantage` or `disadvantage` (a homebrew condition such as Exposed: attack rolls against the creature have Advantage). |
+| `dnd5e-combat.attackTargetRules` |  | `attackTarget` | `runtime/engine/engine.mjs` |  | Public hook `dnd5e-combat.attackTargetRules(context)`, on the active GM: neighbours adjust this target for this attack — an AC bonus or penalty (`acBonus`), or every hit becoming a Critical Hit (`criticalOnHit`), whatev… |
 | `dnd5e-combat.awaiting` |  | `awaitingList()` | `adapter/table/awaiting.mjs` | §381 | §381 : sur chaque client, à chaque changement du tableau des attentes qu'il connaît (une fenêtre de réaction, de choix ou de jet ouverte ou fermée quelque part, une attente oubliée) : `(entries)`, les attentes en cours,… |
 | `dnd5e-combat.awaitingSettings` |  |  | `runtime/table/awaiting.mjs` |  | Un réglage d'affichage a changé, sur ce client (le dessin se refait). |
 | `dnd5e-combat.beforeSearch` |  | `{ actor, token: searcher, waits }` | `runtime/vision/search.mjs` |  | On the searcher's client, once the Search action is used and before its Perception roll (in or out of combat): `({ actor, token, waits })` — `token` the searcher's TokenDocument. A neighbour whose search takes time push… |
@@ -19,6 +21,9 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 | `dnd5e-combat.combatEnded` |  | `{ combat, scene, round: combat.round ?? 0, combatants, defeated }` | `runtime/turn/combat-outcome.mjs` | §555 | §555: on the active GM, when a combat that was played (begun) is deleted: `({ combat, scene, round, combatants, defeated })` — `combatants` `[{ combatant, token, actor, defeated }]` (initiative events left out), `defeat… |
 | `dnd5e-combat.conesChanged` |  |  | `runtime/vision/vision.mjs` | §182 | §182 : sur chaque client, quand le réglage des cônes de vision hors combat (créatures du MJ) ou celui de leurs angles par type de créature change : `dnd5e-combat.conesChanged`, sans argument — les cônes affichés se rede… |
 | `dnd5e-combat.creatureDefeated` |  | `{ token, actor: token.actor, combat: combatOf(token), cause }` | `runtime/turn/combat-outcome.mjs` | §555 | §555: on the active GM, when a creature becomes defeated — the `dead` status (Foundry's DEFEATED) placed on it, or the tracker's « defeated » ticked: `({ token, actor, combat, cause })` — `token` the TokenDocument, `com… |
+| `dnd5e-combat.criticalRoll` |  | `{ actor, item: activity?.item ?? null, activity, message, roll, outcome, natural: roll.d2…` | `runtime/attack/criticals.mjs` |  | A critical success or critical failure d20 posted by this client: `outcome` is “success” or “failure”. |
+| `dnd5e-combat.criticalThresholds` |  | `request` | `runtime/attack/criticals.mjs` |  | Before a d20 roll: an extension can change `request.high` / `request.low`, and the critical success and failure thresholds. |
+| `dnd5e-combat.d20Verdict` |  | `context` | `adapter/engine/messages.mjs` |  | Public hook `dnd5e-combat.d20Verdict(context)`, on the client judging the roll: set `context.verdict` to true or false. |
 | `dnd5e-combat.debug` |  | `debugApi` | `runtime/support/debug.mjs` | §380 | §380 : sur chaque client, au `setup` de Foundry (même moteur en veille) : `(debugApi)`, le débogueur — un voisin s'y déclare (`register`) et ajoute ses gestes à la piste (`trail`). |
 | `dnd5e-combat.debugProbe` |  | `{ message }` | `runtime/testing/testing-debug.mjs` |  | Une sonde pour les scénarios : un inscrit du routeur qui échoue exprès (message « DAS debug probe … »). |
 | `dnd5e-combat.doorMenu` |  | `entries, context` | `ui/menu-entries-place.mjs` | §247 | §247 : sur le client qui construit le menu d'une porte (clic droit, `api.ui.doorMenu`), hook `dnd5e-combat.doorMenu` : `(entries, { token, wall })` — `token` is null for the GM with no token in hand (#470); `wall` le Wa… |
@@ -33,8 +38,8 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 | `dnd5e-combat.gmAlert` | oui | `{ text, item: itemName, actor: actorDoc }` | `runtime/table/gm-alert.mjs` | §364 | §364 : chez le MJ actif, avant de poster une alerte MJ (et seulement si le réglage `gmAlerts` est allumé) : `({ text, item, actor })` — `item` le nom de l'item, `actor` l'acteur ou null. Annulable : `false` et ni carte,… |
 | `dnd5e-combat.gmQueue` |  | `now` | `runtime/table/gm-queue.mjs` | §421 | §421 : chez un MJ, quand une ligne de sa file arrive, part ou reçoit son libellé : `(queue)`, `{ mine, players, blocked, count }` — ce que le moteur lui demande, les joueurs attendus, les actions dont l'auteur est parti… |
 | `dnd5e-combat.groundMenu` |  | `entries, context` | `ui/menu-entries-place.mjs` | §243 | §243 : `(entries, { token, point })`, a square's menu (right-click, `api.ui.groundMenu`): push `{ icon, label, run(event), group? }`. Placed before the engine's entries; a listener only pushes (the hook fires several ti… |
-| `dnd5e-combat.groupRoll` |  | `{ ...shown, final, cancelled }` | `runtime/rolls/group-roll.mjs` | §242 | §242 : sur chaque client, à chaque changement d'une carte de jets demandés : le point de la carte (DD retiré pour un joueur quand il est caché), avec `final` (vrai une fois, quand tous ont lancé ou que c'est annulé) et… |
-| `dnd5e-combat.groupRollPrompt` |  | `prompt` | `runtime/rolls/group-roll.mjs` | §242 | §242 : chez le joueur qui doit lancer, avant d'ouvrir la fenêtre de jet : `(prompt)` (champs décrits plus haut). Une interface qui prend la demande met dans `prompt.result` la promesse de son issue ; sans preneur, la fe… |
+| `dnd5e-combat.groupRoll` |  | `{ ...shown, final, cancelled }` | `runtime/rolls/group-roll.mjs` |  | est caché), avec `final` (vrai une fois, quand tous ont lancé ou que c'est annulé) et `cancelled`. Lecture seule. |
+| `dnd5e-combat.groupRollPrompt` |  | `prompt` | `runtime/rolls/group-roll.mjs` |  | prend la demande met dans `prompt.result` la promesse de son issue ; sans preneur, la fenêtre de dnd5e s'ouvre. |
 | `dnd5e-combat.hit` |  | `decision` | `adapter/attack/criticals.mjs` | §207 | §207: on the attacker's client, on a critical hit, before the damage: `(decision)`, `{ actor, activity, target, mode }`. A listener may change `decision.mode`: "standard" (doubled dice), "choice", "table" or "plain" (no… |
 | `dnd5e-combat.hpChange` |  | `{ actor, kind: hp.kind, value: hp.value, source, byGM, silent }` | `ui/feedback.mjs` |  | On every client, a short moment after each hit point change (the time to learn how it came): `({ actor, kind, value, source, byGM, silent })` — `kind` "damage", "healing" or "temp", `value` the signed change, `source` "… |
 | `dnd5e-combat.hpCost` |  | `{ actor, item, activity, total: roll.total, applied: before - after }` | `runtime/health/hp-cost.mjs` |  | Public hook, on the executor, once the cost is paid: `({ actor, item, activity, total, applied })`. |
@@ -46,6 +51,7 @@ qui nomme le hook, sinon juste avant la ligne d'émission (la première qui en a
 | `dnd5e-combat.notice` |  | `{ token: uuid, text: noticeText(text, loc), kind }`<br>`{ token, text: noticeText(text, loc), kind }` | `runtime/shared.mjs` | §252 | §252 : sur chaque client qui doit montrer un avis du moteur au-dessus d'un token (refus, invite, retour d'une action) : `({ token, text, kind })` — `token` un uuid, `text` déjà traduit. L'interface du moteur l'écrit en… |
 | `dnd5e-combat.playerWaits` |  | `playerWaits()` | `adapter/table/player-wait.mjs` | §290 | §290 : sur le client qui pose une question à un joueur (en général le MJ actif), quand une attente commence ou finit : `(waits)`, `[{ id, userId, userName, actor, actorName, img, label, since }]`. Lecture seule ; la mêm… |
 | `dnd5e-combat.pointTargets` |  | `found, { token, point: { x: point.x, y: point.y } }` | `ui/menu-declared.mjs` |  | Spec MNU-130: `(targets, { token, point })`, what lies under the pointer besides tokens and doors, on the client that opens the context menu on a token or a door; `token` is null for the GM with no token in hand (#470).… |
+| `dnd5e-combat.preReactionAvailability` | oui | `actor` | `adapter/engine/reactions.mjs` |  | Public hook `dnd5e-combat.preReactionAvailability(actor)`: a neighbour returning `false` takes the creature's Reactions away (a homebrew condition such as Distracted). |
 | `dnd5e-combat.refreshAuras` |  |  | `runtime/areas/auras.mjs`, `runtime/areas/chosen-resistance.mjs`, `runtime/table/vanilla.mjs` |  | Sur chaque client, quand le réglage `aurasOnlyInCombat` change (sans argument) : les auras se recalculent. Un voisin peut l'émettre pour le même effet. |
 | `dnd5e-combat.registerContent` |  | `(source, table, options) => registerExternal(source, table, options)` | `runtime/content/content.mjs` |  | Le hook par lequel le moteur demande leur contenu aux autres modules (à `setup`). |
 | `dnd5e-combat.registerStatuses` |  | `(source, definitions) => registerStatuses(source, definitions)` | `runtime/effects/statuses.mjs` |  | The hook by which the engine asks other modules for their statuses (at its `init`). |
@@ -133,7 +139,7 @@ contexte du moment) et sert de clé `on` aux déclarations de contenu.
 
 ## Hooks écoutés, dans l'ordre d'appel
 
-177 hooks, relevés par `api.routes()` sur le module chargé au niveau d'automatisation « full ». Un seul écouteur par hook
+178 hooks, relevés par `api.routes()` sur le module chargé au niveau d'automatisation « full ». Un seul écouteur par hook
 (`runtime/router.mjs`) appelle les inscrits dans cet ordre, qui est celui des `register…()` de `dnd5e-combat.mjs`. **MJ** : l'inscrit
 ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendant `false`.
 
@@ -335,38 +341,39 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 4. targets released
 5. Flurry of Blows: targeting not opened
 6. budget: spending not recorded _(MJ)_
-7. Dispel Magic: nothing dispelled _(MJ)_
-8. trace or mark not handled _(MJ)_
-9. manual roll mode: GM not told _(MJ)_
-10. caster effects not placed _(MJ)_
-11. granted activity not given _(MJ)_
-12. backfire: explosion chance not rolled _(MJ)_
-13. spent enchantment not removed _(MJ)_
-14. weapon mastery: mark not used up _(MJ)_
-15. maneuver: Bait and Switch or Commander's Strike not played _(MJ)_
-16. Heroic Inspiration not given by the activity _(MJ)_
-17. Heroic Inspiration not offered on Initiative _(MJ)_
-18. Initiative d20 not rerolled _(MJ)_
-19. after casting one's own spell: nothing offered _(MJ)_
-20. cast option: uses, effects or mark not applied _(MJ)_
-21. after the use of an item: nothing offered _(MJ)_
-22. effect end when the caster targets another creature: not judged _(MJ)_
-23. Rage: upkeep not recorded _(MJ)_
-24. swallow / engulf: action not tracked _(MJ)_
-25. GM queue: not refreshed (new message)
-26. fall damage not applied _(MJ)_
-27. Ready: "attacks / casts a spell" trigger not checked _(MJ)_
-28. effect ending on the caster's action not removed _(MJ)_
-29. help _(MJ)_
-30. group roll: result not processed
-31. tether: not recorded _(MJ)_
-32. single card: roll not folded
-33. GM alert: not posted _(MJ)_
-34. HP cost: not paid _(MJ)_
-35. GM alert: banner not shown
-36. chat log purge _(MJ)_
-37. visual feedback: effect ending
-38. group roll: tracker not opened
+7. critical d20 result for extensions
+8. Dispel Magic: nothing dispelled _(MJ)_
+9. trace or mark not handled _(MJ)_
+10. manual roll mode: GM not told _(MJ)_
+11. caster effects not placed _(MJ)_
+12. granted activity not given _(MJ)_
+13. backfire: explosion chance not rolled _(MJ)_
+14. spent enchantment not removed _(MJ)_
+15. weapon mastery: mark not used up _(MJ)_
+16. maneuver: Bait and Switch or Commander's Strike not played _(MJ)_
+17. Heroic Inspiration not given by the activity _(MJ)_
+18. Heroic Inspiration not offered on Initiative _(MJ)_
+19. Initiative d20 not rerolled _(MJ)_
+20. after casting one's own spell: nothing offered _(MJ)_
+21. cast option: uses, effects or mark not applied _(MJ)_
+22. after the use of an item: nothing offered _(MJ)_
+23. effect end when the caster targets another creature: not judged _(MJ)_
+24. Rage: upkeep not recorded _(MJ)_
+25. swallow / engulf: action not tracked _(MJ)_
+26. GM queue: not refreshed (new message)
+27. fall damage not applied _(MJ)_
+28. Ready: "attacks / casts a spell" trigger not checked _(MJ)_
+29. effect ending on the caster's action not removed _(MJ)_
+30. help _(MJ)_
+31. group roll: result not processed
+32. tether: not recorded _(MJ)_
+33. single card: roll not folded
+34. GM alert: not posted _(MJ)_
+35. HP cost: not paid _(MJ)_
+36. GM alert: banner not shown
+37. chat log purge _(MJ)_
+38. visual feedback: effect ending
+39. group roll: tracker not opened
 
 ### `createCombat`
 
@@ -828,6 +835,10 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 ### `dnd5e.postAttackRollConfiguration`
 
 1. attack roll range _(stop)_
+
+### `dnd5e.postBuildD20TestRollConfig`
+
+1. critical thresholds for extensions
 
 ### `dnd5e.postBuildDamageRollConfig`
 

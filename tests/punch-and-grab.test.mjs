@@ -1,28 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { offerPunchAndGrab } from "../module/scripts/runtime/punch-and-grab.mjs";
-import { STEPS } from "../module/scripts/core/action.mjs";
-import { askChoice } from "../module/scripts/adapter/choices.mjs";
-import { strikeAgainst } from "../module/scripts/adapter/areas.mjs";
-import { currentTurnKey } from "../module/scripts/adapter/turn.mjs";
-import { rangeStatus } from "../module/scripts/runtime/actions.mjs";
+import { STEPS } from "../module/scripts/core/engine/action.mjs";
+import { askChoice } from "../module/scripts/adapter/engine/choices.mjs";
+import { strikeAgainst } from "../module/scripts/adapter/areas/areas.mjs";
+import { currentTurnKey } from "../module/scripts/adapter/turn/turn.mjs";
+import { rangeStatus } from "../module/scripts/runtime/engine/actions.mjs";
 
-vi.mock("../module/scripts/adapter/choices.mjs", async original => ({ ...await original(), askChoice: vi.fn() }));
-vi.mock("../module/scripts/adapter/areas.mjs", async original => ({ ...await original(), strikeAgainst: vi.fn() }));
-vi.mock("../module/scripts/adapter/basics.mjs", async original => ({
+vi.mock("../module/scripts/adapter/engine/choices.mjs", async original => ({ ...await original(), askChoice: vi.fn() }));
+vi.mock("../module/scripts/adapter/areas/areas.mjs", async original => ({ ...await original(), strikeAgainst: vi.fn() }));
+vi.mock("../module/scripts/adapter/turn/basics.mjs", async original => ({
   ...await original(),
   grappleShoveOf: actor => actor.grappleSave
 }));
-vi.mock("../module/scripts/adapter/content.mjs", async original => ({
+vi.mock("../module/scripts/adapter/content/content.mjs", async original => ({
   ...await original(),
   identifierOf: item => ({ id: item.system?.identifier })
 }));
-vi.mock("../module/scripts/adapter/turn.mjs", async original => ({
+vi.mock("../module/scripts/adapter/turn/turn.mjs", async original => ({
   ...await original(),
   combatantFor: actor => actor.combatant,
   currentTurnKey: vi.fn(),
   isOwnTurn: combatant => combatant.own
 }));
-vi.mock("../module/scripts/runtime/actions.mjs", async original => ({ ...await original(), rangeStatus: vi.fn(), contactRefusal: () => null }));
+vi.mock("../module/scripts/runtime/engine/actions.mjs", async original => ({ ...await original(), rangeStatus: vi.fn(), contactRefusal: () => null }));
 
 describe("Punch and Grab", () => {
   const turn = "combat.1.0";

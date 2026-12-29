@@ -66,6 +66,7 @@ import { samePlane } from "../../adapter/vision/plane.mjs";
 import { chainOf, chainLimit, chainOutliers } from "../../adapter/spells/chain.mjs";
 import { relaunchUse } from "../engine/relaunch.mjs";
 import { monkRequest, servedMarks } from "./strike-cost.mjs";
+import { isUnarmedStrike } from "./strike-cost.mjs";
 import { commandOutOfRange, controlledMountUncommanded } from "../../adapter/summons/mount.mjs";
 
 /* -------------------------------------------- */

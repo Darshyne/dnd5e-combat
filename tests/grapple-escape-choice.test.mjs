@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { timedWait } from "../module/scripts/adapter/dialogs.mjs";
-import { chooseEscapeSkill } from "../module/scripts/runtime/grapple.mjs";
+import { timedWait } from "../module/scripts/adapter/table/dialogs.mjs";
+import { chooseEscapeSkill } from "../module/scripts/runtime/attack/grapple.mjs";
 
-vi.mock("../module/scripts/adapter/dialogs.mjs", async importOriginal => ({
+vi.mock("../module/scripts/adapter/table/dialogs.mjs", async importOriginal => ({
   ...await importOriginal(),
   timedWait: vi.fn()
 }));

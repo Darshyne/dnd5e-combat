@@ -10,7 +10,7 @@ import { currentTurnKey } from "../../adapter/turn/turn.mjs";
 import { contentOf, identifierOf } from "../../adapter/content/content.mjs";
 
 /** An unarmed strike (the Unarmed Strike item, or an attack classed "unarmed"). */
-const isUnarmedStrike = activity => (activity?.type === "attack")
+export const isUnarmedStrike = activity => (activity?.type === "attack")
   && ((identifierOf(activity.item).id === "unarmed-strike") || (activity.attack?.type?.classification === "unarmed"));
 
 /**

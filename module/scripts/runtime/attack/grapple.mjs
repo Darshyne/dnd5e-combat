@@ -11,7 +11,7 @@
  *  - l'empoignade cesse d'elle-même quand l'agrippeur est neutralisé ou que la distance dépasse sa
  *    portée (poussée, téléportation, victime qu'on n'a pas pu poser).
  * Pour toute créature agrippée : S'échapper (menu contextuel sur son token, ou item d'action de base) —
- * test d'Athlétisme ou d'Acrobaties, le meilleur, contre le DD de l'agrippeur, pour une action.
+ * test d'Athlétisme ou d'Acrobaties au choix, contre le DD de l'agrippeur, pour une action.
  * Vitesse 0 : dnd5e la pose déjà (`noMovement`, data/actor/templates/attributes.mjs:533-537) ; le moteur
  * refuse en plus le déplacement volontaire d'un agrippé avec un message clair (runtime/engine/actions.mjs).
  */
@@ -39,6 +39,7 @@ import { alertGM } from "../table/gm-alert.mjs";
 import { route } from "../router.mjs";
 import { log, loc, notice, rolledAndShown, tokenOfActor } from "../shared.mjs";
 import { shownName } from "../table/shown-name.mjs";
+import { registerPunchAndGrab } from "../punch-and-grab.mjs";
 
 /* -------------------------------------------- */
 /*  Tient-elle encore ?                         */
@@ -274,6 +275,25 @@ async function pickEscape(actor, options) {
   return (answer === null) ? null : options[Number(answer)] ?? null;
 }
 
+/** Choose on the acting client's window, falling back to the previous best-skill rule. */
+export async function chooseEscapeSkill(actor, dc) {
+  const skills = actor.system.skills ?? {};
+  const best = ((skills.acr?.total ?? -Infinity) > (skills.ath?.total ?? -Infinity)) ? "acr" : "ath";
+  if ( game.user.isGM && (game.settings.get(MODULE_ID, "npcSaveChoice") !== "ask") ) return best;
+
+  const options = ["ath", "acr"];
+  const choice = await timedWait({
+    window: { title: loc("Grapple.EscapeSkill.Title", { name: actor.name }) },
+    content: `<p>${loc("Grapple.EscapeSkill.Prompt", { dc })}</p>`,
+    buttons: options.map(skill => {
+      const label = game.i18n.localize(CONFIG.DND5E.skills[skill]?.label ?? skill);
+      const bonus = skills[skill]?.total ?? 0;
+      return { action: skill, label: `${label} (${bonus >= 0 ? "+" : ""}${bonus})`, default: skill === best };
+    })
+  }, { fallback: best, awaiting: { actor, kind: "roll", token: actor.token ?? null } });
+  return options.includes(choice) ? choice : best;
+}
+
 /** Le test d'évasion, sur le client de celui qui s'échappe. true si libre. */
 async function attemptEscape(actor) {
   // §18.21 : avalé par un item qui porte son propre test d'évasion (Cube gélatineux, Tertre errant).
@@ -297,8 +317,7 @@ async function attemptEscape(actor) {
   const effect = chosen.effect;
   const dc = escapeDcOf(effect);
   if ( dc === null ) { ui.notifications.warn(loc("Empoignade.DDInconnu", { name: actor.name })); return false; }
-  const skills = actor.system.skills ?? {};
-  const skill = ((skills.acr?.total ?? -Infinity) > (skills.ath?.total ?? -Infinity)) ? "acr" : "ath";
+  const skill = await chooseEscapeSkill(actor, dc);
   // §281 : Inexorable — l'agrippeur impose le Désavantage aux tests contre sa prise.
   const disadvantage = await inescapableFor(grapplerOf(effect), actor.name);
   if ( disadvantage ) log(`${actor.name}: Disadvantage on the escape check (${grapplerOf(effect)?.name})`);
@@ -349,6 +368,7 @@ async function onPostUse(activity) {
 }
 
 export function registerGrapple() {
+  registerPunchAndGrab();
   const check = { executor: true, label: "grapple: does it still hold?" };
   route("updateToken", (token, changes) => {
     if ( ["x", "y", "elevation", "level"].some(k => k in changes) ) scheduleCheck([token.parent]);

@@ -417,6 +417,8 @@
   "DND5ECOMBAT.Munitions.Tirer": "Tirer",
   "DND5ECOMBAT.Reglage.pathPreview.Nom": "Aperçu du chemin en combat",
   "DND5ECOMBAT.Reglage.pathPreview.Aide": "Montre le chemin qui sera emprunté sous le pointeur.",
+  "DND5ECOMBAT.Reglage.pathPreviewOutOfCombat.Nom": "Aperçu du chemin hors combat",
+  "DND5ECOMBAT.Reglage.pathPreviewOutOfCombat.Aide": "Affiche le trajet et son coût avant un déplacement ou une approche pour atteindre la portée d'une action.",
   "DND5ECOMBAT.Reglage.releaseTargets.Nom": "Relâcher les cibles automatiquement",
   "DND5ECOMBAT.Reglage.releaseTargets.Aide": "Les cibles désignées sont relâchées une fois l'action jugée (attaque, sauvegardes), et à la fin de son tour.",
   "DND5ECOMBAT.DemandeSauvegardeJoueur": "{name} : jet de sauvegarde demandé ({item}).",
@@ -4079,5 +4081,13 @@
   "DND5ECOMBAT.Reglages.Imposes.Fixe": "Votre MJ a fixé : {names}.",
   "DND5ECOMBAT.Reglages.Imposes.Libre": "Votre MJ a rendu libre : {names}.",
   "DND5ECOMBAT.Reglages.Imposes.PourJoueurs": "Imposé aux joueurs",
-  "DND5ECOMBAT.Reglages.Imposes.PourJoueursAide": "Vous imposez ce réglage aux joueurs. Cliquez pour ouvrir l'onglet « Joueurs »."
+  "DND5ECOMBAT.Reglages.Imposes.PourJoueursAide": "Vous imposez ce réglage aux joueurs. Cliquez pour ouvrir l'onglet « Joueurs ».",
+  "DND5ECOMBAT.Setting.rangeDisplay.Name": "Afficher la portée des actions",
+  "DND5ECOMBAT.Setting.rangeDisplay.Hint": "Affiche la portée normale et, le cas échéant, la portée longue en contour pâle pendant la visée, la pose d'une zone ou le survol d'une action.",
+  "DND5ECOMBAT.Setting.rangeDisplayOutOfCombat.Name": "Afficher la portée hors combat",
+  "DND5ECOMBAT.Setting.rangeDisplayOutOfCombat.Hint": "Affiche aussi les contours de portée lorsqu'aucun combat n'est en cours.",
+  "DND5ECOMBAT.Setting.rangeShape.Name": "Forme de la portée",
+  "DND5ECOMBAT.Setting.rangeShape.Hint": "Un cercle autour du token, ou le contour exact selon la règle de diagonale de la scène (carré en 1-1-1). Ne change que le dessin : la portée appliquée suit toujours la règle de la scène.",
+  "DND5ECOMBAT.Setting.rangeShape.circle": "Cercle",
+  "DND5ECOMBAT.Setting.rangeShape.grid": "Règle de la scène"
 }

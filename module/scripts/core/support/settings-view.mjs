@@ -27,12 +27,12 @@ export const CORE_ADVANCED = Object.freeze([
   "skipDefeatedNpcs", "aurasOnlyInCombat", "zoneChoice", "areaVisibility", "npcSaveChoice", "legendaryResistance", "npcChoices", "portent",
   "combatWindowSeconds", "masteryRules", "sneakAttackMode", "savageAttackerMode", "nonLethalMenu", "endUnaffected", "somaticHands",
   // Movement
-  "climbSystemButton", "altitude", "autoFall", "highJumpMenu", "volumes", "pathPreview", "teleportPlanning", "allySpaceOutOfCombat", "sharedSpaceProne", "grateWalls",
+  "climbSystemButton", "altitude", "autoFall", "highJumpMenu", "volumes", "pathPreview", "pathPreviewOutOfCombat", "teleportPlanning", "allySpaceOutOfCombat", "sharedSpaceProne", "grateWalls",
   // Vision and stealth
   "passivePerception", "twilightDarkness", "unconsciousSenses", "anonymousLocated", "visionCones", "coneAngles", "surpriseFromStealth",
   "factionRules", "factionIcons", "lightIndicator",
   // Mouse and targeting
-  "targetingMode", "fastAttack", "ammoPrompt", "releaseTargets", "situationalCursor", "targetingBanner", "closeSheetOnUse",
+  "rangeDisplay", "rangeDisplayOutOfCombat", "targetingMode", "fastAttack", "ammoPrompt", "releaseTargets", "situationalCursor", "targetingBanner", "closeSheetOnUse",
   "coverPreview", "attackLine", "attackLineMelee", "attackLineCurve", "attackLinePulse",
   // Context menu (#460): the switch of the Token HUD column stays simple, the choice of its controls is advanced (defaults chosen)
   ...offeredControls().map(c => c.setting), "stackUnfold",   // the dynamic stack (ui/stack-unfold.mjs)

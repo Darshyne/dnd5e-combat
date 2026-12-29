@@ -61,12 +61,12 @@ export const SETTINGS_TABS = Object.freeze([
     ] },
   { id: "movement", icon: "fa-solid fa-shoe-prints",
     keys: ["climbSystem", "climbSystemButton", "altitude", "climbRules", "autoFall", "highJumpMenu", "fireSpread", "volumes", "clickToMove",
-      "pathPreview", "teleportPlanning", "allySpaceOutOfCombat", "sharedSpaceProne", "doorReach", "lockFailure", "grateWalls"],
+      "pathPreview", "pathPreviewOutOfCombat", "teleportPlanning", "allySpaceOutOfCombat", "sharedSpaceProne", "doorReach", "lockFailure", "grateWalls"],
     groups: [
       g("climb", "fa-solid fa-person-hiking", ["climbSystem", "climbSystemButton", "climbRules", "autoFall", "highJumpMenu"],
         { sub: { climbRules: offIf("climbSystem", false), autoFall: offIf("climbSystem", false), highJumpMenu: offIf("climbSystem", false) } }),
       g("height", "fa-solid fa-arrows-up-down", ["altitude", "volumes"]),
-      g("mouseMove", "fa-solid fa-route", ["clickToMove", "pathPreview", "teleportPlanning", "allySpaceOutOfCombat", "sharedSpaceProne"]),
+      g("mouseMove", "fa-solid fa-route", ["clickToMove", "pathPreview", "pathPreviewOutOfCombat", "teleportPlanning", "allySpaceOutOfCombat", "sharedSpaceProne"]),
       g("fire", "fa-solid fa-fire", ["fireSpread"], { tag: "house" }),
       g("doors", "fa-solid fa-door-closed", ["doorReach", "lockFailure", "grateWalls"])   // §476 : murs grilles
     ] },
@@ -82,10 +82,11 @@ export const SETTINGS_TABS = Object.freeze([
     tools: [{ id: "factions", icon: "fa-solid fa-flag" }] },
   { id: "mouse", icon: "fa-solid fa-crosshairs",
     keys: ["clickToAttack", "targetingMode", "fastAttack", "quickRolls", "ammoPrompt", "releaseTargets", "situationalCursor", "targetingBanner",
-      "closeSheetOnUse", "hitChance", "hitChancePlayers", "coverPreview", "attackLine", "attackLineMelee", "attackLineCurve", "attackLinePulse"],
+      "closeSheetOnUse", "rangeDisplay", "rangeDisplayOutOfCombat", "hitChance", "hitChancePlayers", "coverPreview", "attackLine", "attackLineMelee", "attackLineCurve", "attackLinePulse"],
     groups: [
       g("clickAttack", "fa-solid fa-hand-pointer", ["clickToAttack", "fastAttack", "quickRolls", "ammoPrompt"]),
-      g("targeting", "fa-solid fa-crosshairs", ["targetingMode", "releaseTargets", "targetingBanner", "situationalCursor"]),
+      g("targeting", "fa-solid fa-crosshairs", ["targetingMode", "releaseTargets", "targetingBanner", "situationalCursor", "rangeDisplay", "rangeDisplayOutOfCombat"],
+        { sub: { rangeDisplayOutOfCombat: offIf("rangeDisplay", false) } }),
       g("hitChance", "fa-solid fa-percent", ["hitChance", "hitChancePlayers", "coverPreview", "attackLine", "attackLineMelee", "attackLineCurve", "attackLinePulse"],
         { sub: { attackLineMelee: offIf("attackLine", false), attackLineCurve: offIf("attackLine", false), attackLinePulse: offIf("attackLine", false) } }),   // §634
       g("sheet", "fa-solid fa-id-card", ["closeSheetOnUse"])

@@ -3,13 +3,12 @@
  * Résistance légendaire. Extrait de runtime/engine/engine.mjs.
  */
 
-<<<<<<< HEAD:module/scripts/runtime/engine/engine-messages.mjs
 import { MODULE_ID } from "../../constants.mjs";
 import { STEPS } from "../../core/engine/action.mjs";
-import { readAttackMessage, readDamageMessage, isCriticalExtra } from "../../adapter/engine/messages.mjs";
+import { d20Verdict, readAttackMessage, readDamageMessage, isCriticalExtra } from "../../adapter/engine/messages.mjs";
 import { readSaveMessage, repairSaveAbility } from "../../adapter/rolls/saves.mjs";
 import { resolveAttack, hitsRegardless } from "../../core/attack/attack.mjs";
-import { offerInspiration, offerRollBonus, offerOthersRollBonus, othersMayHelp, offerSaveLowering, d20Context } from "../../adapter/characters/inspiration.mjs";
+import { offerInspiration, offerRollBonus, offerOthersRollBonus, othersMayHelp, offerSaveLowering, d20Context, keptD20 } from "../../adapter/characters/inspiration.mjs";
 import { itemFacts } from "../../adapter/spells/antimagic.mjs";
 import { isMagicalUse } from "../../core/spells/antimagic.mjs";
 import { isSpellCast } from "../../adapter/items/scrolls.mjs";
@@ -25,27 +24,6 @@ import { contentOf } from "../../adapter/content/content.mjs";
 import { critMargin } from "../../adapter/attack/criticals.mjs";
 import { log, loc, waitForDice } from "../shared.mjs";
 import { atCostMarginOf, holdForAtCost } from "../rolls/success-at-cost.mjs";
-=======
-import { MODULE_ID } from "../constants.mjs";
-import { STEPS } from "../core/action.mjs";
-import { d20Verdict, readAttackMessage, readDamageMessage, isCriticalExtra } from "../adapter/messages.mjs";
-import { readSaveMessage, repairSaveAbility } from "../adapter/saves.mjs";
-import { resolveAttack, hitsRegardless } from "../core/attack.mjs";
-import { offerInspiration, offerRollBonus, offerOthersRollBonus, othersMayHelp, keptD20, offerSaveLowering } from "../adapter/inspiration.mjs";
-import { itemFacts } from "../adapter/antimagic.mjs";
-import { isMagicalUse } from "../core/antimagic.mjs";
-import { isSpellCast } from "../adapter/scrolls.mjs";
-import { readUsage } from "../adapter/usage.mjs";
-import { canResistSave, askLegendary, resistSave, legendaryLeft } from "../adapter/legendary.mjs";
-import { offerInterpose, offerPeerlessAim, offerSpellDamageRerolls, offerOverchannel } from "./feats.mjs";
-import { offerHeroicD20, offerHeroicDamage } from "./heroic.mjs";
-import { hasHeroic } from "../adapter/heroic.mjs";
-import { rerolledDamage } from "../core/heroic.mjs";
-import { contentOf } from "../adapter/content.mjs";
-import { critMargin } from "../adapter/criticals.mjs";
-import { log, loc, waitForDice } from "./shared.mjs";
-import { atCostMarginOf, holdForAtCost } from "./success-at-cost.mjs";
->>>>>>> 356b0f86 (Expose rule and critical-roll hooks):module/scripts/runtime/engine-messages.mjs
 import { LOOKBACK, castLevelOfMessage, dispatcher, enrich, forcedThrough, openingFor, resolutionOn, serializeDamages, speakerTokenUuid } from "./engine.mjs";
 import { saveResistApplies } from "../../core/rolls/save-resist.mjs";
 import { offerSaveReflect, reflectSpell } from "../spells/save-reflect.mjs";

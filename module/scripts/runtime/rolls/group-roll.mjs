@@ -21,16 +21,10 @@
  * Le moteur ne nomme aucun module : un voisin pilote par `api.rolls.request` et affiche par les deux hooks.
  */
 
-<<<<<<< HEAD:module/scripts/runtime/rolls/group-roll.mjs
 import { MODULE_ID } from "../../constants.mjs";
+import { d20Verdict } from "../../adapter/engine/messages.mjs";
 import { fromTrusted } from "../../core/engine/requests.mjs";
 import { normalizeRequest, visibleTo } from "../../core/rolls/group-roll.mjs";
-=======
-import { MODULE_ID } from "../constants.mjs";
-import { d20Verdict } from "../adapter/messages.mjs";
-import { fromTrusted } from "../core/requests.mjs";
-import { normalizeRequest, visibleTo } from "../core/group-roll.mjs";
->>>>>>> 356b0f86 (Expose rule and critical-roll hooks):module/scripts/runtime/group-roll.mjs
 import {
   GROUP_FLAG, GROUP_HANDLER, rollArguments, rollMethodOf, canRoll, testTitle, keyLabel, breakdownOf, requestOf, viewOf, systemModeOf,
   CLOSED_FLAG, isClosed
@@ -38,7 +32,7 @@ import {
 import { rollerFor } from "../../adapter/spells/concentration.mjs";
 import { closeRollDialogAfter, inLine } from "../../adapter/table/dialogs.mjs";
 import { aidsFor, isGuided } from "../../adapter/rolls/skill-aid.mjs";
-import { inspirationOf, offerInspiration, offerRollBonus, d20Context } from "../../adapter/characters/inspiration.mjs";
+import { inspirationOf, offerInspiration, offerRollBonus, d20Context, keptD20 } from "../../adapter/characters/inspiration.mjs";
 import { offerHeroicD20 } from "./heroic.mjs";
 import { requestSkillAid } from "./skill-aid.mjs";
 import { levelAtLeast } from "../engine/levels.mjs";

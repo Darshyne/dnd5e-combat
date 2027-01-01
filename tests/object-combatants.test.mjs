@@ -11,7 +11,7 @@ vi.mock("../module/scripts/adapter/vision/hide.mjs", () => ({ hiddenEffectsOf: (
 vi.mock("../module/scripts/adapter/support/token-art.mjs", () => ({ tokenArt: () => "" }));
 
 const { registerObjectCombatants } = await import("../module/scripts/runtime/turn/object-combatants.mjs");
-const { allowObject } = await import("../module/scripts/adapter/turn/object-combatants.mjs");
+const { allowObject, isObjectCombatant } = await import("../module/scripts/adapter/turn/object-combatants.mjs");
 const { joinSummonerCombat } = await import("../module/scripts/adapter/summons/summons.mjs");
 const { registerObjectHud } = await import("../module/scripts/ui/object-hud.mjs");
 const { toggleCombat } = await import("../module/scripts/runtime/table/hud-actions.mjs");
@@ -95,6 +95,18 @@ describe("TRN-161: the veto on the creation of a combatant", () => {
     expect(warned).toEqual([]);
     vi.runAllTimers();
     expect(warned).toEqual([`${REFUSAL} Spikes, Chest`]);
+  });
+});
+
+describe("#549: an object let into the tracker is still an object there", () => {
+  it("each kind of object, with or without a token; not a creature, a piloted object, an initiative event", () => {
+    for ( const [kind, t] of Object.entries(objects()) ) expect(isObjectCombatant({ token: t, actor: t.actor }), kind).toBe(true);
+    expect(isObjectCombatant({ token: null, actor: actor("npc", TRAP) })).toBe(true);
+    const g = goblin();
+    expect(isObjectCombatant({ token: g, actor: g.actor })).toBe(false);
+    expect(isObjectCombatant({ token: piloted() })).toBe(false);
+    expect(isObjectCombatant({ token: null, actor: null })).toBe(false);
+    expect(isObjectCombatant(null)).toBe(false);
   });
 });
 

@@ -20,6 +20,10 @@ describe("legendary actions between turns: which turn ends are held", () => {
     expect(holdable({ ...next, piloted: true })).toBe(false);
   });
 
+  it("#549: the end of the turn of an object let into the tracker (a trap, a room) asks nothing: no creature's turn ends", () => {
+    expect(holdable({ ...next, object: true })).toBe(false);
+  });
+
   it("nothing is held on the default setting, nor without an active GM", () => {
     expect(holdable({ ...next, ask: false })).toBe(false);
     expect(holdable({ ...next, gm: false })).toBe(false);
@@ -132,6 +136,13 @@ describe("legendary actions between turns: when the action is over", () => {
     expect(settleState({ attacksLeft: 1, windows: 1 }, { ...clock, sinceStep: clock.followMs + 1 })).toBe("busy");
   });
 
+  it("#549: a use given back after it left (landing not chosen, summon not placed, roll window closed) is over at once", () => {
+    expect(settleState({ givenBack: true }, { ...clock, sinceUse: 0, sinceQuiet: 0 })).toBe("given back");
+    // What its erased card leaves behind is not waited for.
+    expect(settleState({ givenBack: true, steps: [STEPS.AWAITING_ROLLS], attacksLeft: 1 }, clock)).toBe("given back");
+    expect(settleState({ givenBack: false, teleport: true }, clock)).toBe("busy");
+  });
+
   it("a use given up before it left did not start; one wasted is over", () => {
     const use = { begun: 1, ended: null, openUses: 1, returned: false, elapsed: 500 };
     expect(startOutcome(use)).toBe(null);
@@ -147,6 +158,11 @@ describe("legendary actions between turns: when the action is over", () => {
     expect(asksAgain("settled", 1)).toBe(false);
     expect(asksAgain("released", 1)).toBe(false);
   });
+
+  it("#549: it comes back once after a use given back too, and once in all", () => {
+    expect(asksAgain("given back", 1)).toBe(true);
+    expect(asksAgain("given back", 2)).toBe(false);
+  });
 });
 
 describe("legendary actions between turns: whose press passes the turn", () => {
@@ -156,7 +172,7 @@ describe("legendary actions between turns: whose press passes the turn", () => {
 
   it("an action settled, let go of or waited for too long was taken; one given up, or whose turn is gone, was not", () => {
     expect(["settled", "released", "long"].map(actionTaken)).toEqual([true, true, true]);
-    expect(["not started", "moved", null].map(actionTaken)).toEqual([false, false, false]);
+    expect(["not started", "given back", "moved", null].map(actionTaken)).toEqual([false, false, false, false]);
   });
 
   it("a player's press goes through the GM's client while an action may be under way there, also when nobody is left to ask about", () => {
@@ -171,6 +187,7 @@ describe("legendary actions between turns: whose press passes the turn", () => {
   it("nobody took an action: the turn passes at once", () => {
     expect(waitsForPress([])).toBe(false);
     expect(waitsForPress([givenUp, givenUp])).toBe(false);
+    expect(waitsForPress([{ outcome: "given back", pressed: false }])).toBe(false);
   });
 
   it("after an action the turn waits for the GM, whoever said \"None\" or gave up besides", () => {

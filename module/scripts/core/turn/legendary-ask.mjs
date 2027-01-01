@@ -37,9 +37,10 @@ export const stillAt = (at, asked) => !!at?.started && (at.round === asked.round
  * @param {boolean} [update.answered]  The question was answered: this is the update that had been cancelled.
  * @param {boolean} [update.event]   The turn that ends is an event's of the initiative.
  * @param {boolean} [update.piloted] The turn that ends is a piloted object's (its skipped turn): no creature's turn ends.
+ * @param {boolean} [update.object]  #549: the turn that ends is that of an object let into the tracker (a trap, a room): the same.
  */
-export function holdable({ ask, gm, direction, answered=false, event=false, piloted=false }) {
-  return !!ask && !!gm && (direction === 1) && !answered && !event && !piloted;
+export function holdable({ ask, gm, direction, answered=false, event=false, piloted=false, object=false }) {
+  return !!ask && !!gm && (direction === 1) && !answered && !event && !piloted && !object;
 }
 
 /**
@@ -97,21 +98,27 @@ export function startOutcome({ begun, ended, openUses, returned, elapsed }) {
  * @param {number} [state.questions]    Questions open at a player's.
  * @param {boolean} [state.teleport]    A landing is being chosen.
  * @param {number} [state.attacksLeft]  Attacks the action announced and that are still to be made.
+ * @param {boolean} [state.givenBack]   #549: the engine erased the use and gave the action back (landing not chosen, summon not placed,
+ *   roll window closed), and the creature took no other since. Nothing is waited for any more, whatever the erased card left behind.
  * @param {{sinceUse: number, sinceStep: number, sinceQuiet: number, followMs: number}} clock  Milliseconds since the use left, since the
  *   last step of anything, since nothing is waited for; and how long an announced attack is waited for without a step.
- * @returns {"busy"|"follow"|"quiet"|"settled"}
+ * @returns {"busy"|"follow"|"quiet"|"settled"|"given back"}
  */
-export function settleState({ openUses=0, steps=[], windows=0, questions=0, teleport=false, attacksLeft=0 }, clock) {
+export function settleState({ openUses=0, steps=[], windows=0, questions=0, teleport=false, attacksLeft=0, givenBack=false }, clock) {
+  if ( givenBack ) return "given back";
   if ( openUses || windows || questions || teleport || steps.some(step => !settled(step) && (step !== STEPS.UNDONE))
     || (!steps.length && (clock.sinceUse < NO_CARD_MS)) ) return "busy";
   if ( attacksLeft > 0 ) return (clock.sinceStep > clock.followMs) ? "settled" : "follow";
   return (clock.sinceQuiet >= SETTLE_MS) ? "settled" : "quiet";
 }
 
-/** Given up before it left (aiming cancelled, window closed): the question comes back, once. `asked`: how many times it was put. */
-export const asksAgain = (outcome, asked) => (outcome === "not started") && (asked < 2);
+/**
+ * Given up before it left (aiming cancelled, window closed), or given back after it (#549): the question comes back, once in all.
+ * `asked`: how many times it was put.
+ */
+export const asksAgain = (outcome, asked) => ["not started", "given back"].includes(outcome) && (asked < 2);
 
-/** Was the legendary action taken? Not when it was given up before it left, nor when the turn went on without it. */
+/** Was the legendary action taken? Not when it was given up before it left or given back after, nor when the turn went on without it. */
 export const actionTaken = outcome => ["settled", "released", "long"].includes(outcome);
 
 /**

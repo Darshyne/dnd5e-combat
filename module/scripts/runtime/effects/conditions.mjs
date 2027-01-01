@@ -1,8 +1,9 @@
 import { MODULE_ID } from "../../constants.mjs";
-import { attackModifiers, combineTargets, manualModeOverride } from "../../core/effects/conditions.mjs";
+import { attackModifiers, attackerConditionReasons, combineTargets, manualModeOverride } from "../../core/effects/conditions.mjs";
 import { alertGM } from "../table/gm-alert.mjs";
-import { attackContext, registerTurnStatuses, setStatus, TURN_STATUSES, frightenedSourceSeen } from "../../adapter/effects/conditions.mjs";
+import { attackContext, attackConditionsOf, registerTurnStatuses, setStatus, TURN_STATUSES, frightenedSourceSeen } from "../../adapter/effects/conditions.mjs";
 import { tokenOnViewedScene } from "../../adapter/vision/vision.mjs";
+import { offeredAbilityOf } from "../../adapter/attack/offered-ability.mjs";
 import { declaredAttackBonuses } from "../../adapter/engine/triggers.mjs";
 import { readBudget, usageTokenOf as usageToken } from "../../adapter/turn/turn.mjs";
 import { readUnitFactors } from "../../adapter/movement/units.mjs";
@@ -15,28 +16,57 @@ import { enqueue } from "../queue.mjs";
 import { normalizeTargetModes, attackModeAgainst } from "../../core/attack/target-modes.mjs";
 
 /**
- * Avant le dialogue du jet d'attaque, sur le client de l'attaquant : les états des deux créatures
- * et la situation (portée longue, tir au corps à corps) posent l'avantage ou le désavantage par
- * défaut. Le joueur voit ce choix dans le dialogue et peut le changer ; les raisons partent avec
- * le message pour être affichées sous le jet.
+ * The tokens the attack's own message names, on the attacker's scene: a reaction's attack is aimed that way, with nothing targeted on the
+ * client that rolls.
+ */
+function namedTargets(origin, messageConfig) {
+  const uuids = (messageConfig?.data?.system?.targets ?? []).map(t => t.token).filter(Boolean);
+  return uuids.map(uuid => fromUuidSync(uuid, { strict: false })).filter(t => t?.actor && (t !== origin) && (t.parent === origin.parent));
+}
+
+/**
+ * #491: an attack rolled at no known creature, or without a token (a plain roll from the sheet). Nothing about a target can be judged;
+ * the attacker's own conditions (Poisoned) still hold.
+ */
+function onUntargetedAttack(conditions, roll, messageConfig) {
+  if ( !conditions.length ) return true;
+  const disadvantage = attackerConditionReasons(conditions);
+  roll.options ??= {};
+  roll.options.disadvantage = true;
+  foundry.utils.setProperty(messageConfig, `data.flags.${MODULE_ID}.modifiers`, { agreed: true, advantage: [], disadvantage });
+  log("attack: disadvantage", disadvantage.map(r => `${r.who}.${r.key}`).join(", "));
+  return true;
+}
+
+/**
+ * Before the attack roll dialog, on the attacker's client: the conditions of the two creatures
+ * and the situation (long range, ranged attack in melee) set Advantage or Disadvantage by
+ * default. The player sees this choice in the dialog and can change it; the reasons go with
+ * the message to be displayed under the roll.
  */
 function onPreRollAttack(config, dialogConfig, messageConfig) {
   const activity = config.subject;
   const roll = config.rolls?.[0];
-  if ( !activity?.item || !roll || !canvas.ready ) return true;
-  const origin = usageToken(activity);
-  const targets = Array.from(game.user.targets).map(t => t.document).filter(t => t !== origin);
-  if ( !origin || !targets.length ) return true;
+  if ( !activity?.item || !roll ) return true;
+  const ability = offeredAbilityOf(activity, config.ability);
+  const origin = canvas.ready ? usageToken(activity) : null;
+  let targets = Array.from(game.user.targets).map(t => t.document).filter(t => t !== origin);
+  if ( !origin || !targets.length ) {
+    const conditions = attackConditionsOf(activity, ability);
+    // Judged against the creature the message names, so that an Advantage (it is Restrained) cancels the condition's Disadvantage.
+    if ( origin && conditions.length ) targets = namedTargets(origin, messageConfig);
+    if ( !origin || !targets.length ) return onUntargetedAttack(conditions, roll, messageConfig);
+  }
 
   const factors = readUnitFactors();
   const attackMode = config.attackMode ?? roll.options?.attackMode ?? null;
-  const contexts = targets.map(t => attackContext(origin, t, activity, attackMode, factors));
+  const contexts = targets.map(t => attackContext(origin, t, activity, attackMode, factors, { ability }));
   for ( const [i, c] of contexts.entries() ) {
     if ( c.vision ) log(`vision: ${origin.name} ${c.vision.attackerSees ? "sees" : "does not see"} ${targets[i].name}, who ${c.vision.targetSees ? "sees them" : "does not see them"}`);
   }
   const perTarget = contexts.map(attackModifiers);
-  // C12-e : Coup brutal — « vous renoncez à tout Avantage sur ce jet », qui « ne doit pas avoir le Désavantage » : avec un Désavantage,
-  // le Coup brutal ne vaut pas (la marque tombe, l'Avantage reste).
+  // C12-e: Brutal Strike — "you forgo any Advantage on this roll", which "must not have Disadvantage": with Disadvantage,
+  // Brutal Strike does not apply (the mark drops, the Advantage stays).
   const brutal = (activity.actor?.effects ?? []).find(e => e.getFlag(MODULE_ID, "brutalStrike")?.activity === activity.uuid);
   if ( brutal ) {
     if ( perTarget.some(p => p.disadvantage.length) || roll.options?.disadvantage ) {
@@ -49,7 +79,7 @@ function onPreRollAttack(config, dialogConfig, messageConfig) {
       log("attack: Brutal Strike, Advantage forgone");
     }
   }
-  // §34 : ce que les réactions d'avant le jet ont décidé (Esquive des ombres, Éclat protecteur : Désavantage ; dé retiré).
+  // §34: what the pre-roll reactions decided ("Shadow Evasion", "Warding Flare": Disadvantage; die removed).
   const reacted = takeAttackMods(activity.uuid);
   if ( reacted?.disadvantage ) for ( const p of perTarget ) p.disadvantage = [...p.disadvantage, { who: "reaction", key: reacted.names.join(", ") }];
   // Arcana lot 9: Advantage given before the roll (Prescient Intervention on an ally, Trip on one's own attack).
@@ -59,14 +89,15 @@ function onPreRollAttack(config, dialogConfig, messageConfig) {
     roll.parts.push(`-${reacted.penalty}`);
     log(`attack: -${reacted.penalty} (${reacted.names.join(", ")})`);
   }
-  // §36 : Présage — le d20 vaut le jet noté (bornes du dé : core/characters/portent.mjs, adapter/characters/portent.mjs).
+  // §36: Portent — the d20 equals the recorded roll (bounds of the die: core/characters/portent.mjs,
+  // adapter/characters/portent.mjs).
   if ( Number.isInteger(reacted?.foretold) ) {
     roll.options ??= {};
     Object.assign(roll.options, foretoldRange(reacted.foretold));
     log(`attack: Portent, d20 = ${reacted.foretold}`);
     foundry.utils.setProperty(messageConfig, `data.flags.${MODULE_ID}.foretold`, reacted.foretold);
   }
-  // §36 : dé ajouté par un allié (Présage cosmique, Fortune).
+  // §36: die added by an ally (Cosmic Omen, Fortune).
   if ( reacted?.bonus ) {
     roll.parts ??= [];
     roll.parts.push(`${reacted.bonus}`);
@@ -81,7 +112,7 @@ function onPreRollAttack(config, dialogConfig, messageConfig) {
   if ( !agreed ) ui.notifications.warn("DND5ECOMBAT.CiblesDivergentes", { localize: true });
   else if ( reasons.advantage.length || reasons.disadvantage.length ) {
     roll.options ??= {};
-    // On ajoute nos sources à celles du système ; il les combine lui-même (les deux = jet normal).
+    // We add our sources to the system's; it combines them itself (both = normal roll).
     if ( reasons.advantage.length ) roll.options.advantage = true;
     if ( reasons.disadvantage.length ) roll.options.disadvantage = true;
     log(`attack: ${mode === 1 ? "advantage" : mode === -1 ? "disadvantage" : "advantage and disadvantage cancel out"}`,
@@ -90,7 +121,7 @@ function onPreRollAttack(config, dialogConfig, messageConfig) {
   if ( !agreed || reasons.advantage.length || reasons.disadvantage.length ) {
     foundry.utils.setProperty(messageConfig, `data.flags.${MODULE_ID}.modifiers`, reasons);
   }
-  // §16.46 : ce que les déclarations ajoutent au jet (Voile défensif : « -1d4 »), pour la première cible.
+  // §16.46: what the declarations add to the roll ("Blade Ward": "-1d4"), for the first target.
   const bonuses = declaredAttackBonuses(origin, targets[0], activity, attackMode);
   // #279: flanking in `bonus` mode adds a flat +2 (only when every target of this roll is flanked), shown on the card by name.
   const flankBonus = flankingAttackBonus(...contexts);
@@ -105,26 +136,39 @@ function onPreRollAttack(config, dialogConfig, messageConfig) {
 }
 
 /**
- * §17.3 : Effrayé (2024) — désavantage aux tests de caractéristique (compétences, outils, initiative : le crochet
- * `abilityCheck` de dnd5e, documents/actor/actor.mjs:1403 et :1913) tant que la source de la peur est en vue.
- * dnd5e ne le fait pas (`CONFIG.DND5E.conditionEffects` : rien pour `frightened`). Source inconnue : l'état s'applique.
+ * §17.3: Frightened (2024) — Disadvantage on ability checks (skills, tools, Initiative: the dnd5e hook
+ * `abilityCheck`, documents/actor/actor.mjs:1403 and :1913) as long as the source of the fear is in sight.
+ * dnd5e does not do it (`CONFIG.DND5E.conditionEffects`: nothing for `frightened`). Unknown source: the condition applies.
  */
 function onPreRollAbilityCheck(config) {
   const actor = config.subject;
   const roll = config.rolls?.[0];
-  if ( !actor?.statuses?.has("frightened") || !roll ) return true;
-  if ( frightenedSourceSeen(tokenOnViewedScene(actor)) === false ) return true;
+  if ( !roll || !hamperedByFear(actor) ) return true;
   roll.options ??= {};
   roll.options.disadvantage = true;
   log(`${actor.name}: Frightened → disadvantage on ability check`);
   return true;
 }
 
+/** Frightened, and the source of the fear in sight, or unknown. */
+const hamperedByFear = actor => !!actor?.statuses?.has("frightened") && (frightenedSourceSeen(tokenOnViewedScene(actor)) !== false);
+
+/**
+ * §821: the same on Initiative, a Dexterity check. Every Initiative roll is built from this configuration (dnd5e.mjs:45286, 45359);
+ * those of `Combat#rollInitiative` (roll all, NPCs, combat launch) never reach the hook of ability checks. The others go through both
+ * hooks, which set the same flag.
+ */
+function onConfigureInitiative(actor, rollConfig) {
+  if ( !rollConfig?.options || !hamperedByFear(actor) ) return;
+  rollConfig.options.disadvantage = true;
+  log(`${actor.name}: Frightened → disadvantage on Initiative`);
+}
+
 /* -------------------------------------------- */
-/*  États de tour visibles sur le token         */
+/*  Turn conditions visible on the token        */
 /* -------------------------------------------- */
 
-/** Ce que le budget d'un combattant doit montrer sur son token. `dodging` est l'état natif du système. */
+/** What a combatant's budget must show on its token. `dodging` is the system's native condition. */
 function wantedStatuses(budget) {
   return {
     [TURN_STATUSES.reactionUsed.id]: !!budget && (budget.reaction < 1),
@@ -136,9 +180,9 @@ function wantedStatuses(budget) {
 }
 
 /**
- * En file par acteur, le budget relu au moment d'agir : deux mises à jour du combattant presque ensemble (Pas du vent : Foncer puis le
- * budget du Déluge) lançaient deux synchronisations, qui voyaient toutes deux l'état manquer et le créaient deux fois (« _id
- * dnd5edashing0000 already exists », scénario `moine`, 2026-10-20). `budgetOf` : le budget à montrer, ou null (plus rien).
+ * Queued per actor, the budget re-read at the moment of acting: two combatant updates almost together (Step of the Wind: Dash
+ * then the Flurry budget) launched two syncs, which both saw the condition missing and created it twice ("_id
+ * dnd5edashing0000 already exists", scenario `moine`, 2026-10-20). `budgetOf`: the budget to show, or null (nothing left).
  */
 function syncTurnStatuses(combatant, budgetOf) {
   const actor = combatant.actor;
@@ -149,10 +193,10 @@ function syncTurnStatuses(combatant, budgetOf) {
 }
 
 /**
- * §249 : l'Avantage ou le Désavantage donné par cible dans le message d'utilisation (`flags.dnd5e-combat.targetModes`, core/attack/target-modes.mjs),
- * inversé sur le jet d'attaque contre elle. Lu sur le message d'origine du jet (`system.origin`, activity/attack.mjs:69), que l'attaquant ait
- * un token ou non (un piège). Le système combine nos sources aux siennes (les deux : jet normal). Des cibles qui ne s'accordent pas : rien
- * n'est posé, et l'avertissement des cibles divergentes.
+ * §249: the Advantage or Disadvantage given per target in the use message (`flags.dnd5e-combat.targetModes`,
+ * core/attack/target-modes.mjs), inverted on the attack roll against it. Read on the roll's origin message (`system.origin`,
+ * activity/attack.mjs:69), whether the attacker has a token or not (a trap). The system combines our sources with its own (both:
+ * normal roll). Targets that do not agree: nothing is set, and the warning of diverging targets.
  */
 function onGivenTargetModes(config, dialogConfig, messageConfig) {
   const roll = config.rolls?.[0];
@@ -171,9 +215,9 @@ function onGivenTargetModes(config, dialogConfig, messageConfig) {
 }
 
 /**
- * §480 : chez le MJ actif, à la création d'un jet d'attaque — un Désavantage décidé par le moteur, écarté à la main (touche d'Avantage ou
- * bouton de la fenêtre de jet de dnd5e) : la règle permet au MJ de trancher, rien n'est refusé, mais le MJ le sait (alerte MJ, réglage
- * `gmAlerts`). La carte le dit aussi à tous (ui/chat.mjs, `modifierLines`).
+ * §480: on the active GM, when an attack roll is created — a Disadvantage decided by the engine, removed by hand (Advantage key or
+ * button of dnd5e's roll window): the rule lets the GM decide, nothing is refused, but the GM knows (GM alert, setting
+ * `gmAlerts`). The card also says it to everyone (ui/chat.mjs, `modifierLines`).
  */
 function onAttackMessage(message) {
   if ( message.type !== "attack" ) return;
@@ -194,13 +238,14 @@ export function registerConditions() {
   route("dnd5e.preRollAttackV2", onPreRollAttack, { cancellable: true, label: "condition advantage and disadvantage" });
   route("dnd5e.preRollAttackV2", onGivenTargetModes, { cancellable: true, label: "advantage and disadvantage given per target" });
   route("dnd5e.preRollAbilityCheckV2", onPreRollAbilityCheck, { label: "Frightened: disadvantage on checks" });
+  route("dnd5e.preConfigureInitiative", onConfigureInitiative, { label: "Frightened: disadvantage on Initiative" });
 
   const statuses = { executor: true, label: "turn statuses not synchronized" };
   route("updateCombatant", (combatant, changes) => {
     if ( !changes.flags?.[MODULE_ID] ) return;
     return syncTurnStatuses(combatant, () => (combatant.combat?.started ? readBudget(combatant) : null));
   }, statuses);
-  // Fin du combat, ou combattant retiré : plus rien à montrer.
+  // End of combat, or combatant removed: nothing more to show.
   route("deleteCombat", combat => Promise.all(combat.combatants.map(c => syncTurnStatuses(c, () => null))), statuses);
   route("deleteCombatant", combatant => syncTurnStatuses(combatant, () => null), statuses);
 }

@@ -1,30 +1,35 @@
 /**
- * Les vérifications du diagnostic (SPEC §177) : celles des macros « Outils du MJ » (tools/macros/, SPEC §56), dont elles reprennent
- * la logique à l'identique, découpée en tâches. Une vérification ne modifie rien : `scan()` rend des tâches
+ * The diagnostic's checks (SPEC §177): those of the "GM Tools" macros (tools/macros/, SPEC §56), whose logic they take over
+ * identically, split into tasks. A check changes nothing: `scan()` returns tasks
  *   { check, root, where, text, apply?, preselect, removes? } — `removes`: ids of the items `apply` deletes (guard.mjs).
- * `root` : le document à sauvegarder avant de réparer (backup.mjs, `rootOf`) ; `apply()` répare et rend la phrase du compte rendu ;
- * une tâche sans `apply` est seulement signalée. Les textes sont ceux des macros (clés DND5ECOMBAT.Macro.*).
+ * `root`: the document to back up before repairing (backup.mjs, `rootOf`); `apply()` repairs and returns the report sentence;
+ * a task without `apply` is only reported. The texts are those of the macros (keys DND5ECOMBAT.Macro.*).
  */
 import { MODULE_ID } from "../../constants.mjs";
 import { loc, esc, logQuiet } from "../shared.mjs";
 import { rootOf, validSourceUuid } from "./backup.mjs";
 import { fresh } from "./fresh.mjs";
 import { lostTemplateTasks } from "./lost-templates.mjs";
-import { rebuildItem, rebuildBlockersOf, replacementCost } from "./rebuild.mjs";
-import { missingCitedIds, midiItemAction, rebuiltWithEffects } from "../../core/diagnostic/no-loss.mjs";
+import { pastRepairTasks } from "./past-repairs.mjs";
+import { dataFixTasks } from "./data-fix-lines.mjs";
+import { powerText } from "./powers.mjs";
+import { isCachedSpell, isGrantedSpell, keepGranted, lostSpellGrant } from "./granted-spells.mjs";
+import { createEffects, rebuildItem, replacementCost } from "./rebuild.mjs";
+import { phbEffectsCheck, itemEffectsCheck } from "./effect-copies.mjs";
+import { missingCitedIds, midiItemAction } from "../../core/diagnostic/no-loss.mjs";
+import { carryState, effectsNotCarried, keepEnchantments } from "../../core/diagnostic/carry-over.mjs";
+import { withRiderFlags } from "../../core/diagnostic/effect-roles.mjs";
 import { basicActionData } from "../../adapter/turn/basics.mjs";
 import { scrollSpellOf } from "../../adapter/items/scrolls.mjs";
-import { localizeEffectNames } from "../../core/diagnostic/localize.mjs";
 import { DDB_IMPORTER, importerErrors, importerOf } from "../../core/diagnostic/importer.mjs";
 import { referenceReader, retranslationOf, applyRetranslation } from "../../adapter/support/retranslate.mjs";
 import { contentOf } from "../../adapter/content/content.mjs";
-import { dataFixPlanOf, applyDataFixes } from "../../adapter/content/data-fixes.mjs";
 import { sourceKind } from "../../core/diagnostic/item-sources.mjs";
 import { replaceable, recordedChoices } from "../../core/diagnostic/replaceable.mjs";
 import { withDataFixes } from "../../core/content/data-fixes.mjs";
 import { unmarkedItemEffects, unmarkedAppliedEffects, markEffects } from "../../adapter/spells/antimagic.mjs";
-import { phbDifferences, phbShape, renamedSourceItem, citesSubclass, withoutGrantedForwards, withoutCastEnchantment, keepCastEnchantment,
-  withoutAdvancementEnchantments, keepAdvancementEnchantments } from "../../core/diagnostic/phb-update.mjs";
+import { phbDifferences, phbShape, renamedSourceItem, citesSubclass, withoutGrantedForwards, withoutCastEnchantment,
+  withoutAdvancementEnchantments } from "../../core/diagnostic/phb-update.mjs";
 import { spellDuplicates } from "../../core/diagnostic/spell-duplicates.mjs";
 import { missingModifications, modifyOrigin } from "../../core/diagnostic/modify-item.mjs";
 import { summonGaps } from "../../core/summons/summon-permissions.mjs";
@@ -34,29 +39,23 @@ import { invalidEffectIds, hasInvalidEffects } from "../../core/diagnostic/inval
 import { unknownStatusEffects } from "../../core/effects/statuses.mjs";
 import { isKnownStatus, actorEffectHolders } from "../../adapter/effects/statuses.mjs";
 
-/**
- * §202 : les effets d'une référence du compendium, prêts à recopier — un effet au nom d'origine (anglais) de l'objet prend le nom
- * traduit de la référence, pour une traduction qui ne traduit pas les noms d'effets (core/diagnostic/localize.mjs).
- */
-const effectsOf = (reference, effects=reference.effects) =>
-  localizeEffectNames(effects.map(e => (e.toObject ? e.toObject() : e)), reference.flags?.babele?.originalName ?? null, reference.name);
-
 const tr = prefix => (key, data) => loc(`Macro.${prefix}.${key}`, data);
 
 /**
- * §456 : la référence du compendium telle que le moteur la rend (ses `dataFixes` appliqués). Comparée brute, un objet corrigé sur la fiche
- * (Sanctuaire de dame Nature, Coup brutal) paraissait « différent du Manuel » : `phb3-items` le remplaçait, la correction le refaisait.
+ * §456: the compendium reference as the engine returns it (its `dataFixes` applied). Compared raw, an item corrected on the sheet
+ * ("Nature's Sanctuary", Brutal Strike) seemed "different from the Player's Handbook": `phb3-items` replaced it,
+ * the correction redid it.
  */
 const fixedReference = doc => withDataFixes(doc.toObject(), contentOf(doc).entry?.dataFixes).data;
 
 /**
- * Les objets propres à un token non lié : ceux de la SOURCE de son delta. Côté client, `token.delta.items` énumère l'inventaire
- * fusionné (base + delta) : les anciennes macros traitaient ainsi aussi, à travers chaque token, les objets de l'acteur de base (vu en
- * jeu le 2026-10-13 : réparer l'acteur puis son token échouait sur un objet de base déjà retiré).
+ * The items belonging to an unlinked token: those of its delta's SOURCE. Client side, `token.delta.items` enumerates the merged
+ * inventory (base + delta): the old macros thus also processed, through each token, the base actor's items (seen in
+ * play on 2026-10-13: repairing the actor then its token failed on a base item already removed).
  */
 const ownItemIds = token => (token._source?.delta?.items ?? []).map(i => i._id);
 
-/** Tous les objets du monde : objets du monde, objets des fiches, objets propres aux tokens non liés (leur delta seulement). */
+/** All the world's items: world items, sheets' items, items belonging to unlinked tokens (their delta only). */
 function allItems() {
   const found = [];
   for ( const item of game.items ) found.push(item);
@@ -71,7 +70,7 @@ function allItems() {
   return found;
 }
 
-/** « Fiche — objet », ou « Monde — objet ». */
+/** "Sheet — item", or "World — item". */
 function whereOf(item) {
   const root = rootOf(item);
   return `<b>${esc(root?.type === "Item" ? loc("Diagnostic.Monde") : root?.name ?? "?")}</b> — ${esc(item.name)}`;
@@ -104,7 +103,7 @@ const deletion = flags => {
 };
 const badEffect = e => hasBad(e.flags) || (e.type !== "base" && e.type !== "enchantment")
   || (e.system?.changes ?? e.changes ?? []).some(c => MIDI.MACRO_KEY.test(c.key ?? ""));
-// §276 : un objet d'un autre module officiel (Ravenloft…) n'est pas « à reprendre » pour sa seule source.
+// §276: an item from another official module (Ravenloft…) is not "to be taken over" for its source alone.
 const needsWork = item => hasBad(item.flags) || item.effects.some(badEffect) || (item.effects.invalidDocumentIds?.size > 0)
   || (sourceKind(item._stats?.compendiumSource) === "other");
 const touchedByMidi = actor => hasBad(actor.flags) || actor.effects.some(e => hasBad(e.flags))
@@ -115,17 +114,23 @@ async function officialFor(item) {
   const src = item._stats?.compendiumSource ?? "";
   const kind = sourceKind(src);
   if ( (kind === "reference") || (kind === "premium") ) { const doc = await fromUuid(src).catch(logQuiet); if ( doc ) return doc; }
-  // §276 : jamais d'homonyme par identifiant pour un objet d'un autre module officiel — vu le 2026-10-28, le don « Survivant » de
-  // Ravenloft (identifiant `survivor`) remplacé par l'aptitude « Survivor » du Champion.
+  // §276: never a namesake by identifier for an item from another official module — seen on 2026-10-28, the feat
+  // "Survivor" from Ravenloft (identifier `survivor`) replaced by the Champion's "Survivor" feature.
   if ( kind === "premium" ) return null;
   const identifier = MIDI.RENAMED[item.system.identifier] ?? item.system.identifier;
   for ( const pack of MIDI.PACK_ORDER.map(id => game.packs.get(id)).filter(p => p?.documentName === "Item") ) {
     const index = await pack.getIndex({ fields: ["system.identifier"] });
-    const hit = index.find(e => (e.system?.identifier === identifier) && (e.type === item.type));
+    const hits = index.filter(e => (e.system?.identifier === identifier) && (e.type === item.type));
+    // §885: variants can share an identifier (Belt of Giant Strength, Ring of Elemental Command): only the one with this name, never the first.
+    const hit = (hits.length > 1) ? hits.find(e => [item.name, item.flags?.babele?.originalName].includes(e.name)) : hits[0];
     if ( hit ) return pack.getDocument(hit._id);
+    if ( hits.length ) return null;
   }
   return null;
 }
+
+/** The preview's warning: what this item loses if this official version replaces it (rebuild.mjs), its own effects included. */
+const costOf = (item, official) => replacementCost(item, effectsNotCarried(item._source, official.toObject()));
 
 function midiReplacement(item, doc) {
   const data = doc.toObject();
@@ -136,18 +141,18 @@ function midiReplacement(item, doc) {
   if ( !data.flags.babele ) delete data.flags.babele;
   data._stats = { ...(data._stats ?? {}), compendiumSource: doc.uuid };
   data.sort = old.sort;
-  const s = old.system ?? {};
-  const keep = paths => { for ( const p of paths ) { const v = foundry.utils.getProperty(s, p); if ( v !== undefined ) foundry.utils.setProperty(data.system, p, v); } };
-  keep(["uses.spent", "container"]);
-  if ( item.type === "spell" ) keep(["method", "prepared", "sourceItem", "sourceClass", "ability"]);
-  if ( MIDI.PHYSICAL.has(item.type) ) {
-    if ( !(item.system.identifier in MIDI.RENAMED) ) { data.name = old.name; data.img = old.img; }
-    keep(["quantity", "equipped", "attuned", "attunement", "identified"]);
-  }
-  for ( const [id, activity] of Object.entries(s.activities ?? {}) ) {
-    if ( data.system.activities?.[id] && (activity.uses?.spent !== undefined) ) foundry.utils.setProperty(data.system.activities[id], "uses.spent", activity.uses.spent);
-  }
-  return data;
+  const physical = MIDI.PHYSICAL.has(item.type);
+  if ( physical && !(item.system.identifier in MIDI.RENAMED) ) { data.name = old.name; data.img = old.img; }
+  // §885: what the old one held (coins, hit points…) and the enchantments at work on it go with it.
+  carryState(data, old, { physical });
+  old.effects = (old.effects ?? []).map(e => ({ ...e, flags: cleanFlags(e.flags),
+    system: { ...(e.system ?? {}), changes: (e.system?.changes ?? e.changes ?? []).filter(c => !MIDI.MACRO_KEY.test(c.key ?? "")) } }));
+  keepEnchantments(data, old);
+  keepGranted(data, item, old, doc.toObject());
+  // The riders asleep are the official version's, never the old item's list: an effect missing from it would be awake.
+  const riders = doc.toObject().flags?.dnd5e?.riders;
+  if ( data.flags.dnd5e ) { if ( riders ) data.flags.dnd5e.riders = riders; else delete data.flags.dnd5e.riders; }
+  return withRiderFlags(data);
 }
 
 /**
@@ -179,7 +184,7 @@ export async function cleanActor(actor, dry, { onlyInvalid=false, replace=false,
   }
   const ids = identifier => actor.items.filter(i => i.system.identifier === identifier);
   for ( const item of [...actor.items] ) {
-    // Un sort donné par un objet remplacé plus haut dans la boucle : dnd5e l'a retiré avec lui et recréé sous un autre id (#111).
+    // A spell given by an item replaced earlier in the loop: dnd5e removed it with it and recreated it under another id (#111).
     if ( !actor.items.has(item.id) ) continue;
     const id = item.system.identifier;
     const src = item._stats?.compendiumSource ?? "";
@@ -198,7 +203,7 @@ export async function cleanActor(actor, dry, { onlyInvalid=false, replace=false,
     // Issue #456: a class, subclass, origin or item with advancements is never replaced (levels and choices live there): cleaned in place.
     const byHand = !!doc && !replaceable(item._source, doc._source);
     const action = midiItemAction({ official: !!doc, custom, byHand, replace });
-    const replaced = `♻ ${esc(item.name)} ← ${esc(doc?.name)} (${esc(doc?.uuid.replace("Compendium.", ""))})${doc ? replacementCost(item) : ""}`;
+    const replaced = `♻ ${esc(item.name)} ← ${esc(doc?.name)} (${esc(doc?.uuid.replace("Compendium.", ""))})${doc ? costOf(item, doc) : ""}`;
     if ( action === "replace" ) {
       lines.push(replaced);
       if ( !dry ) await rebuildItem(item, midiReplacement(item, doc));
@@ -272,98 +277,11 @@ const cleanMidi = {
 };
 
 /* -------------------------------------------- */
-/*  2. Effets du Manuel des joueurs              */
+/*  2, 3. Missing effects (effect-copies.mjs)    */
 /* -------------------------------------------- */
 
-const phbEffects = {
-  id: "phb-effects", icon: "fa-solid fa-ankh",
-  async scan() {
-    const SOURCES = /^Compendium\.dnd-players-handbook\.(origins|classes|feats)\.Item\./;
-    const tasks = [];
-    for ( const actor of game.actors ) for ( const item of actor.items ) {
-      const source = item._stats?.compendiumSource ?? item.flags?.dnd5e?.sourceId;
-      if ( !source || !SOURCES.test(source) ) continue;
-      const reference = await fromUuid(source).catch(logQuiet);
-      if ( !reference?.effects?.size ) continue;
-      // §438 : un objet d'une ancienne version dont l'identifiant ou les activités ont changé (Manuel 3.0.0) se remplace (`phb3-items`) ;
-      // y recopier les effets neufs mélangerait les deux formes.
-      if ( phbDifferences(phbShape(item.toObject()), phbShape(fixedReference(reference))).some(r => ["identifier", "activities"].includes(r)) ) continue;
-      const missing = reference.effects.filter(e => !item.effects.has(e.id));
-      if ( !missing.length ) continue;
-      const copies = effectsOf(reference, missing);
-      const names = esc(copies.map(e => e.name).join(", "));
-      tasks.push({ root: rootOf(item), where: whereOf(item), text: names, preselect: true,
-        apply: async () => {
-          await fresh(item).createEmbeddedDocuments("ActiveEffect", copies, { keepId: true });
-          return names;
-        } });
-    }
-    return tasks;
-  }
-};
-
-/* -------------------------------------------- */
-/*  3. Objets aux effets perdus                  */
-/* -------------------------------------------- */
-
-const lostEffects = {
-  id: "item-effects", icon: "fa-solid fa-hammer",
-  async scan() {
-    const t = tr("RepairItems");
-    const TYPES = new Set(["equipment", "weapon", "consumable", "tool", "loot", "container"]);
-    const refs = new Map();
-    for ( const id of ["dnd-dungeon-masters-guide.equipment", "dnd-players-handbook.equipment"] ) {
-      const pack = game.packs.get(id);
-      if ( !pack ) continue;
-      const index = await pack.getIndex({ fields: ["system.identifier"] });
-      for ( const e of index ) if ( e.system?.identifier && !refs.has(e.system.identifier) ) refs.set(e.system.identifier, { pack, id: e._id });
-    }
-    const cache = new Map();
-    const reference = async identifier => {
-      if ( !cache.has(identifier) ) { const r = refs.get(identifier); cache.set(identifier, r ? await r.pack.getDocument(r.id) : null); }
-      return cache.get(identifier);
-    };
-    const tasks = [];
-    for ( const scanned of allItems() ) {
-      if ( !TYPES.has(scanned.type) ) continue;
-      const item = scanned;
-      const identifier = item.system?.identifier;
-      if ( !identifier || !refs.has(identifier) ) continue;
-      const ref = await reference(identifier);
-      if ( !ref?.effects?.size ) continue;
-      const where = whereOf(item);
-      const copies = effectsOf(ref);
-      const names = esc(copies.map(e => e.name).join(", "));
-      if ( item.effects.size ) {
-        if ( ref.effects.some(e => !item.effects.has(e.id)) ) tasks.push({ root: rootOf(item), where, text: t("LineDifferent", { where, names }) });
-        continue;
-      }
-      // dnd5e silently refuses enchantments added to an existing item (§54.4): rebuilt from its own data plus them, same id
-      // (rebuild.mjs) — never while that would end a concentration or recreate cast spells (the preview says so).
-      const enchantment = ref.effects.some(e => e.type === "enchantment");
-      const blocked = enchantment ? rebuildBlockersOf(item) : [];
-      if ( blocked.length ) {
-        tasks.push({ root: rootOf(item), where, text: t("LineBlocked", { where, names, reasons: blocked.map(b => t(`Blocked.${b}`)).join(", ") }) });
-        continue;
-      }
-      tasks.push({ root: rootOf(item), where, text: `${t("LineToCopy", { where, names })}${enchantment ? ` ${t("RebuildNote")}` : ""}`, preselect: true,
-        apply: async () => {
-          const item = fresh(scanned);
-          if ( enchantment ) {
-            const now = rebuildBlockersOf(item);
-            if ( now.length ) throw new Error(t("LineBlocked", { where, names, reasons: now.map(b => t(`Blocked.${b}`)).join(", ") }));
-            await rebuildItem(item, rebuiltWithEffects(item.toObject(), copies));
-            return t("LineRebuilt", { where, names });
-          }
-          await item.createEmbeddedDocuments("ActiveEffect", copies, { keepId: true });
-          const refused = ref.effects.filter(e => !item.effects.has(e.id)).map(e => e.name);
-          if ( refused.length ) throw new Error(t("EffectsRefused", { names: esc(refused.join(", ")) }));
-          return t("LineCopied", { where, names });
-        } });
-    }
-    return tasks;
-  }
-};
+const phbEffects = { ...phbEffectsCheck, scan: () => phbEffectsCheck.scan(null, whereOf) };
+const lostEffects = { ...itemEffectsCheck, scan: () => itemEffectsCheck.scan(allItems(), whereOf) };
 
 /* -------------------------------------------- */
 /*  Lost effect templates                        */
@@ -379,8 +297,14 @@ const lostTemplates = {
   scan: () => lostTemplateTasks(allItems(), whereOf)
 };
 
+/** §885: what older versions of these repairs left on sheets. */
+const pastRepairs = {
+  id: "past-repairs", icon: "fa-solid fa-clock-rotate-left",
+  scan: () => pastRepairTasks(allItems(), whereOf)
+};
+
 /* -------------------------------------------- */
-/*  4. Parchemins de sort                        */
+/*  4. Spell scrolls                             */
 /* -------------------------------------------- */
 
 const scrolls = {
@@ -411,7 +335,7 @@ const scrolls = {
     const tasks = [];
     for ( const scanned of allItems().filter(isScroll) ) {
       const item = scanned;
-      if ( item.system.activities?.some?.(a => a.type === "cast") ) continue;   // format actuel : rien à faire
+      if ( item.system.activities?.some?.(a => a.type === "cast") ) continue;   // current format: nothing to do
       const where = whereOf(item);
       const spell = scrollSpellOf(item);
       if ( !spell ) { tasks.push({ root: rootOf(item), where, text: t("LineNotFound", { where }) }); continue; }
@@ -447,7 +371,7 @@ const scrolls = {
               "flags.chris-premades": new ForcedDeletion()
             });
             if ( item.effects.size ) await item.deleteEmbeddedDocuments("ActiveEffect", item.effects.map(e => e.id));
-            if ( data.effects?.length ) await item.createEmbeddedDocuments("ActiveEffect", data.effects, { keepId: true });
+            if ( data.effects?.length ) await createEffects(item, data.effects);
             return t("LineRebuilt", { where, label, legacy, name: esc(data.name) });
           } });
       } else if ( noted !== spell.identifier ) {
@@ -463,22 +387,22 @@ const scrolls = {
 };
 
 /* -------------------------------------------- */
-/*  4 bis. Objets importés de D&D Beyond          */
+/*  4 bis. Items imported from D&D Beyond         */
 /* -------------------------------------------- */
 
 /**
- * §245 (issue #21) : un objet importé par DDB Importer (`flags.ddbimporter`) porte ses activités et ses effets sous d'autres ids que
- * l'objet officiel (Manuel, SRD). Une règle du contenu qui cite l'un de ces ids ne trouve rien : l'automatisation de l'objet peut ne
- * rien faire (l'Armure d'Agathys donnait ses PV temporaires, pas sa riposte). Le moteur ne s'y adapte pas, par décision : le
- * diagnostic les signale, sans rien réparer. Ne sont retenus que les objets dont la règle cite un id d'activité ou d'effet de l'objet
- * officiel absent de l'objet importé ; sans objet officiel dans le monde, les ids cités qui ont l'allure d'un id Foundry (16
- * caractères, au moins un chiffre).
+ * §245 (issue #21): an item imported by DDB Importer (`flags.ddbimporter`) carries its activities and effects under other ids
+ * than the official item (Handbook, SRD). A content rule that cites one of these ids finds nothing: the item's automation may do
+ * nothing (Armor of Agathys gave its Temporary Hit Points, not its retaliation). The engine does not adapt to it, by decision: the
+ * diagnostic flags them, without repairing anything. Only items whose rule cites an activity or effect id of the official item
+ * absent from the imported item are retained; with no official item in the world, the cited ids that look like a Foundry id (16
+ * characters, at least one digit).
  * @returns {Promise<Array<{item: Item, official: Item|null, viaMidi: boolean}>>}
  */
 export const ddbItemsAtRisk = () => importedItemsAtRisk(DDB_IMPORTER.id);
 
 /**
- * Les importeurs déclarés par d'autres modules (`registerImporter`), dans l'ordre : chacun a sa vérification, après « ddb ».
+ * The importers declared by other modules (`registerImporter`), in order: each has its check, after "ddb".
  * @type {Map<string, {id: string, flag: string, name: string, hint: string, icon: string}>}
  */
 const IMPORTERS = new Map();
@@ -498,14 +422,14 @@ export function registerImporter(def) {
   return importedCheckId(def.id);
 }
 
-/** L'importeur n'est plus déclaré. @returns {boolean} s'il l'était */
+/** The importer is no longer declared. @returns {boolean} whether it was */
 export function unregisterImporter(id) {
   return IMPORTERS.delete(id);
 }
 
 const importedCheckId = id => `imported-${id}`;
 
-/** @param {string} importer  l'id de l'importeur examiné (`importerOf`) */
+/** @param {string} importer  the id of the examined importer (`importerOf`) */
 async function importedItemsAtRisk(importer) {
   const out = [];
   const declared = [...IMPORTERS.values()];
@@ -527,12 +451,12 @@ async function importedItemsAtRisk(importer) {
 
 
 /**
- * L'objet officiel à la place de l'objet importé, comme la vérification Midi-QOL (`midiReplacement` : même id, état de la fiche
- * gardé). `flags.ddbimporter` reste : DDB Importer apparie ses objets par `flags.ddbimporter.id` et le nom, ou par `id` +
- * `definitionId` (sorts, objets ; pas les aptitudes). Sans verrou, la synchro suivante le recrée en version DDB, sous le même id ;
- * avec le verrou (`ignoreItemImport`, l'option « Ignore this item » de DDB Importer), elle le laisse tel quel — et le garde même
- * retiré de D&D Beyond. Verrouillé, un objet sans `definitionId` garde son nom DDB, sans quoi la synchro ne le reconnaîtrait plus et
- * ajouterait la version DDB à côté.
+ * The official item in place of the imported item, like the Midi-QOL check (`midiReplacement`: same id, sheet state
+ * kept). `flags.ddbimporter` stays: DDB Importer matches its items by `flags.ddbimporter.id` and the name, or by `id` +
+ * `definitionId` (spells, items; not features). Without a lock, the next sync recreates it as the DDB version, under the same id;
+ * with the lock (`ignoreItemImport`, DDB Importer's "Ignore this item" option), it leaves it as is — and keeps it even removed
+ * from D&D Beyond. Locked, an item without `definitionId` keeps its DDB name, otherwise the sync would no longer recognize it and
+ * would add the DDB version next to it.
  */
 function ddbReplacement(item, doc, { lock=false }={}) {
   const data = midiReplacement(item, doc);
@@ -558,7 +482,7 @@ const ddb = {
       const target = { name, official: esc(official.name), pack: esc(official.pack ?? "") };
       if ( !replaceable(item._source, official._source) ) return { root, where, text: t("LineByHand", target) };   // issue #456
       const text = t("LineRepair", target);
-      return { root, where, text: text + replacementCost(item), preselect: false,   // without loss: ticked by the GM, never by default
+      return { root, where, text: text + costOf(item, official), preselect: false,   // without loss: ticked by the GM, never by default
         apply: async ({ lock=false }={}) => {
           const current = fresh(item);
           await rebuildItem(current, ddbReplacement(current, official, { lock }));   // folder, ownership and favourites kept
@@ -569,13 +493,13 @@ const ddb = {
 };
 
 /* -------------------------------------------- */
-/*  4 ter. Objets d'un importeur déclaré          */
+/*  4 ter. Items from a declared importer         */
 /* -------------------------------------------- */
 
 /**
- * La vérification d'un importeur déclaré par un autre module : comme « ddb », sans verrou (le moteur ne sait rien de sa
- * synchronisation). Les flags de l'importeur restent (`midiReplacement` garde les flags de l'objet) ; un objet du monde garde son
- * dossier. Son nom et son aide viennent de la déclaration (`name`, `hint`), pas des traductions du moteur.
+ * The check of an importer declared by another module: like "ddb", without a lock (the engine knows nothing about its
+ * synchronization). The importer's flags stay (`midiReplacement` keeps the item's flags); a world item keeps its
+ * folder. Its name and help come from the declaration (`name`, `hint`), not from the engine's translations.
  */
 function importedCheck(def) {
   return {
@@ -591,7 +515,7 @@ function importedCheck(def) {
         const target = { name, official: esc(official.name), pack: esc(official.pack ?? "") };
         if ( !replaceable(item._source, official._source) ) return { root, where, text: t("LineByHand", target) };   // issue #456
         const text = t("LineRepair", target);
-        return { root, where, text: text + replacementCost(item), preselect: false,   // without loss: as « ddb »
+        return { root, where, text: text + costOf(item, official), preselect: false,   // without loss: as « ddb »
           apply: async () => {
             const current = fresh(item);
             await rebuildItem(current, midiReplacement(current, official));   // folder, ownership and favourites kept
@@ -603,7 +527,7 @@ function importedCheck(def) {
 }
 
 /* -------------------------------------------- */
-/*  5. Actions de base sur les tas d'Item Piles   */
+/*  5. Basic actions on Item Piles piles          */
 /* -------------------------------------------- */
 
 const pileBasics = {
@@ -632,7 +556,7 @@ const pileBasics = {
 };
 
 /* -------------------------------------------- */
-/*  6. Fiches de créatures                       */
+/*  6. Creature sheets                           */
 /* -------------------------------------------- */
 
 const creatures = {
@@ -660,7 +584,7 @@ const creatures = {
           const what = t("WhatBasic", { to: BASIC[id] });
           tasks.push({ root: rootOf(item), where, text: what, preselect: true, removes: [item.id],
             apply: async () => {
-              // Une seule action de base du moteur par sorte : une seconde copie CPR de la même action est seulement retirée.
+              // A single base action of the engine per kind: a second CPR copy of the same action is only removed.
               const owner = fresh(actor);
               if ( !owner.items.some(i => i.getFlag(MODULE_ID, "basicAction") === BASIC[id]) ) {
                 await owner.createEmbeddedDocuments("Item", [basicActionData(BASIC[id])]);
@@ -676,17 +600,17 @@ const creatures = {
 };
 
 /* -------------------------------------------- */
-/*  7. Textes restés dans la langue d'origine     */
+/*  7. Texts left in the original language        */
 /* -------------------------------------------- */
 
 /**
- * §203 : reprendre la traduction actuelle des compendiums (celle de la langue de ce client, par Babele) pour les objets et acteurs
- * du monde qui en viennent et dont des textes sont restés dans la langue d'origine — importés avant l'installation d'une traduction,
- * ou par un client dans une autre langue, ou par un joueur sans droit de parcourir les fichiers (Babele ne traduit rien pour lui).
- * Babele garde sur chaque document traduit ses valeurs d'origine (`flags.babele.originalPayload`) : un champ n'est repris que s'il
- * vaut encore exactement l'original — un texte modifié à la main ne bouge pas (core/diagnostic/localize.mjs) ; les identifiants, les ids
- * d'activités et d'effets ne changent jamais (l'automatisation suit), un identifiant tiré du nom est figé. Les noms des tokens déjà posés
- * ne changent pas (ils ne sont pas dans la sauvegarde) ; ceux posés ensuite prennent le nom du token prototype.
+ * §203: take up the current translation of the compendiums (that of this client's language, by Babele) for the items and actors
+ * of the world that come from them and whose texts stayed in the original language — imported before a translation was installed,
+ * or by a client in another language, or by a player without the right to browse files (Babele translates nothing for them).
+ * Babele keeps on each translated document its original values (`flags.babele.originalPayload`): a field is taken up only if it
+ * still equals the original exactly — a text edited by hand does not move (core/diagnostic/localize.mjs); the identifiers, the ids
+ * of activities and effects never change (the automation follows), an identifier derived from the name is frozen. The names of
+ * tokens already placed do not change (they are not in the backup); those placed afterwards take the name of the prototype token.
  */
 const retranslate = {
   id: "retranslate", icon: "fa-solid fa-language",
@@ -710,43 +634,24 @@ const retranslate = {
 };
 
 /* -------------------------------------------- */
-/*  8. Donnée premium à corriger                  */
+/*  8. Premium data to correct                    */
 /* -------------------------------------------- */
 
-/**
- * O1 (§335) : les objets premium dont la donnée contredit la règle et que le moteur sait corriger (`dataFixes`, core/content/data-fixes.mjs) —
- * ce que le MJ actif fait à la création (runtime/content/data-fixes.mjs) pour ce qui existait déjà. Seuls les champs du plan changent ; une
- * valeur modifiée à la main (différente de l'origine déclarée) ne bouge pas.
- */
+/** Corrections of premium data (data-fix-lines.mjs): one line per item, and another, not ticked, when a correction gives a power at once. */
 const dataFixes = {
   id: "data-fixes", icon: "fa-solid fa-screwdriver-wrench",
-  async scan() {
-    const t = tr("DataFixes");
-    const tasks = [];
-    for ( const scanned of allItems() ) {
-      const plan = dataFixPlanOf(scanned);
-      if ( !plan ) continue;
-      const text = t("Line", { name: esc(scanned.name), count: plan.fields.length });
-      tasks.push({ root: rootOf(scanned), where: whereOf(scanned), text, preselect: true,
-        apply: async () => {
-          const item = fresh(scanned);
-          const now = dataFixPlanOf(item);
-          if ( now ) await applyDataFixes(item, now);
-          return text;
-        } });
-    }
-    return tasks;
-  }
+  scan: async () => dataFixTasks(allItems(), whereOf)
 };
 
 /* -------------------------------------------- */
-/*  9. Effets magiques non marqués (antimagie)    */
+/*  9. Unmarked magical effects (antimagic)       */
 /* -------------------------------------------- */
 
 /**
- * §436 : la marque `system.magical` que la migration de dnd5e 6.1 pose sur les effets d'un sort, d'un parchemin ou d'un item `mgc`, et
- * que le moteur pose à la création (runtime/spells/antimagic.mjs) — sans elle, le statut `antimagic` ne suspend pas l'effet. Ici, ce qui était
- * déjà sur les fiches : les effets des items magiques, et les effets posés sur les acteurs depuis eux. Rien d'autre ne change.
+ * §436: the `system.magical` mark that the dnd5e 6.1 migration places on the effects of a spell, a scroll or an `mgc` item, and
+ * that the engine places at creation (runtime/spells/antimagic.mjs) — without it, the `antimagic` status does not suspend the
+ * effect. Here, what was already on the sheets: the effects of magic items, and the effects placed on actors from them. Nothing
+ * else changes.
  */
 const magicalEffects = {
   id: "magical-effects", icon: "fa-solid fa-wand-sparkles",
@@ -774,7 +679,7 @@ const magicalEffects = {
 };
 
 /* -------------------------------------------- */
-/*  10. Manuel des joueurs 3.0.0                  */
+/*  10. Player's Handbook 3.0.0                   */
 /* -------------------------------------------- */
 
 /**
@@ -820,49 +725,7 @@ const phb3Subclasses = {
   }
 };
 
-/** L'objet du Manuel remplacé par sa référence : données de la référence, état de la fiche gardé (midiReplacement), plus sa classe. */
-function phb3Replacement(item, reference) {
-  const data = keepAdvancementEnchantments(midiReplacement(item, reference), item.toObject());   // issue #361: ModifyItem enchantments kept
-  const old = item.toObject().system ?? {};
-  if ( old.classIdentifier && !data.system.classIdentifier ) data.system.classIdentifier = old.classIdentifier;
-  const grant = spellGrantOf(item);
-  if ( grant ) {
-    // §469 : un sort accordé par un avancement (Châtiment divin du Paladin, sort gratuit d'un don…) reçoit à l'octroi les réglages de cet
-    // avancement — utilisations gratuites, récupération, activité « lancer gratuitement » (dnd5e, spell-config.mjs:78-118, appelé par
-    // item-grant.mjs:119). La référence du compendium ne les a pas : on les réapplique comme dnd5e, l'usage dépensé gardé.
-    grant.configuration.spell.applySpellChanges(data, { ability: grant.value?.ability });
-    if ( old.uses?.spent !== undefined ) foundry.utils.setProperty(data, "system.uses.spent", old.uses.spent);
-  }
-  if ( isCachedSpell(item) ) {
-    // Issue #297: a spell cast by an item or a feature keeps its "Spell Changes" enchantment, refreshed from its cast activity.
-    let changes;
-    try { changes = item.system.linkedActivity?.getSpellChanges?.(); } catch { changes = undefined; }
-    keepCastEnchantment(data, item.toObject().effects, changes);
-  }
-  return data;
-}
-
-/** Issue #297: a spell dnd5e cached on the sheet for a "cast" activity of another item (cast.mjs:118-145). */
-const isCachedSpell = item => (item.type === "spell") && !!item.getFlag("dnd5e", "cachedFor");
-
-/**
- * §469 : l'avancement qui a accordé ce sort, s'il lui donne des réglages (`configuration.spell`) — retrouvé par le drapeau
- * `dnd5e.advancementOrigin` (« idObjet.idAvancement », advancement.mjs:385-391) sur la fiche du sort. Null sinon.
- */
-function spellGrantOf(item) {
-  if ( item.type !== "spell" ) return null;
-  const [itemId, advancementId] = String(item.getFlag("dnd5e", "advancementOrigin") ?? "").split(".");
-  const grant = item.parent?.items?.get(itemId)?.advancement?.byId?.[advancementId];
-  return grant?.configuration?.spell?.applySpellChanges ? grant : null;
-}
-
-/** §469 : ce sort a-t-il perdu les utilisations gratuites que son avancement lui donne (remplacement d'avant le correctif) ? */
-function lostSpellGrant(item) {
-  const uses = spellGrantOf(item)?.configuration.spell.uses;
-  return !!(uses?.max && uses?.per && !item._source.system?.uses?.max);
-}
-
-/** Les objets du Manuel d'une fiche à revoir : `{ item, reference, reasons }` (référence null : elle n'existe plus). */
+/** The Handbook items of a sheet to review: `{ item, reference, reasons }` (reference null: it no longer exists). */
 async function phb3Outdated(actor) {
   const out = [];
   for ( const item of actor.items ) {
@@ -873,7 +736,7 @@ async function phb3Outdated(actor) {
     // Not differences from the Handbook: another item's ModifyItem enchantment and its riders (issue #361), a granted spell's free-cast
     // activity (§547, added at the grant and at our replacement), a cast activity's "Spell Changes" enchantment (issue #297).
     let own = phbShape(withoutAdvancementEnchantments(item.toObject(), refData));
-    if ( spellGrantOf(item) ) own = withoutGrantedForwards(own, ref);
+    if ( isGrantedSpell(item) ) own = withoutGrantedForwards(own, ref);
     if ( isCachedSpell(item) ) own = withoutCastEnchantment(own);
     const reasons = phbDifferences(own, ref);
     if ( lostSpellGrant(item) ) reasons.push("grant");
@@ -892,7 +755,7 @@ const phb3Items = {
       const outdated = await phb3Outdated(actor);
       if ( !outdated.length ) continue;
       const lines = outdated.map(({ item, reference, reasons, byHand }) => reference
-        ? `${byHand ? "✋" : "♻"} ${esc(item.name)} — ${reasons.map(r => t(`Reason.${r}`)).join(", ")}${byHand ? ` — ${t("ByHand")}` : replacementCost(item)}`
+        ? `${byHand ? "✋" : "♻"} ${esc(item.name)} — ${reasons.map(r => t(`Reason.${r}`)).join(", ")}${byHand ? ` — ${t("ByHand")}` : costOf(item, reference)}`
         : `⚠ ${t("Gone", { name: esc(item.name) })}`);
       const toReplace = outdated.filter(o => o.reference && !o.byHand);
       tasks.push({ root: rootOf(actor), where: `<b>${esc(actor.name)}</b>`, text: lines.join("<br>"), preselect: false,
@@ -902,7 +765,7 @@ const phb3Items = {
           for ( const { item, reference } of toReplace ) {
             const current = sheet.items.get(item.id);
             if ( !current ) continue;
-            try { await rebuildItem(current, phb3Replacement(current, reference)); }
+            try { await rebuildItem(current, midiReplacement(current, reference)); }
             catch(err) { throw Object.assign(new Error([...done, err.message].join(" ; ")), { lostItem: err.lostItem }); }   // done, then why it stopped
             done.push(`♻ ${esc(current.name)} ← ${esc(reference.name)}`);
           }
@@ -914,30 +777,31 @@ const phb3Items = {
 };
 
 /* -------------------------------------------- */
-/*  Sorts en double (doublons-sorts.js)          */
+/*  Duplicate spells (doublons-sorts.js)         */
 /* -------------------------------------------- */
 
 /**
- * Les sorts en double d'une fiche (core/diagnostic/spell-duplicates.mjs) : un module de préparation des sorts qui reconnaît un sort par l'uuid de
- * son compendium d'origine ajoute une seconde copie d'un sort venu d'un autre compendium (SRD contre Manuel). Le sort gardé : celui du
- * Manuel des joueurs (les listes de sorts de classe du Manuel citent ses sorts), sinon du SRD 5.2. Une tâche par fiche.
+ * The duplicate spells of a sheet (core/diagnostic/spell-duplicates.mjs): a spell preparation module that recognises a spell by the
+ * uuid of its original compendium adds a second copy of a spell that came from another compendium (SRD versus Handbook). The spell
+ * kept: that of the Player's Handbook (the Handbook's class spell lists cite its spells), otherwise of the SRD 5.2. One task per
+ * sheet.
  */
 const PREFERRED_SPELL_PACKS = Object.freeze(["Compendium.dnd-players-handbook.spells.", "Compendium.dnd5e.spells24."]);
 
-/** Le nom lisible du compendium d'où vient un sort, ou « créé à la main ». */
+/** The readable name of the compendium a spell comes from, or "created by hand". */
 function spellSourceLabel(spell) {
   const source = sourceOf(spell);
   if ( !source.startsWith("Compendium.") ) return loc("Macro.SpellDuplicates.NoSource");
   const id = source.split(".").slice(1, 3).join(".");
   const pack = game.packs.get(id);
   if ( !pack ) return id;
-  // Deux compendiums peuvent porter le même titre (« Spells » du Manuel et du SRD) : le paquet qui le livre les distingue.
+  // Two compendiums can have the same title ("Spells" of the Handbook and of the SRD): the package that ships it tells them apart.
   const { packageType, packageName } = pack.metadata;
   const owner = (packageType === "system") ? game.system?.title : (packageType === "module") ? game.modules.get(packageName)?.title : null;
   return owner ? `${owner} · ${pack.title}` : pack.title;
 }
 
-/** Les groupes de doublons d'une fiche, avec leurs documents. */
+/** A sheet's duplicate groups, with their documents. */
 function spellDuplicatesOf(actor) {
   const spells = actor.itemTypes?.spell ?? [];
   const described = spells.map(s => ({
@@ -990,17 +854,21 @@ const spellDuplicatesCheck = {
 };
 
 /* -------------------------------------------- */
-/*  Enchantements « ModifyItem » (enchantements-aptitudes.js) */
+/*  "ModifyItem" enchantments (enchantements-aptitudes.js) */
 /* -------------------------------------------- */
 
 /**
- * §453 : la progression « ModifyItem » de dnd5e 6.1 pose un enchantement de l'aptitude sur un autre objet de la fiche, seulement quand
- * elle s'applique et seulement sur les objets déjà là (dnd5e.mjs `ModifyItemAdvancement#apply`). Un sort appris après, ou une aptitude
- * remplacée par sa version du Manuel 3.0.0 (`phb3-items`), reste sans enchantement (core/diagnostic/modify-item.mjs). La réparation le pose comme
- * dnd5e : copie de l'effet de l'aptitude, `transfer`, marques `advancementOrigin` / `sourceId`, origine = l'aptitude (dnd5e crée alors
- * ses riders à la création de l'effet, `_onCreateOperation` → `collectRiders`), et l'inscrit dans `value.modified` de la progression,
- * riders compris, pour qu'une redescente de niveau le retire.
+ * §453: the "ModifyItem" advancement of dnd5e 6.1 places an enchantment of the feature on another item of the sheet, only when
+ * it applies and only on the items already there (dnd5e.mjs `ModifyItemAdvancement#apply`). A spell learned afterwards, or a
+ * feature replaced by its Handbook 3.0.0 version (`phb3-items`), stays without an enchantment (core/diagnostic/modify-item.mjs).
+ * The repair places it as dnd5e does: copy of the feature's effect, `transfer`, marks `advancementOrigin` / `sourceId`, origin =
+ * the feature (dnd5e then creates its riders at the creation of the effect, `_onCreateOperation` → `collectRiders`), and records it
+ * in `value.modified` of the advancement, riders included, so that a level-down removes it.
  */
+/** §885: the effects an enchantment brings with it that are at work at once on the item's bearer. */
+const ridingPowers = effect => [...(effect?._source.system?.rider?.effects ?? [])].map(uuid => effect.parent?.effects?.get(String(uuid).split(".").at(-1)))
+  .filter(e => e?.transfer && !e.disabled).map(e => e.toObject());
+
 async function modifyItemFeatures(actor) {
   const features = [];
   for ( const item of actor.items ) {
@@ -1010,7 +878,7 @@ async function modifyItemFeatures(actor) {
       const changes = [];
       for ( const c of adv.configuration?.changes ?? [] ) {
         const effect = c.uuid ? await fromUuid(c.uuid).catch(logQuiet) : item.effects.get(c._id);
-        changes.push({ _id: c._id, uuid: c.uuid ?? null, identifiers: c.identifiers ?? [], effectName: effect?.name ?? "", exists: !!effect });
+        changes.push({ _id: c._id, uuid: c.uuid ?? null, identifiers: c.identifiers ?? [], effectName: effect?.name ?? "", exists: !!effect, grants: ridingPowers(effect) });
       }
       advancements.push({ id: adv._id ?? id, changes, modified: adv.value?.modified ?? [] });
     }
@@ -1029,7 +897,7 @@ async function missingEnchantmentsOf(actor) {
   return missingModifications(features, targetsOf, effectsOf);
 }
 
-/** Pose l'enchantement d'un changement sur l'objet visé, comme dnd5e, et l'inscrit dans la progression. */
+/** Puts a change's enchantment on the targeted item, as dnd5e does, and records it in the progression. */
 async function applyModification(actor, { feature, advancement, change, target }) {
   const own = actor.items.get(feature.id);
   const item = actor.items.get(target.id);
@@ -1045,7 +913,7 @@ async function applyModification(actor, { feature, advancement, change, target }
   data.transfer = true;
   const [created] = await item.createEmbeddedDocuments("ActiveEffect", [data], { keepId: true });
   if ( !created ) return false;
-  // Les riders que dnd5e vient de créer (activités et effets de l'objet, objets de la fiche) dépendent de cet effet.
+  // The riders dnd5e has just created (the item's activities and effects, the sheet's items) depend on this effect.
   const updated = actor.items.get(item.id);
   const rel = doc => foundry.utils.buildRelativeUuid(doc, actor);
   const riders = [
@@ -1068,12 +936,12 @@ const modifyItemCheck = {
       const missing = await missingEnchantmentsOf(actor);
       if ( !missing.length ) continue;
       const text = missing.map(m => `✨ ${t("Line", { feature: esc(m.feature.name), target: esc(m.target.name),
-        effect: esc(m.change.effectName || m.feature.name) })}`).join("<br>");
-      tasks.push({ root: rootOf(actor), where: `<b>${esc(actor.name)}</b>`, text, preselect: actor.hasPlayerOwner,
+        effect: esc(m.change.effectName || m.feature.name) })}${m.change.grants.length ? ` — ${powerText(m.change.grants)}` : ""}`).join("<br>");
+      tasks.push({ root: rootOf(actor), where: `<b>${esc(actor.name)}</b>`, text, preselect: actor.hasPlayerOwner && !missing.some(m => m.change.grants.length),
         apply: async () => {
           const sheet = fresh(actor);
           const done = [];
-          // Relu au moment de réparer : une autre tâche, ou une montée de niveau, a pu le poser entre-temps.
+          // Re-read at repair time: another task, or a level-up, may have placed it in the meantime.
           for ( const m of await missingEnchantmentsOf(sheet) ) {
             if ( await applyModification(sheet, m) ) done.push(`✨ ${t("Line", { feature: esc(m.feature.name), target: esc(m.target.name),
               effect: esc(m.change.effectName || m.feature.name) })}`);
@@ -1166,7 +1034,8 @@ const sourceLinks = {
 /**
  * Effects on creatures that carry a status nobody declares any more (a module switched off, a pack removed, a deleted custom
  * condition — core/effects/statuses.mjs). Such an effect is an ordinary ActiveEffect: it stays, but the token HUD no longer removes it and
- * what the status did has stopped. Nothing is preselected: the status may come back with its module. The repair deletes the effect.
+ * what the status did has stopped. Nothing is preselected: the status may come back with its module. The repair deletes the effect,
+ * or only takes the unknown status off an effect that does something else too (§885: a bonus or a known condition left with it).
  */
 const unknownStatuses = {
   id: "unknown-statuses", icon: "fa-solid fa-circle-question",
@@ -1180,7 +1049,9 @@ const unknownStatuses = {
         tasks.push({ root, where: `<b>${esc(where)}</b>`, text: esc(`${found.name} — ${found.statuses.join(", ")}`), preselect: false,
           apply: async () => {
             const now = fresh(actor);
-            if ( now.effects.has(found.id) ) await now.deleteEmbeddedDocuments("ActiveEffect", [found.id]);
+            if ( !now.effects.has(found.id) ) return esc(found.name);
+            if ( found.keep ) await now.updateEmbeddedDocuments("ActiveEffect", [{ _id: found.id, statuses: found.keep }]);
+            else await now.deleteEmbeddedDocuments("ActiveEffect", [found.id]);
             return esc(found.name);
           } });
       }
@@ -1189,11 +1060,11 @@ const unknownStatuses = {
   }
 };
 
-/** Les vérifications, dans l'ordre où les macros les proposaient. */
-export const CHECKS = Object.freeze([cleanMidi, phbEffects, lostEffects, lostTemplates, scrolls, ddb, pileBasics, creatures,
+/** The checks, in the order the macros offered them. */
+export const CHECKS = Object.freeze([cleanMidi, phbEffects, lostEffects, pastRepairs, lostTemplates, scrolls, ddb, pileBasics, creatures,
   retranslate, dataFixes, magicalEffects, phb3Subclasses, phb3Items, spellDuplicatesCheck, modifyItemCheck, sourceLinks, summonPermissions, unknownStatuses]);
 
-/** Les vérifications du moment : celles du moteur, et, après « ddb », celle de chaque importeur déclaré par un autre module. */
+/** The current checks: the engine's, and, after "ddb", that of each importer declared by another module. */
 export function allChecks() {
   const declared = [...IMPORTERS.values()].map(importedCheck);
   if ( !declared.length ) return CHECKS;

@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const routes = new Map();
 const calls = [];
-const state = { heroic: null, others: false, bonus: 0, choice: null };
+const state = { heroic: null, others: false, bonus: 0, choice: null, bardic: 0, broken: false };
 
 vi.mock("../module/scripts/runtime/router.mjs", () => ({ route: (hook, handler) => routes.set(hook, [...(routes.get(hook) ?? []), handler]) }));
 vi.mock("../module/scripts/runtime/shared.mjs", () => ({ log: () => {}, say: async () => {}, locEsc: k => k, logQuiet: () => {} }));
@@ -30,24 +30,25 @@ vi.mock("../module/scripts/adapter/characters/inspiration.mjs", () => ({
   offerRollBonus: async (actor, context) => { calls.push(["own", context.kind]); return state.bonus; },
   othersMayHelp: () => state.others,
   offerOthersRollBonus: async () => { calls.push(["others"]); return 0; },
-  offerInspiration: async () => { calls.push(["bardic"]); return 0; }
+  offerInspiration: async () => { calls.push(["bardic"]); if ( state.broken ) throw new Error("no answer"); return state.bardic; }
 }));
 
 globalThis.CONFIG = { DND5E: { skills: { ath: { label: "Athletics" } }, abilities: {}, tools: {} } };
 globalThis.game = { i18n: { localize: k => k, format: k => k }, combats: { contents: [] } };
 
+const { settledTotal } = await import("../module/scripts/adapter/rolls/settled-check.mjs");
 const { registerRollBonus } = await import("../module/scripts/runtime/rolls/roll-bonus.mjs");
 
 beforeEach(() => {
   routes.clear();
   calls.length = 0;
-  Object.assign(state, { heroic: null, others: false, bonus: 0, choice: null });
+  Object.assign(state, { heroic: null, others: false, bonus: 0, choice: null, bardic: 0, broken: false });
   registerRollBonus();
 });
 
 /** dnd5e's `dnd5e.rollSkill` for an Athletics check of this total, with a DC carried by the roll or not, rolled by its owner or not. */
-const rollSkill = async ({ total=12, dc=null, owner=true, groupRoll=false }={}) => {
-  const roll = { total, options: { ...(Number.isFinite(dc) ? { target: dc } : {}), ...(groupRoll ? { "dnd5e-combat": { groupRoll: true } } : {}) }, data: {} };
+const rollSkill = async ({ total=12, dc=null, owner=true, groupRoll=false, hidden=false }={}) => {
+  const roll = { total, options: { ...(Number.isFinite(dc) ? { target: dc } : {}), ...(groupRoll ? { "dnd5e-combat": { groupRoll: true } } : {}), ...(hidden ? { "dnd5e-combat": { hidden: true } } : {}) }, data: {} };
   const subject = { isOwner: owner, name: "Tester", system: { skills: { ath: { ability: "str" } } } };
   for ( const handler of routes.get("dnd5e.rollSkill") ) await handler([roll], { skill: "ath", subject });
 };
@@ -107,6 +108,15 @@ describe("ROL-95 — the offers follow on the client that rolled; a roll from a 
   });
 });
 
+describe("VIS-175 / VIS-176 — a roll hidden from the players: no offer quotes its total; any other check keeps its offers", () => {
+  it("the Search roll: nothing is offered; the same check not hidden: the offers follow", async () => {
+    await rollSkill({ hidden: true });
+    expect(order()).toEqual([]);
+    await rollSkill();
+    expect(order()).toEqual(["heroic", "own", "bardic"]);
+  });
+});
+
 describe("ROL-106 — Hypervigilance: not offered when Heroic Inspiration already rerolled that Initiative; « Keep » is the first option", () => {
   const card = () => {
     const combatant = { id: "c1", tokenId: "t1", initiative: 8, name: "Survivor",
@@ -163,5 +173,42 @@ describe("ROL-110 — Thief's Reflexes: a second turn in round 1 at Initiative m
     expect(removed).toEqual([]);
     for ( const handler of routes.get("updateCombat") ) await handler(combat, { round: 2 });
     expect(removed).toEqual(["extra"]);
+  });
+});
+
+describe("ROL-190 — whoever judges the check reads the total left by every offer", () => {
+  /** As dnd5e does: the hook is called, nobody waits for it, and the roll is given back. */
+  const judged = (total, dc) => {
+    const roll = { total, options: { target: dc }, data: {} };
+    const subject = { isOwner: true, name: "Tester", system: { skills: { ath: { ability: "str" } } } };
+    for ( const handler of routes.get("dnd5e.rollSkill") ) handler([roll], { skill: "ath", subject }).catch(() => {});
+    return settledTotal([roll]);
+  };
+
+  it("nothing used: the roll's own total", async () => {
+    expect(await judged(9, 15)).toBe(9);
+  });
+
+  it("Heroic Inspiration still open: the judge waits; the reroll, the own die and the Bardic die all count", async () => {
+    let answer;
+    state.heroic = new Promise(resolve => { answer = resolve; });
+    Object.assign(state, { bonus: 2, bardic: 4 });
+    let total = null;
+    const reading = judged(9, 25).then(t => { total = t; });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(total).toBe(null);
+    answer({ total: 16, kept: 14 });
+    await reading;
+    expect(total).toBe(22);
+  });
+
+  it("a reroll lower than the first die counts too", async () => {
+    state.heroic = { total: 3, kept: 1 };
+    expect(await judged(18, 15)).toBe(3);
+  });
+
+  it("an offer that fails takes nothing back from the reroll already made", async () => {
+    Object.assign(state, { heroic: { total: 16, kept: 14 }, broken: true });
+    expect(await judged(9, 25)).toBe(16);
   });
 });

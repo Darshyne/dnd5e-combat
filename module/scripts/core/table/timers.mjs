@@ -1,7 +1,7 @@
 /**
- * §272 : minuteries au-dessus des tokens (fouille, désamorçage, tout geste qui prend du temps) — ce qui se calcule sans Foundry.
+ * §272: timers above tokens (searching, disarming, any gesture that takes time) — what is computed without Foundry.
  *
- * Pur : aucune dépendance à Foundry.
+ * Pure: no dependency on Foundry.
  */
 
 /** The bar's colour when the theme's accent cannot be read: dnd5e's gold (`--dnd5e-color-gold`). */
@@ -19,12 +19,36 @@ export function cssColorNumber(css) {
   return (r << 16) | (g << 8) | b;
 }
 
-/** Dimensions de la jauge, en fraction de la largeur d'une case, et ses bords. */
+/** Gauge dimensions, as a fraction of a cell's width, and its edges. */
 export const TIMER_LAYOUT = Object.freeze({ width: 0.9, height: 0.12, gap: 0.08, outline: 2, iconSize: 0.26 });
 
 /**
- * Où en est une minuterie lancée à `startedAt` (ms) pour `seconds` secondes, à l'instant `now` (ms).
- * @returns {{pct: number, left: number, done: boolean}}  `left` : secondes restantes, arrondies au-dessus.
+ * The pictures a timer may show in place of the turning gear (`icon` of a timer): a strip of square frames, side by side, from shut to
+ * open. `size`: the picture's side, as a fraction of a grid square; `step`: milliseconds a frame stays.
+ */
+export const TIMER_ICONS = Object.freeze({
+  eye: Object.freeze({ file: "assets/timers/search-eye.png", frames: 4, size: 0.5, step: 160 })
+});
+
+/**
+ * The frame of a blinking picture, `elapsed` ms after its timer started: it opens frame by frame, stays open twice as long as it took
+ * to open, closes frame by frame, and starts again — shut for one step only.
+ * @param {{frames: number, step: number}} icon
+ * @param {number} elapsed
+ * @returns {number}  0 (shut) to `frames - 1` (open).
+ */
+export function timerIconFrame({ frames, step }, elapsed) {
+  const open = Math.max(0, Math.floor(frames) - 1);
+  if ( !open || !(step > 0) ) return open;
+  const at = Math.floor(Math.max(0, elapsed) / step) % (4 * open);
+  if ( at < open ) return at;                     // opening
+  if ( at <= 3 * open ) return open;              // open
+  return (4 * open) - at;                         // closing
+}
+
+/**
+ * Where a timer started at `startedAt` (ms) for `seconds` seconds stands, at time `now` (ms).
+ * @returns {{pct: number, left: number, done: boolean}}  `left`: seconds remaining, rounded up.
  */
 export function timerState({ startedAt, seconds }, now) {
   const total = Math.max(0, Number(seconds) || 0) * 1000;
@@ -34,7 +58,7 @@ export function timerState({ startedAt, seconds }, now) {
   return { pct, left: Math.max(0, Math.ceil((total - elapsed) / 1000)), done: elapsed >= total };
 }
 
-/** Le texte des secondes restantes (« 4 s »), ou rien quand la table les masque. */
+/** The text of the seconds remaining ("4 s"), or nothing when the table hides them. */
 export function timerSecondsText(left, { hideSeconds=false, unit="s" }={}) {
   if ( hideSeconds || !Number.isFinite(left) ) return "";
   return `${left} ${unit}`;

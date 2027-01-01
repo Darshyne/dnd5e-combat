@@ -1,20 +1,23 @@
 /**
- * L'espace en trois dimensions en marche (SPEC §14.2, P2) : le réglage de monde « Élévation et
- * volumes », l'auto-contrôle de l'API du cœur à `ready`, et la tranche d'élévation donnée aux
- * zones de sort **à la pose**, dans les données de création que dnd5e soumet au hook
- * `dnd5e.createMeasuredTemplate` (canvas/template-placement.mjs:172) — sur le client qui pose le
- * gabarit, joueur compris : la région naît avec sa hauteur, personne n'a à la réécrire.
+ * Space in three dimensions at work (SPEC §14.2, P2): the world setting "Elevation and
+ * volumes", the self-check of the core's API at `ready`, and the elevation slice given to
+ * spell areas **when placed**, in the creation data that dnd5e submits to the hook
+ * `dnd5e.createMeasuredTemplate` (canvas/template-placement.mjs:172) — on the client that places the
+ * template, player included: the region is born with its height, nobody has to rewrite it.
  *
- * Les distances en 3D (adapter/turn/turn.mjs) ne dépendent d'aucun réglage : sans élévation, rien ne
- * change. Ce réglage tient la tranche des zones et la ligne d'effet à travers les surfaces.
+ * The 3D distances (adapter/turn/turn.mjs) depend on no setting: without elevation, nothing
+ * changes. This setting holds the slice of the areas and the line of effect through the surfaces.
  */
 
 import { MODULE_ID } from "../../constants.mjs";
-import { checkSpaceApi, setSpaceAvailable, isSpaceAvailable, elevationSliceFor } from "../../adapter/movement/space.mjs";
-import { usageTokenOf, committedPosition } from "../../adapter/turn/turn.mjs";
+import { checkSpaceApi, setSpaceAvailable, isSpaceAvailable, elevationSliceFor, aimAt } from "../../adapter/movement/space.mjs";
+import { usageTokenOf } from "../../adapter/turn/turn.mjs";
+import { originPointOfShapes } from "../../core/movement/space.mjs";
+import { warnOtherLevel } from "../areas/other-level.mjs";
 import { areaBandFor, spreadAcrossLevels } from "../../adapter/areas/area-preview.mjs";
 import { registerAllySpace } from "./ally-space.mjs";
 import { route } from "../router.mjs";
+import { holdPlacement, handPlacement, dropPlacement } from "../areas/placed-first.mjs";
 import { log, loc } from "../shared.mjs";
 
 export const VOLUMES_SETTING = "volumes";
@@ -30,6 +33,8 @@ function refresh() {
  */
 function onTemplateData(activity, regionData) {
   if ( !isSpaceAvailable() || !canvas?.scene ) return;
+  // #532: an area placed before its use was paid got its band and its level when its place was chosen.
+  if ( regionData.some(d => d?.flags?.[MODULE_ID]?.placedFirst) ) return;
   const originToken = usageTokenOf(activity);
   const shown = canvas.level?.id ?? null;
   // Areas the engine creates itself (a storm's bolt) cannot be held: aimed elsewhere, they stay on the level shown.
@@ -46,9 +51,12 @@ function onTemplateData(activity, regionData) {
     data.elevation = slice;
     log(`area of ${activity.item?.name ?? activity.name}: elevation slice ${slice.bottom} -> ${slice.top} ${canvas.scene.grid.units}${aimed ? ` (aimed, level ${aimed.level})` : ""}`);
   }
-  if ( activity.range?.units === "self" ) warnOtherLevel(activity, originToken);
+  // AOE-V10, for an area dnd5e places itself; the one the engine aims says so with the token of its aim (runtime/areas/self-area.mjs).
+  const point = (holdable && (activity.range?.units === "self")) ? originPointOfShapes(regionData.flatMap(d => d?.shapes ?? [])) : null;
+  if ( point ) warnOtherLevel(activity, originToken, aimAt(canvas.scene, point, shown).token);
   if ( !elsewhere ) return void spreadAll(activity, regionData);
-  createOnLevel(activity, foundry.utils.deepClone(regionData), elsewhere, originToken).catch(err => log("area on the aimed level not created", err));
+  holdPlacement(activity);   // #532: placed before the use is paid — the wait goes on while the view switches
+  createOnLevel(activity, foundry.utils.deepClone(regionData), elsewhere, originToken).catch(err => { dropPlacement(activity); log("area on the aimed level not created", err); });
   return false;
 }
 
@@ -69,6 +77,8 @@ async function createOnLevel(activity, data, level, originToken) {
     ui.notifications.warn(loc("Zone.NiveauNonAffiche", { item: activity.item?.name ?? activity.name }));
   }
   spreadAll(activity, data);
+  // #532: an area placed before its use is paid is created once it is (runtime/areas/placed-first.mjs).
+  if ( handPlacement(activity, data) ) return;
   const created = await canvas.scene.createEmbeddedDocuments("Region", data);
   log(`area of ${activity.item?.name ?? activity.name}: created on level ${created[0]?.levels?.first?.() ?? "?"}`);
   Hooks.callAll("dnd5e.postCreateMeasuredTemplate", activity, created);
@@ -83,16 +93,6 @@ function spreadAll(activity, regionData) {
   }
 }
 
-/** AOE-V10: an area that starts from its caster stays on the caster's level; aimed at a token of another level, the user is told. */
-function warnOtherLevel(activity, caster) {
-  const aimed = canvas.tokens?.hover?.document ?? null;
-  const from = caster ? committedPosition(caster).level : null;
-  if ( !aimed || !from || (aimed === caster) || (committedPosition(aimed).level ?? from) === from ) return;
-  const text = loc("Zone.AutreNiveau", { item: activity.item?.name ?? activity.name, name: aimed.name });
-  ui.notifications.warn(text);
-  log(`area of ${activity.item?.name ?? activity.name}: aimed at ${aimed.name} on another level, stays on the caster's`);
-}
-
 export function registerSpace() {
   registerAllySpace();   // MOV-170: the ally-space setting lives with the movement rules
   game.settings.register(MODULE_ID, VOLUMES_SETTING, {
@@ -102,11 +102,11 @@ export function registerSpace() {
 
   route("dnd5e.createMeasuredTemplate", onTemplateData, { cancellable: true, label: "area: elevation slice not set" });
 
-  // Piège du cœur 14.368 (vu en jeu le 2026-09-23) : `RegionDocument#segmentizeMovementPath` lit le champ
-  // privé `#polygonTree` (client/documents/region.mjs, #testSamples) sans passer par l'accesseur qui le
-  // construit ; un changement d'élévation PUR d'un token (sans x/y) plante alors « Cannot read properties
-  // of undefined (reading 'testPoint') » tant que rien n'a lu `region.polygonTree`. On le lit pour chaque
-  // région de la scène affichée — c'est un cache, pas un patch.
+  // Core 14.368 trap (seen in play on 2026-09-23): `RegionDocument#segmentizeMovementPath` reads the
+  // private field `#polygonTree` (client/documents/region.mjs, #testSamples) without going through the accessor that
+  // builds it; a PURE elevation change of a token (without x/y) then crashes with "Cannot read properties
+  // of undefined (reading 'testPoint')" as long as nothing has read `region.polygonTree`. We read it for every
+  // region of the displayed scene — it is a cache, not a patch.
   const warm = () => { for ( const r of canvas?.scene?.regions ?? [] ) r.polygonTree; };
   for ( const hook of ["canvasReady", "createRegion", "updateRegion"] ) route(hook, warm, { label: "regions: polygons not prepared" });
 

@@ -9,12 +9,12 @@ import { arrangeEntries, groupOf, separatorsBefore } from "../core/table/menu-gr
 import { loc } from "../runtime/shared.mjs";
 import { offensiveInRed } from "./actor-menu.mjs";
 import { hideHitChance } from "./hitchance.mjs";
-import { doorEntries, groundEntries } from "./menu-entries-place.mjs";
+import { doorEntries } from "./menu-entries-place.mjs";
 import { buildHudColumn, forgetHudColumn, hasHudColumn } from "./menu-hud-column.mjs";
 import { clearMenuOutline, outlinePointed, outlineTarget } from "./menu-outline.mjs";
 import { buildPortraits, buildTargetName, portraitKey } from "./menu-portraits.mjs";
 import { stackOf, targetOffered } from "./menu-stack.mjs";
-import { entriesOf, menuOf, tokenTarget } from "./menu-target.mjs";
+import { entriesOf, menuOf, squareTarget, tokenTarget } from "./menu-target.mjs";
 import { actingToken, exclusive } from "./pointer.mjs";
 import { clearPreview, previewMenuAttack, refusalFor } from "./pointer-mouse.mjs";
 import { buildQuickConditionsDrawer } from "./quick-conditions.mjs";
@@ -29,10 +29,11 @@ export let menu = null;
  * What the open menu is about, to rebuild it in place: `{ target, stack, spot, point, hidden, shown }` (ui/menu-target.mjs; `stack`:
  * the targets shown as portraits, MNU-101, empty for a single element, and `spot` the point of the scene they lie under; `hidden`: §16.44, the
  * offensive actions of a neutral or friendly creature are left out, Shift held **once the menu is open** shows them; `shown`: they
- * are shown now). Null for a menu of plain entries (a flight of stairs, the unarmed choice).
+ * are shown now; `named`: the menu opened from a chip of the dynamic stack — its first line names what it is about,
+ * with no portrait beside it). Null for a menu of plain entries (a flight of stairs, the unarmed choice).
  */
 let menuState = null;
-/** #33 : une attaque du menu est survolée — sa pastille (chance de toucher, abri) et sa ligne sont affichées. */
+/** #33: a menu attack is hovered — its badge (chance to hit, Cover) and its line are shown. */
 let menuPreview = false;
 export function closeMenu() {
   menu?.remove();
@@ -49,7 +50,7 @@ function endMenuPreview() {
   hideHitChance();
 }
 
-/** La ligne d'aide d'un menu dont les actions offensives sont cachées. */
+/** The help line of a menu whose offensive actions are hidden. */
 const shiftHint = () => ({ hint: true, icon: "fa-solid fa-keyboard", label: loc("Menu.MajOffensives") });
 
 /**
@@ -60,7 +61,7 @@ const shiftHint = () => ({ hint: true, icon: "fa-solid fa-keyboard", label: loc(
 export function openMenu(event, entries) {
   closeMenu();
   if ( !entries.length ) return;
-  clearPreview();   // #33 : la pastille et la ligne du survol du canevas laissent place à celles du menu
+  clearPreview();   // #33: the badge and line of the canvas hover give way to those of the menu
   renderMenu({ clientX: event.clientX, clientY: event.clientY }, entries, null);
 }
 
@@ -73,8 +74,9 @@ const tokenOf = target => (target.kind === "token") ? target.document : null;
  * @param {object} target
  * @param {object[]} [stack]  every target under the pointer, `target` included, when there are several (ui/menu-stack.mjs `stackOf`)
  * @param {{ x: number, y: number }} [under]  the point of the scene `stack` lies under, when the map may have moved since the click
+ * @param {{ named?: boolean }} [options]  `named`: the menu's first line names the target even with no portrait (ui/stack-unfold.mjs)
  */
-export function openTargetMenu(event, target, stack=[], under=null) {
+export function openTargetMenu(event, target, stack=[], under=null, { named=false }={}) {
   const about = tokenOf(target);
   // #470: Foundry's HUD may still be open on another token — the menu takes its place, as the core's own right-click would.
   if ( about && !target.token && canvas.hud.token?.rendered ) canvas.hud.token.close();
@@ -84,15 +86,15 @@ export function openTargetMenu(event, target, stack=[], under=null) {
   if ( !entries.length && !(about && hasHudColumn(about)) ) return;
   clearPreview();
   const spot = stack.length ? (under ?? canvas.canvasCoordinatesFromClient({ x: event.clientX, y: event.clientY })) : null;
-  menuState = { target, stack, spot, point: { clientX: event.clientX, clientY: event.clientY }, hidden, shown: false };
+  menuState = { target, stack, spot, point: { clientX: event.clientX, clientY: event.clientY }, hidden, shown: false, named };
   drawState(entries);
 }
 
 /** Draws `menuState`; `entries`: its calm entries when already read. */
 function drawState(entries=null) {
-  const { target, stack, point, hidden, shown } = menuState;
+  const { target, stack, point, hidden, shown, named } = menuState;
   const list = shown ? entriesOf(target, { aggressive: true }) : (entries ?? entriesOf(target));
-  renderMenu(point, (hidden && !shown) ? [...list, shiftHint()] : list, tokenOf(target), stack.length ? { stack, target } : null);
+  renderMenu(point, (hidden && !shown) ? [...list, shiftHint()] : list, tokenOf(target), (stack.length || named) ? { stack, target } : null);
   if ( stack.length ) outlineTarget(target);   // MNU-120: the frame on the scene goes with the portraits
   else clearMenuOutline();
 }
@@ -143,12 +145,12 @@ function selectPortrait({ document }) {
 function redraw(entries=null) {
   menu.remove();
   forgetHudColumn();
-  endMenuPreview();   // l'entrée survolée disparaît avec l'ancien menu
+  endMenuPreview();   // the hovered entry disappears with the old menu
   if ( menuState.stack.length < 2 ) menuState.stack = [];
   drawState(entries);
 }
 
-/** §411 : la raison pour laquelle une entrée d'attaque serait refusée (sans chercher de chemin : le survol le montre), ou null. */
+/** §411: the reason an attack entry would be refused (without looking for a path: the hover shows it), or null. */
 function entryRefusal(entry) {
   if ( !entry.preview ) return null;
   const { token, target, activity, mode } = entry.preview;
@@ -156,7 +158,10 @@ function entryRefusal(entry) {
   catch(err) { console.warn(`${MODULE_ID} | menu refusal`, err); return null; }
 }
 
-/** Draws the menu; `about`: the token it is about, or null; `portraits`: `{ stack, target }` when several elements lie under the pointer. */
+/**
+ * Draws the menu; `about`: the token it is about, or null; `portraits`: `{ stack, target }` when several elements lie under the
+ * pointer — an empty `stack`: the target's name alone, no portrait.
+ */
 function renderMenu(point, entries, about, portraits=null) {
   menu = document.createElement("nav");
   menu.classList.add("dnd5e-combat-menu");
@@ -184,14 +189,14 @@ function renderMenu(point, entries, about, portraits=null) {
     button.type = "button";
     button.innerHTML = `<i class="${entry.icon}"></i> <span></span>`;
     button.querySelector("span").textContent = entry.label;
-    // §411 (issue #44, lot 4) : une attaque refusée (hors de portée, autre plan, pas un ennemi…) reste au menu, grisée, sa raison en
-    // infobulle — le clic ouvre la fenêtre de légalité, d'où l'on peut forcer.
+    // §411 (issue #44, batch 4): a refused attack (out of range, other plane, not an enemy…) stays in the menu, greyed out, its
+    // reason in the tooltip — the click opens the legality window, from which one can force.
     const refused = entryRefusal(entry);
     if ( refused ) { button.classList.add("refused"); button.title = refused; }
     // MNU-21 (#460): the user's choice, offensive entries in red (a refused one stays greyed, MNU-22).
     if ( entry.offensive && red ) button.classList.add("offensive");
     button.addEventListener("click", event => { closeMenu(); exclusive(() => entry.run(event)); });
-    // #33 : survoler une attaque montre, sous le menu, la même pastille que le survol de la cible (et la ligne de visée).
+    // #33: hovering an attack shows, under the menu, the same badge as hovering the target (and the line of aim).
     if ( entry.preview ) {
       const { token, target, activity, mode } = entry.preview;
       button.addEventListener("pointerenter", () => {
@@ -225,7 +230,7 @@ function renderMenu(point, entries, about, portraits=null) {
   if ( column ) menu.prepend(column);
   // The column alone (no entry, no drawer): the menu is just the column, without an empty box beside it.
   if ( column && !entries.length && !drawer && !portraits ) menu.classList.add("hud-only");
-  if ( portraits ) menu.prepend(buildPortraits(portraits.stack, portraits.target, { pick: retarget, select: selectPortrait, point: outlinePointed }));
+  if ( portraits?.stack.length ) menu.prepend(buildPortraits(portraits.stack, portraits.target, { pick: retarget, select: selectPortrait, point: outlinePointed }));
   document.body.append(menu);
   menu.querySelector('.dnd5e-combat-menu-portraits [aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
   place();
@@ -248,22 +253,47 @@ export function showTokenMenu(target, point=null) {
   const me = actingToken();
   const doc = target?.document ?? target;
   if ( !doc?.object || !sameSceneForMenu(me, doc) ) return null;
-  let at = point;
-  if ( !Number.isFinite(at?.clientX) || !Number.isFinite(at?.clientY) ) {
-    const { x, y } = canvas.clientCoordinatesFromCanvas(doc.object.center);
-    at = { clientX: x, clientY: y };
-  }
-  openTargetMenu(at, tokenTarget(doc, me));
+  openTargetMenu(screenPoint(point, doc.object.center), tokenTarget(doc, me));
   return menu;
 }
 
+/** Where a menu opens: the point of the screen given, else that point of the scene. */
+function screenPoint(at, scenePoint) {
+  if ( Number.isFinite(at?.clientX) && Number.isFinite(at?.clientY) ) return at;
+  const { x, y } = canvas.clientCoordinatesFromCanvas(scenePoint);
+  return { clientX: x, clientY: y };
+}
+
 /**
- * §41.4 : les entrées du menu contextuel d'un token (#470: the GM with no token selected gets those that need no acting creature; a
- * player, or several tokens selected: none), pour une interface qui veut les offrir ailleurs que sur le canevas
- * (le portrait du Groupe de Darsh UI DnD5) : ce que le token en main (le seul contrôlé, à soi) peut faire de celui-là —
- * les mêmes que le clic droit, entrées des modules voisins comprises, sans les actions offensives sur une créature qui
- * n'est pas hostile. Vide sans token en main, ou sur une autre scène. `run(event)` joue l'entrée (une à la fois). §411 : `refused`, la
- * raison d'une attaque refusée (à griser ; le clic ouvre la fenêtre de légalité, d'où l'on peut forcer). `group`: the entry's
+ * MNU-72: opens the menu of a square (`point`: `{ x, y }` of the viewed scene) as a right-click there does, for the token in hand or, for
+ * the GM with none, with `token: null`; at `at` (`{ clientX, clientY }`; absent: on the point). Returns the menu's element, or null when
+ * there is none (a player with no token in hand, another scene, nothing to offer).
+ * @param {{ x: number, y: number }} point
+ * @param {{ clientX: number, clientY: number }} [at]
+ * @returns {HTMLElement|null}
+ */
+export function showGroundMenu(point, at=null) {
+  const target = groundTarget(point);
+  if ( !target ) return null;
+  openTargetMenu(screenPoint(at, target.point), target);
+  return menu;
+}
+
+/** The square at a point of the scene as this user may have its menu, or null. #470: the GM with no token in hand, `token: null`. */
+function groundTarget(point) {
+  const me = actingToken();
+  if ( !me && !game.user.isGM ) return null;
+  if ( (me && (me.parent !== canvas.scene)) || !Number.isFinite(point?.x) || !Number.isFinite(point?.y) ) return null;
+  return squareTarget({ x: point.x, y: point.y }, me);
+}
+
+/**
+ * §41.4: the entries of a token's context menu (#470: the GM with no token selected gets those that need no acting creature; a
+ * player, or several tokens selected: none), for an interface that wants to offer them elsewhere than on the canvas
+ * (the Party portrait of Darsh UI DnD5): what the token in hand (the only one controlled, one's own) can do to that one —
+ * the same as the right click, entries of neighbouring modules included, without the offensive actions on a creature that
+ * is not hostile. Empty without a token in hand, or on another scene. `run(event)` plays the entry (one at a time). §411:
+ * `refused`, the reason for a refused attack (to grey out; the click opens the legality window, from which one can force). `group`: the entry's
  * category, absent when it has none (MNU-83); the entries come in the menu's order, which draws a line where `group` changes.
  * @param {Token|TokenDocument} target
  * @returns {{icon: string, label: string, group?: string, refused?: string, run: (event?: Event) => void}[]}
@@ -272,7 +302,7 @@ export function menuEntriesFor(target) {
   const me = actingToken();
   const doc = target?.document ?? target;
   if ( !sameSceneForMenu(me, doc) ) return [];
-  // §411 : `refused` — la raison d'une attaque que la fenêtre de légalité dira (l'entrée reste cliquable : on peut forcer).
+  // §411: `refused` — the reason for an attack that the legality window will state (the entry stays clickable: one can force).
   return publicEntries(entriesOf(tokenTarget(doc, me)).filter(e => !e.hint));
 }
 
@@ -295,9 +325,9 @@ function sameSceneForMenu(me, doc) {
 }
 
 /**
- * Le menu d'une porte (`wall` : Wall, WallDocument ou id) et celui d'une case (`point` : `{ x, y }` de la scène) pour le token en
- * main, comme `menuEntriesFor` : les mêmes entrées que le clic droit, celles des voisins comprises (`doorMenu` §247, `groundMenu`
- * §243). Vides sans token en main ou sur une autre scène.
+ * The menu of a door (`wall`: Wall, WallDocument or id) and that of a cell (`point`: `{ x, y }` of the scene) for the token in
+ * hand, like `menuEntriesFor`: the same entries as the right click, those of the neighbours included (`doorMenu` §247,
+ * `groundMenu` §243). Empty without a token in hand or on another scene.
  */
 export function doorMenuFor(wall) {
   const me = actingToken();
@@ -308,14 +338,12 @@ export function doorMenuFor(wall) {
   return publicEntries(doorEntries(me, placeable));
 }
 /**
- * Le menu d'une case (`point` : `{ x, y }` de la scène) pour le token en main : `[{ icon, label, group?, run }]`, voisins compris ; vide sans token
- * en main.
+ * The menu of a cell (`point`: `{ x, y }` of the scene) for the token in hand: `[{ icon, label, group?, run }]`, neighbours included;
+ * empty without a token in hand.
  */
 export function groundMenuFor(point) {
-  const me = actingToken();
-  if ( !me && !game.user.isGM ) return [];   // #470: the GM with no token in hand gets the cell's menu with `token: null`
-  if ( (me && (me.parent !== canvas.scene)) || !Number.isFinite(point?.x) || !Number.isFinite(point?.y) ) return [];
-  return publicEntries(groundEntries(me, { x: point.x, y: point.y }));
+  const target = groundTarget(point);
+  return target ? publicEntries(entriesOf(target)) : [];
 }
 
 /** MNU-122: a key pressed while the menu shows portraits — Up, Down and Enter are the column's, never the scene's (a token that moves). */

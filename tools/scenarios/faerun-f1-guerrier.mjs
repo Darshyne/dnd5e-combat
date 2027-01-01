@@ -34,9 +34,9 @@ export default {
   async run(ctx) {
     const { tokens } = await ctx.scene();
     const need = ["Guerrier", "Clerc", "Paladin", "Mage", "Bandit"];
-    if ( need.some(n => !tokens.some(t => t.name === n)) ) { ctx.log(`${need.join(", ")} requis : non applicable`); return; }
+    if ( need.some(n => !tokens.some(t => t.name === n)) ) { ctx.log(`${need.join(", ")} required: not applicable`); return; }
     const present = (await ctx.call("run-script", { code: `return !!game.packs.get("dnd-heroes-faerun.options");` }))?.result;
-    if ( !present ) { ctx.log("dnd-heroes-faerun absent : non applicable"); return; }
+    if ( !present ) { ctx.log("dnd-heroes-faerun missing: not applicable"); return; }
     const fighter = await ctx.token("Guerrier");
     const cleric = await ctx.token("Clerc");
     const paladin = await ctx.token("Paladin");
@@ -75,7 +75,7 @@ export default {
     // The Guerrier's level: Fighter 7 (Banneret level), then 15.
     const actor = await ctx.call("get-actor", { actorId: fighter.actorId });
     const cls = (actor.items ?? []).find(i => (i.type === "class") && (i.system?.identifier === "fighter"));
-    if ( !ctx.expect(!!cls, "le Guerrier a sa classe de guerrier") ) return;
+    if ( !ctx.expect(!!cls, "the Guerrier has its fighter class") ) return;
     const setLevel = n => ctx.call("upsert-actor-item", { actorId: fighter.actorId, itemData: { "system.levels": n }, match: { path: "_id", value: cls._id } });
     ctx.restore(() => setLevel(cls.system.levels).catch(() => {}));
 
@@ -91,24 +91,26 @@ export default {
     await pause(500);
     const recovery = (await lend(ctx, fighter, HOF("hofPdkGroupRecov"))).itemId;
     // The dataFixes of the lent item are written a moment after it exists (none for this item); the activity's remote effect is dnd5e's.
-    const useRecovery = async targets => {
+    // `placed`: the effect is expected on the first target; without it a fixed pause (who must NOT carry it is checked).
+    const useRecovery = async (targets, { placed=false }={}) => {
       await clean();
       // (consume: false below: no use is spent)
       await pause(500);
       const u = await ctx.use({ tokenId: fighter.id, itemId: recovery, activityType: "heal", consume: false, targetTokenIds: targets.map(t => t.id) });
       // The healing waits for the click of the card (api.mcp.rollCard), as in the scenario `clerc`.
-      await pause(1500);
+      await ctx.quiet("the card posted");
       await ctx.engine("rollCard", { messageId: u.usageMessageId });
       await ctx.settle(u.usageMessageId, { timeoutMs: 30000 }).catch(() => null);
-      await pause(2500);
+      if ( placed ) await ctx.until(`the effect on ${targets[0].name}`, async () => (await advOf(targets[0])) === 1);
+      else await pause(2500);
       return u;
     };
     const advOf = async t => (await page(`return canvas.tokens.get(args.t).actor.effects.filter(e => String(e.origin ?? "").endsWith(".Activity.GKue41K0GkjUEzJk")).length;`, { t: t.id }));
 
     await useRecovery([cleric]);
-    ctx.log(`niveau de guerrier : ${await page("return canvas.tokens.get(args.t).actor.getRollData().classes.fighter.levels;", { t: fighter.id })}`);
-    ctx.expect((await advOf(cleric)) === 1, `Guerrier 7, Clerc choisie : elle porte l'effet de Récupération de groupe (${await advOf(cleric)})`);
-    ctx.expect((await advOf(paladin)) === 0, `le Paladin, dans l'émanation mais non choisi : aucun effet (${await advOf(paladin)})`);
+    ctx.log(`fighter level: ${await page("return canvas.tokens.get(args.t).actor.getRollData().classes.fighter.levels;", { t: fighter.id })}`);
+    ctx.expect((await advOf(cleric)) === 1, `Guerrier 7, Clerc chosen: the Clerc carries the Récupération de groupe effect (${await advOf(cleric)})`);
+    ctx.expect((await advOf(paladin)) === 0, `the Paladin, inside the Emanation but not chosen: no effect (${await advOf(paladin)})`);
 
     /** A d20 of the ally with her mode read from the roll (2 d20 = Advantage), without any card. */
     const modes = async () => page(`
@@ -120,58 +122,59 @@ export default {
       const attack = mace ? await mace.system.activities.find(x => x.type === "attack").rollAttack({}, { configure: false }, { create: false }) : null;
       return { save: read(save), check: read(check), attack: attack ? read(attack) : null };`, { t: cleric.id });
     const withAdvantage = await modes();
-    ctx.log(`avec l'effet : ${JSON.stringify(withAdvantage)}`);
+    ctx.log(`with the effect: ${JSON.stringify(withAdvantage)}`);
     for ( const k of ["save", "check", "attack"] ) {
-      ctx.expect(withAdvantage[k]?.mode === 1 && withAdvantage[k]?.d20 === 2, `Avantage au jet ${k} de l'alliée (${JSON.stringify(withAdvantage[k])})`);
+      ctx.expect(withAdvantage[k]?.mode === 1 && withAdvantage[k]?.d20 === 2, `Advantage on the ally's ${k} roll (${JSON.stringify(withAdvantage[k])})`);
     }
     await clean();
     const without = await modes();
-    ctx.expect(["save", "check", "attack"].every(k => (without[k]?.d20 === 1) && !without[k]?.mode), `sans l'effet : un seul d20, aucun mode (${JSON.stringify(without)})`);
+    ctx.expect(["save", "check", "attack"].every(k => (without[k]?.d20 === 1) && !without[k]?.mode), `without the effect: a single d20, no mode (${JSON.stringify(without)})`);
 
     // Out of combat the rule gives the effect 6 seconds: there at 3 s, gone past 6 s (the effect has no duration of its own).
     let advanced = 0;
-    const advance = async seconds => { await ctx.engine("advanceTime", { seconds }); advanced += seconds; await pause(3500); };
+    const advance = async (seconds, then=null) => { await ctx.engine("advanceTime", { seconds }); advanced += seconds; if ( then ) await then(); else await pause(3500); };
+    const over = () => ctx.until("the Clerc's Advantage ended", async () => (await advOf(cleric)) === 0);
     ctx.restore(async () => { if ( advanced ) await ctx.engine("advanceTime", { seconds: -advanced }).catch(() => {}); });
-    await useRecovery([cleric]);
+    await useRecovery([cleric], { placed: true });
     const placed = await page(`const e = canvas.tokens.get(args.t).actor.effects.find(e => String(e.origin ?? "").endsWith(".Activity.GKue41K0GkjUEzJk"));
       return e ? { value: e.duration.value, units: e.duration.units } : null;`, { t: cleric.id });
     ctx.expect(placed?.value === 6 && placed?.units === "seconds", `out of combat the effect lasts 6 seconds (${JSON.stringify(placed)})`);
     await advance(3);
     ctx.expect((await advOf(cleric)) === 1, `out of combat, 3 s later: still there (${await advOf(cleric)})`);
-    await advance(6);
+    await advance(6, over);
     ctx.expect((await advOf(cleric)) === 0, `out of combat, past 6 s: gone (${await advOf(cleric)})`);
 
     // Contrary: Fighter 6.
     await setLevel(6);
     await pause(500);
     await useRecovery([cleric]);
-    ctx.expect((await advOf(cleric)) === 0, `Guerrier 6 : aucun effet posé (${await advOf(cleric)})`);
+    ctx.expect((await advOf(cleric)) === 0, `Guerrier 6: no effect placed (${await advOf(cleric)})`);
     await setLevel(7);
     await pause(500);
 
     // In combat: the effect lasts through the ally's turn, and ends at the start of the Fighter's next turn.
     await clean();
     await ctx.startCombat([fighter, cleric, paladin, bandit]);
-    await pause(1500);
+    await ctx.quiet("the combat started");
     const current = async () => { const s = await ctx.combat(); const c = s.combat ?? s.combats?.[0] ?? s; return c.combatants?.find(x => x.id === c.currentCombatantId)?.tokenId ?? null; };
     const cb = (await ctx.combat()); const live = cb.combat ?? cb.combats?.[0] ?? cb;
     for ( const [t, n] of [[fighter, 20], [cleric, 15], [paladin, 10], [bandit, 5]] ) {
       await ctx.call("set-initiative", { combatantId: live.combatants.find(x => x.tokenId === t.id).id, value: n, combatId: ctx.ownCombat });
     }
-    for ( let i = 0; (i < 4) && ((await current()) !== fighter.id); i++ ) { await ctx.call("previous-turn", { combatId: ctx.ownCombat }); await pause(1500); }
-    ctx.expect((await current()) === fighter.id, "combat : le tour du Guerrier");
-    await useRecovery([cleric]);
-    ctx.expect((await advOf(cleric)) === 1, "combat : l'effet est posé pendant le tour du Guerrier");
+    for ( let i = 0; (i < 4) && ((await current()) !== fighter.id); i++ ) { await ctx.call("previous-turn", { combatId: ctx.ownCombat }); await ctx.quiet("back to the Guerrier's turn"); }
+    ctx.expect((await current()) === fighter.id, "combat: the Guerrier's turn");
+    await useRecovery([cleric], { placed: true });
+    ctx.expect((await advOf(cleric)) === 1, "combat: the effect is placed during the Guerrier's turn");
     await ctx.call("next-turn", { combatId: ctx.ownCombat }); await pause(2500);
-    ctx.expect((await current()) === cleric.id, "combat : le tour de la Clerc");
-    ctx.expect((await advOf(cleric)) === 1, `combat : au tour de la Clerc, juste avant celui du Guerrier, l'Avantage est toujours là (${await advOf(cleric)})`);
+    ctx.expect((await current()) === cleric.id, "combat: the Clerc's turn");
+    ctx.expect((await advOf(cleric)) === 1, `combat: on the Clerc's turn, just before the Guerrier's, the Advantage is still there (${await advOf(cleric)})`);
     await ctx.call("next-turn", { combatId: ctx.ownCombat }); await pause(2500);
     ctx.expect((await current()) === paladin.id && (await advOf(cleric)) === 1, `combat: at the Paladin's turn the effect is still there (${await advOf(cleric)})`);
     await ctx.call("next-turn", { combatId: ctx.ownCombat }); await pause(2500);
     ctx.expect((await current()) === bandit.id && (await advOf(cleric)) === 1, `combat: at the last turn before the Fighter's (the Bandit's, initiative 5) the effect is still there (${await advOf(cleric)})`);
-    await ctx.call("next-turn", { combatId: ctx.ownCombat }); await pause(3500);
-    ctx.expect((await current()) === fighter.id, "combat : le tour suivant du Guerrier");
-    ctx.expect((await advOf(cleric)) === 0, `combat : au début du tour suivant du Guerrier, l'Avantage a pris fin (${await advOf(cleric)})`);
+    await ctx.call("next-turn", { combatId: ctx.ownCombat }); await over();
+    ctx.expect((await current()) === fighter.id, "combat: the Guerrier's next turn");
+    ctx.expect((await advOf(cleric)) === 0, `combat: at the start of the Guerrier's next turn, the Advantage has ended (${await advOf(cleric)})`);
     await ctx.call("end-combat", { combatId: ctx.ownCombat }).catch(() => {});
     ctx.ownCombat = null;
     await clean();
@@ -188,7 +191,7 @@ export default {
     await place(bandit, 8, 2);
     await pause(1000);
     await ctx.startCombat([fighter, cleric, mage, bandit]);
-    await pause(1500);
+    await ctx.quiet("the combat started");
     const cb2 = await ctx.combat(); const live2 = cb2.combat ?? cb2.combats?.[0] ?? cb2;
     for ( const [t, n] of [[fighter, 20], [cleric, 15], [mage, 10], [bandit, 5]] ) {
       await ctx.call("set-initiative", { combatantId: live2.combatants.find(x => x.tokenId === t.id).id, value: n, combatId: ctx.ownCombat });
@@ -219,7 +222,8 @@ export default {
       const u = await ctx.use({ tokenId: mage.id, itemId: command, consume: false, targetTokenIds: [target.id] });
       const asked = await answerChoice(ctx, re, pick, { ms: 12000, known, before: () => ctx.engine("rigD20", { face: reroll, count: 1 }) });
       const r = await ctx.settle(u.usageMessageId, { timeoutMs: 45000 }).catch(() => null);
-      await pause(2000);
+      // A reroll accepted has its card to read; else a fixed pause (nothing must be spent, no card must come).
+      if ( asked && (pick === accept) ) await ctx.quiet("the reroll and its follow-ups"); else await pause(2000);
       const msgs = await ctx.messagesSince(since);
       const cardMsg = msgs.find(m => m.flags?.[MODULE_ID]?.rollBonus?.reroll);
       const saveMsg = msgs.find(m => (m.type === "save") && (m.alias === target.name));
@@ -232,54 +236,54 @@ export default {
     // Yes: a Clerc 15 ft away fails her Wisdom save (natural 1): the Fighter is asked; accepted, the reroll (12) rescues her.
     await fresh();
     const yes = await commandSave(cleric, { dice: [1], reroll: 12 });
-    ctx.log(`Résilience partagée, oui : ${JSON.stringify({ asked: yes.asked?.title, flag: yes.flag, card: yes.card?.formula, verdict: yes.verdict?.save })}`);
-    ctx.expect(!!yes.asked, "Résilience partagée : l'alliée à 15 ft rate sa sauvegarde, le Guerrier est interrogé");
-    ctx.expect(yes.card?.d20?.length === 1 && yes.card.d20[0].length === 1 && /^1d20/.test(String(yes.card.formula).replace(/\s+/g, "")), `la carte de relance est un seul d20 (${yes.card?.formula})`);
-    ctx.expect(yes.flag?.reroll?.new - 12 === 15, `le bonus est le niveau de guerrier du Guerrier, 15 (${yes.flag?.reroll?.new} pour un d20 de 12)`);
-    ctx.expect(yes.flag?.reroll?.old === 1, `le d20 relancé est le 1 de la Clerc (${yes.flag?.reroll?.old})`);
-    ctx.expect((await spentOf()) === 1, `Inflexible dépensée d'une utilisation (${await spentOf()})`);
-    ctx.expect((await reactionLeft()) === 0, `la Réaction du Guerrier est dépensée (${await reactionLeft()})`);
-    ctx.expect(yes.verdict?.save?.success === true, `le nouveau jet tient : la sauvegarde est réussie (${JSON.stringify(yes.verdict?.save)})`);
-    ctx.expect(yes.verdict?.save?.total === yes.save?.total + yes.flag?.added, `la sauvegarde de la résolution suit la carte (${yes.verdict?.save?.total} / ${yes.save?.total} + ${yes.flag?.added})`);
+    ctx.log(`Résilience partagée, yes: ${JSON.stringify({ asked: yes.asked?.title, flag: yes.flag, card: yes.card?.formula, verdict: yes.verdict?.save })}`);
+    ctx.expect(!!yes.asked, "Résilience partagée: the ally at 15 ft fails the save, the Guerrier is asked");
+    ctx.expect(yes.card?.d20?.length === 1 && yes.card.d20[0].length === 1 && /^1d20/.test(String(yes.card.formula).replace(/\s+/g, "")), `the reroll card is a single d20 (${yes.card?.formula})`);
+    ctx.expect(yes.flag?.reroll?.new - 12 === 15, `the bonus is the Guerrier's fighter level, 15 (${yes.flag?.reroll?.new} for a d20 of 12)`);
+    ctx.expect(yes.flag?.reroll?.old === 1, `the rerolled d20 is the Clerc's 1 (${yes.flag?.reroll?.old})`);
+    ctx.expect((await spentOf()) === 1, `Inflexible spent one use (${await spentOf()})`);
+    ctx.expect((await reactionLeft()) === 0, `the Guerrier's Reaction is spent (${await reactionLeft()})`);
+    ctx.expect(yes.verdict?.save?.success === true, `the new roll stands: the save succeeds (${JSON.stringify(yes.verdict?.save)})`);
+    ctx.expect(yes.verdict?.save?.total === yes.save?.total + yes.flag?.added, `the resolution's save follows the card (${yes.verdict?.save?.total} / ${yes.save?.total} + ${yes.flag?.added})`);
 
     // Contrary: the Reaction already spent (the same round, Indomitable given back): no question.
     await setSpent(0);
     const noReaction = await commandSave(cleric, { dice: [1], pick: () => null });
-    ctx.expect(!noReaction.asked, `Réaction déjà dépensée : pas de question (${noReaction.asked?.title ?? "aucune"})`);
+    ctx.expect(!noReaction.asked, `Reaction already spent: no question (${noReaction.asked?.title ?? "none"})`);
 
     // Contrary: no Indomitable use left, the Reaction free.
     await resetReaction(); await setSpent(1); await pause(600);
     const noUse = await commandSave(cleric, { dice: [1], pick: () => null });
-    ctx.expect(!noUse.asked, `plus d'utilisation d'Inflexible : pas de question (${noUse.asked?.title ?? "aucune"})`);
+    ctx.expect(!noUse.asked, `no Inflexible use left: no question (${noUse.asked?.title ?? "none"})`);
 
     // Contrary: refused — nothing is spent, the Command stands.
     await fresh();
     const declined = await commandSave(cleric, { dice: [1], pick: refuse });
-    ctx.expect(!!declined.asked && !declined.flag, "refusé : la question est posée, aucune relance");
-    ctx.expect((await spentOf()) === 0 && (await reactionLeft()) === 1, `refusé : rien de dépensé (Inflexible ${await spentOf()}, Réaction ${await reactionLeft()})`);
-    ctx.expect(declined.verdict?.save?.success === false, `refusé : la sauvegarde reste ratée (${JSON.stringify(declined.verdict?.save)})`);
+    ctx.expect(!!declined.asked && !declined.flag, "declined: the question is asked, no reroll");
+    ctx.expect((await spentOf()) === 0 && (await reactionLeft()) === 1, `declined: nothing spent (Inflexible ${await spentOf()}, Reaction ${await reactionLeft()})`);
+    ctx.expect(declined.verdict?.save?.success === false, `declined: the save stays failed (${JSON.stringify(declined.verdict?.save)})`);
 
     // Advantage and Disadvantage: one d20 only is rerolled (the lowest of the two).
     await fresh();
     const adv = await commandSave(cleric, { dice: [4, 2], reroll: 6, mode: 1 });
-    ctx.expect(!!adv.asked && adv.flag?.reroll?.old === 2, `Avantage, d20 4 et 2 : le 2 est relancé, le 4 reste (${JSON.stringify(adv.flag?.reroll)})`);
+    ctx.expect(!!adv.asked && adv.flag?.reroll?.old === 2, `Advantage, d20 4 and 2: the 2 is rerolled, the 4 stays (${JSON.stringify(adv.flag?.reroll)})`);
     await fresh();
     const dis = await commandSave(cleric, { dice: [2, 14], reroll: 15, mode: -1 });
-    ctx.expect(!!dis.asked && dis.flag?.reroll?.old === 2, `Désavantage, d20 2 et 14 : le 2 est relancé (${JSON.stringify(dis.flag?.reroll)})`);
+    ctx.expect(!!dis.asked && dis.flag?.reroll?.old === 2, `Disadvantage, d20 2 and 14: the 2 is rerolled (${JSON.stringify(dis.flag?.reroll)})`);
 
     // Out of reach: 70 ft.
     await fresh();
     await place(cleric, -14, 0);
     await pause(1000);
     const far = await commandSave(cleric, { dice: [1], pick: () => null });
-    ctx.expect(!far.asked, `la Clerc à 70 ft : pas de question (${far.asked?.title ?? "aucune"})`);
+    ctx.expect(!far.asked, `the Clerc at 70 ft: no question (${far.asked?.title ?? "none"})`);
     await place(cleric, 3, 0);
     await pause(1000);
 
     // The Fighter does not see her (Blinded).
     await fresh();
     const blind = await commandSave(cleric, { dice: [1], pick: () => null, blind: true });
-    ctx.expect(!blind.asked, `le Guerrier Aveuglé ne la voit pas : pas de question (${blind.asked?.title ?? "aucune"})`);
+    ctx.expect(!blind.asked, `the Aveuglé Guerrier does not see the Clerc: no question (${blind.asked?.title ?? "none"})`);
     await ctx.call("set-status", { tokenId: fighter.id, statusId: "blinded", active: false });
 
     // The Fighter is Incapacitated: no Reaction, no question.
@@ -292,13 +296,13 @@ export default {
     await fresh();
     await pause(500);
     const foe = await commandSave(bandit, { dice: [1], pick: () => null });
-    ctx.expect(!foe.asked, `un ennemi rate sa sauvegarde : pas de question (${foe.asked?.title ?? "aucune"})`);
+    ctx.expect(!foe.asked, `an enemy fails its save: no question (${foe.asked?.title ?? "none"})`);
     await ctx.removeEffectsFrom(bandit, "command").catch(() => {});
 
     // The Fighter's own failed save: Shared Resilience is not offered (only Indomitable's own reroll, if anything).
     await fresh();
     const own = await commandSave(fighter, { dice: [1], re: /./, pick: refuse });
-    ctx.expect(!SHARED.test(own.asked?.title ?? "") && !SHARED.test(own.asked?.text ?? ""), `sa propre sauvegarde ratée : pas de Résilience partagée (${own.asked?.title ?? "aucune question"})`);
+    ctx.expect(!SHARED.test(own.asked?.title ?? "") && !SHARED.test(own.asked?.text ?? ""), `own failed save: no Résilience partagée (${own.asked?.title ?? "no question"})`);
 
     // ---- Shared Resilience on a Concentration save ------------------------------------------------------------------------------
     const BLESS = "Compendium.dnd-players-handbook.spells.Item.phbsplBless00000";
@@ -315,7 +319,7 @@ export default {
       await fresh();
       await endConcentration(target);
       await ctx.engine("concentrate", { tokenId: target.id, itemId });
-      await pause(1500);
+      await ctx.until(`${target.name} concentrates`, () => concentrating(target));
       await ctx.setHp(target, 200);
       const since = await ctx.lastMessageId();
       const known = await openDialogs(ctx);
@@ -344,6 +348,6 @@ export default {
     await clean();
 
     const errors = await ctx.clientErrors();
-    ctx.expect(!errors.length, `aucune erreur dans la console du MJ${errors.length ? ` — ${errors.map(e => e.message ?? e.text).join(" | ").slice(0, 300)}` : ""}`);
+    ctx.expect(!errors.length, `no error in the GM console${errors.length ? ` — ${errors.map(e => e.message ?? e.text).join(" | ").slice(0, 300)}` : ""}`);
   }
 };

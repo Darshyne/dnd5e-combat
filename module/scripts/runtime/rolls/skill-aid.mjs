@@ -1,12 +1,14 @@
 /**
- * §113 : une aide demandée pour un test de compétence ou d'outil (à la manière de BG3) — la demande part au joueur de l'aidant
- * (requête `user.query` du cœur ; à défaut le MJ actif), qui accepte ou refuse :
- *  - Assistance : l'aidant lance VRAIMENT le sort sur le testeur (sa concentration, l'effet de la compétence choisi d'avance,
- *    sans la question des 18 effets) ; l'effet natif ajoute le 1d4, à ce test et aux suivants tant que le sort dure ;
- *  - Inspiration bardique : le barde utilise pour de bon son Inspiration sur le testeur (une utilisation, l'effet « Inspiré ») ; le
- *    dé se lance après le test, s'il est raté (runtime/rolls/roll-bonus.mjs) ;
- *  - Soutien : rien n'est lancé, le test a l'Avantage (l'interface le pose dans la fenêtre du jet) et une carte le dit.
- * Celui qui demande et possède déjà l'aidant (le même joueur, ou le MJ sans joueur connecté) n'est pas questionné.
+ * §113: an aid requested for a skill or tool check (BG3 style) — the request goes to the helper's player
+ * (`user.query` request of the core; failing that the active GM), who accepts or refuses:
+ *  - Guidance: the helper REALLY casts the spell on the one who checks (its concentration, the skill's effect chosen in advance,
+ *    without the question of the 18 effects); the native effect adds the 1d4, to this check and to the following ones as long as
+ *    the spell lasts;
+ *  - Bardic Inspiration: the bard uses its Inspiration for real on the one who checks (one use, the "Inspired" effect); the
+ *    die is rolled after the check, if it is failed (runtime/rolls/roll-bonus.mjs);
+ *  - Help: nothing is rolled, the check has Advantage (the interface sets it in the roll window) and a card says so.
+ * A cast that does not happen (cancelled, lost to a failure chance, countered) gives nothing: the help reads refused.
+ * The one who asks and already owns the helper (the same player, or the GM without a connected player) is not asked.
  */
 
 import { MODULE_ID } from "../../constants.mjs";
@@ -17,25 +19,56 @@ import { queryPlayer, waitLabel } from "../../adapter/table/player-wait.mjs";
 import { guidanceSpellOf, guidanceEffectFor } from "../../adapter/rolls/skill-aid.mjs";
 import { inspirationSourceOf, usesLeftFor } from "../../adapter/characters/inspiration.mjs";
 import { castOnTargets } from "../engine/actions.mjs";
+import { useLeft } from "../engine/suspended-uses.mjs";
 import { windowHelpsCheck } from "../engine/reactions.mjs";
 import { log, loc, say, locEsc, tokenOfActor } from "../shared.mjs";
 
 export const SKILL_AID_QUERY = `${MODULE_ID}.skillAid`;
 
-/** Un test libre n'est pas un combat : on laisse à l'aidant le temps de lire. */
+/** A free check is not a combat: the helper is given time to read. */
 const answerSeconds = () => Math.max(20, combatWindowSeconds());
 
-/** Le nom du test : la compétence ou l'outil. */
-export function testLabel({ skill=null, tool=null }) {
+/** The name of the check: the skill or the tool. */
+function testLabel({ skill=null, tool=null, search=false }) {
+  if ( search ) return loc("FouilleDe.Nom");   // VIS-180: a search names no skill
   if ( skill ) return game.i18n.localize(CONFIG.DND5E.skills?.[skill]?.label ?? skill);
   return globalThis.dnd5e?.documents?.Trait?.keyLabel?.(tool, { trait: "tool" }) ?? tool ?? "";
 }
 
-/** L'aide, sur le client qui possède l'aidant. Rend true si elle est donnée. */
-async function perform({ kind, helper, tester, skill, tool }) {
+/** Casts on the tester; false (and nothing given) when the cast does not happen. A cast suspended by a gate is awaited. */
+async function castAid(actor, activity, usage, target) {
+  const left = await useLeft(activity.uuid, () => castOnTargets(activity, usage, [target.uuid]));
+  if ( !left ) log(`check aid: ${actor.name}'s ${activity.item?.name} did not go off, ${target.name} gets nothing`);
+  return left;
+}
+
+/**
+ * VIS-181: Guidance for a search. The spell is cast (its concentration replaces the one the caster cannot keep) but leaves neither effect nor
+ * concentration: its die counts for this search alone, and its running effect would name a skill.
+ */
+async function castForSearch(actor, target) {
+  const activity = guidanceSpellOf(actor)?.system.activities?.contents[0];
+  if ( !activity ) return false;
+  const replaced = replacedConcentration(actor);
+  const usage = [{ [MODULE_ID]: { confirmed: true }, concentration: { begin: false } }, { configure: false }, { create: false }];
+  if ( !(await castAid(actor, activity, usage, target)) ) return false;
+  if ( replaced ) await actor.endConcentration(replaced.id);
+  log(`guidance: ${actor.name} for the search of ${target.name}`);
+  return true;
+}
+
+/** The concentration that casting one more spell would end, or null. §494: only once the creature holds as many as its limit. */
+function replacedConcentration(actor) {
+  const held = Array.from(actor.concentration?.effects ?? []);
+  return replacesConcentration(held.length, actor.system?.attributes?.concentration?.limit) ? held[0] : null;
+}
+
+/** The help, on the client that owns the helper. Returns true if it is given. */
+async function perform({ kind, helper, tester, skill, tool, search=false }) {
   const actor = await fromUuid(helper);
   const target = await fromUuid(tester);
   if ( !actor || !target?.actor ) return false;
+  if ( search ) return castForSearch(actor, target);
   const what = testLabel({ skill, tool });
   if ( kind === "help" ) {
     // The helper's token rides on the card: the GM reads it (runtime/attack/help.mjs) to offer the swap of places some features allow with the Help.
@@ -51,7 +84,7 @@ async function perform({ kind, helper, tester, skill, tool }) {
       ui.notifications.warn(loc("AideTest.SansInspiration", { name: actor.name }));
       return false;
     }
-    await castOnTargets(source.activity, [{ [MODULE_ID]: { confirmed: true } }, { configure: false }, {}], [target.uuid]);
+    if ( !(await castAid(actor, source.activity, [{ [MODULE_ID]: { confirmed: true } }, { configure: false }, {}], target)) ) return false;
     log(`Bardic Inspiration: ${actor.name} inspires ${target.name} (${what})`);
     return true;
   }
@@ -61,28 +94,28 @@ async function perform({ kind, helper, tester, skill, tool }) {
     ui.notifications.warn(loc("AideTest.SansSort", { name: actor.name }));
     return false;
   }
-  await castOnTargets(found.activity, [{ [MODULE_ID]: { choice: found.effectId, confirmed: true } }, { configure: false }, {}], [target.uuid]);
+  const usage = [{ [MODULE_ID]: { choice: found.effectId, confirmed: true } }, { configure: false }, {}];
+  if ( !(await castAid(actor, found.activity, usage, target)) ) return false;
   log(`guidance: ${actor.name} casts ${spell.name} on ${target.name} (${what})`);
   return true;
 }
 
 /**
- * Côté de l'aidant : la question, puis l'aide. « Non » au bout du délai.
+ * Helper side: the question, then the help. "No" at the end of the delay.
  * @param {{kind: "guidance"|"inspiration"|"help", helper: string, tester: string, skill: string|null, tool: string|null}} payload
- *   `helper` : uuid de l'acteur qui aide ; `tester` : uuid du token qui fait le test.
+ *   `helper`: uuid of the actor who helps; `tester`: uuid of the token making the check.
  */
 export async function handleSkillAidQuery(payload) {
   const actor = await fromUuid(payload.helper);
   const target = await fromUuid(payload.tester);
   if ( !actor || !target ) return false;
   const what = testLabel(payload);
-  // Lancer Assistance met fin à la concentration en cours (dnd5e la remplace sans fenêtre) : on le dit. §494 : seulement si la créature
-  // en tient déjà autant que sa limite (plusieurs concentrations à la fois : rien ne tombe en dessous).
-  const held = Array.from(actor.concentration?.effects ?? []);
-  const current = ((payload.kind === "guidance") && replacesConcentration(held.length, actor.system?.attributes?.concentration?.limit)) ? held[0] : null;
+  // Casting Guidance ends the Concentration in progress (dnd5e replaces it without a window): we say so. §494: only if the
+  // creature already holds as many as its limit (several Concentrations at once: nothing drops below it).
+  const current = (payload.kind === "guidance") ? replacedConcentration(actor) : null;
   const source = payload.kind === "inspiration" ? inspirationSourceOf(actor) : null;
   const ask = { guidance: "DemandeAssistance", inspiration: "DemandeInspiration", help: "DemandeSoutien" }[payload.kind];
-  const lines = [loc(`AideTest.${ask}`, { name: target.name, test: what, formula: source?.formula ?? "",
+  const lines = [payload.search ? loc("FouilleDe.DemandeAssistance", { name: target.name }) : loc(`AideTest.${ask}`, { name: target.name, test: what, formula: source?.formula ?? "",
     left: source ? usesLeftFor(source.activity) : 0 })];
   if ( current ) lines.push(loc("AideTest.FinConcentration", { effect: current.name }));
   const answer = await timedWait({
@@ -92,20 +125,22 @@ export async function handleSkillAidQuery(payload) {
       { action: "yes", label: loc("AideTest.Accepter"), icon: "fa-solid fa-hand-holding-heart", default: true },
       { action: "no", label: loc("AideTest.Refuser"), icon: "fa-solid fa-xmark" }
     ]
-  }, { fallback: "no", seconds: windowsUnlimited() ? null : answerSeconds(), awaiting: { actor, kind: "choice" } });   // §290 : sans délai, le MJ force
+  }, { fallback: "no", seconds: windowsUnlimited() ? null : answerSeconds(), awaiting: { actor, kind: "choice" } });   // §290: no delay, the GM forces
   if ( answer !== "yes" ) return false;
   return perform(payload);
 }
 
 /**
- * Sur le client du testeur : demande l'aide à qui joue l'aidant. Rend true si elle est donnée (l'Assistance est alors lancée ;
- * son effet arrive un peu après, par la résolution du MJ actif).
- * @param {{kind: "guidance"|"inspiration"|"help", helper: Actor, tester: TokenDocument, skill?: string|null, tool?: string|null}} request
+ * On the tester's client: asks for help from whoever plays the helper. Returns true if it is given (Guidance is then
+ * cast; its effect arrives a little later, through the active GM's resolution).
+ * @param {{kind: "guidance"|"inspiration"|"help", helper: Actor, tester: TokenDocument,
+ *   skill?: string|null, tool?: string|null, search?: boolean, agreed?: boolean}} request  `search`: for a search
+ *   (Guidance only), no skill named; `agreed`: the helper's player already chose it.
  */
-export async function requestSkillAid({ kind, helper, tester, skill=null, tool=null }) {
-  const payload = { kind, helper: helper.uuid, tester: tester.uuid, skill, tool };
+export async function requestSkillAid({ kind, helper, tester, skill=null, tool=null, search=false, agreed=false }) {
+  const payload = { kind, helper: helper.uuid, tester: tester.uuid, skill, tool, ...(search ? { search } : {}) };
   const userId = rollerFor(helper);
-  if ( (userId === game.user.id) || (!userId && helper.isOwner) ) return perform(payload);
+  if ( (agreed && helper.isOwner) || (userId === game.user.id) || (!userId && helper.isOwner) ) return perform(payload);
   const user = userId ? game.users.get(userId) : game.users.activeGM;
   if ( !user ) {
     ui.notifications.warn(loc("AideTest.Personne", { name: helper.name }));
@@ -122,5 +157,5 @@ export async function requestSkillAid({ kind, helper, tester, skill=null, tool=n
 }
 
 export function registerSkillAid() {
-  CONFIG.queries[SKILL_AID_QUERY] = handleSkillAidQuery;   // sur tous les clients : c'est le joueur de l'aidant qui répond
+  CONFIG.queries[SKILL_AID_QUERY] = handleSkillAidQuery;   // on every client: the helper's player is the one who answers
 }

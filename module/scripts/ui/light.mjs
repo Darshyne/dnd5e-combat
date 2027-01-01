@@ -1,28 +1,33 @@
 /**
- * §16.35 : le choix d'un sort de lumière qui invoque un objet (Lumière, Flamme éternelle) — « au sol » (l'objet est posé)
- * ou « sur moi » (le lanceur le tient et brille), et la couleur. L'interface demande ; runtime/vision/lights.mjs (`castLight`)
- * lance.
+ * §16.35: the choice of a light spell that summons an object (Light, Continual Flame) — "on the ground" (the object is placed)
+ * or "on me" (the caster holds it and shines), and the colour. The interface asks; runtime/vision/lights.mjs (`castLight`)
+ * casts.
  */
 
 import { summonedLightOf, lightsOfItem } from "../adapter/vision/lights.mjs";
+import { itemLightOf } from "../adapter/vision/carried-lights.mjs";
+import { lightFromChanges } from "../core/vision/light.mjs";
 import { loc, logQuiet } from "../runtime/shared.mjs";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
 /**
- * La fenêtre : « Au sol », « Sur moi », et « Éteindre » quand une lumière du sort brille déjà ; un sélecteur de couleur (la
- * couleur de l'objet par défaut).
+ * The window: "On the ground", "On me", and "Extinguish" when a light from the spell already shines; a color picker (the
+ * object's color by default).
  * @param {Activity} activity
- * @returns {Promise<{where: "ground"|"self"|"off", color: string|null}|null>}  null : on renonce.
+ * @returns {Promise<{where: "ground"|"self"|"off", color: string|null}|null>}  null: the user gives up.
  */
 export async function askLightChoice(activity) {
-  const light = await summonedLightOf(activity);
+  const own = itemLightOf(activity.item);
+  const light = own ? lightFromChanges(own.system.changes) : await summonedLightOf(activity);
   const initial = HEX.test(light.color ?? "") ? light.color : "#ffffff";
   const content = `<div class="form-group"><label>${loc("Lumiere.Couleur")}</label>
     <input type="color" name="color" value="${initial}"></div>`;
   const pick = where => (event, button) => {
     const color = button.form?.elements?.color?.value;
-    return { where, color: HEX.test(color ?? "") ? color : null };
+    // The light effect saved on the spell keeps its own colour, unless another one is picked.
+    const kept = own && (color?.toLowerCase() === initial.toLowerCase());
+    return { where, color: (HEX.test(color ?? "") && !kept) ? color : null };
   };
   const answer = await foundry.applications.api.DialogV2.wait({
     classes: ["das-themed"],

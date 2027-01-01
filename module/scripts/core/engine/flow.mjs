@@ -1,16 +1,16 @@
 /**
- * §418 : le « Déroulement » — comment le moteur s'y prend, à côté du niveau d'automatisation qui dit ce qu'il fait (§417). Les règles
- * pures de ses réglages. Pur : aucune dépendance à Foundry.
+ * §418: the "Flow" — how the engine goes about it, next to the automation level that says what it does (§417). The pure
+ * rules of its settings. Pure: no dependency on Foundry.
  */
 
-/** Réglage « Réactions ». `level` : selon le niveau d'automatisation — aujourd'hui « demander à chacun », dès que le niveau les juge. */
+/** "Reactions" setting. `level`: according to the automation level — today "ask everyone", as soon as the level judges them. */
 export const REACTION_MODES = Object.freeze(["level", "ask", "players", "off"]);
 
 /**
- * Le moteur propose-t-il cette réaction ? `ask` : à chacun (le joueur, ou le MJ pour ses créatures) ; `players` : seulement pour un
- * personnage de joueur — le MJ déclenche lui-même celles de ses créatures ; `off` : jamais, les réactions se jouent à la main.
+ * Does the engine offer this Reaction? `ask`: to everyone (the player, or the GM for their creatures); `players`: only for a
+ * player character — the GM triggers those of their creatures themselves; `off`: never, Reactions are played by hand.
  * @param {string} mode
- * @param {{playerOwned?: boolean}} [who]  L'acteur qui réagirait appartient-il à un joueur ?
+ * @param {{playerOwned?: boolean}} [who]  Does the actor that would react belong to a player?
  */
 export function offersReaction(mode, { playerOwned=false }={}) {
   const m = (!REACTION_MODES.includes(mode) || (mode === "level")) ? "ask" : mode;
@@ -20,34 +20,49 @@ export function offersReaction(mode, { playerOwned=false }={}) {
 }
 
 /**
- * Réglage « Dégâts » (§419). `level` : selon le niveau d'automatisation — aujourd'hui lancés et appliqués d'office, dès que le niveau
- * résout les actions.
+ * The damage setting (§419, `damageFlow`), read and written by the automatic roll table alone (spec `SETTINGS.md` §3). A mode says two
+ * things, each for the players' side and the GM's (« Npc » in the keys): the roll waits for a click (`click…`), the GM validates before
+ * the result is applied (`…Validate…`). No side named: both. `level`: nothing chosen — rolled and applied automatically.
  */
-export const DAMAGE_MODES = Object.freeze(["level", "auto", "click", "validate", "clickValidate", "clickPlayers", "clickPlayersValidate", "clickNpc", "clickNpcValidate"]);
+const BASES = ["auto", "click", "clickPlayers", "clickNpc"];
+const CHECKS = ["", "Validate", "ValidatePlayers", "ValidateNpc"];
+const named = (base, check) => !check ? base : (base === "auto") ? `v${check.slice(1)}` : `${base}${check}`;
+const MODES = new Map(BASES.flatMap(base => CHECKS.map(check => [named(base, check), {
+  click: { players: ["click", "clickPlayers"].includes(base), npc: ["click", "clickNpc"].includes(base) },
+  validate: { players: ["Validate", "ValidatePlayers"].includes(check), npc: ["Validate", "ValidateNpc"].includes(check) }
+}])));
+export const DAMAGE_MODES = Object.freeze(["level", ...MODES.keys()]);
+
+const NOTHING = { click: { players: false, npc: false }, validate: { players: false, npc: false } };
+
+/** What a mode asks for on each side (`level` or an unknown value: nothing). */
+export function readDamageMode(mode) {
+  const { click, validate } = MODES.get(mode) ?? NOTHING;
+  return { click: { ...click }, validate: { ...validate } };
+}
+
+/** The mode asking for this on each side. */
+export function damageModeOf({ click, validate }) {
+  const same = (a, b) => (a.players === !!b.players) && (a.npc === !!b.npc);
+  return [...MODES].find(([, m]) => same(m.click, click) && same(m.validate, validate))[0];
+}
 
 /**
- * Les deux gestes que le réglage peut demander autour d'un jet de dégâts ou de soins : `click` — l'auteur lance lui-même ses dés (une
- * fenêtre, un bouton) au lieu du jet enchaîné ; `validate` — le MJ confirme avant que le résultat ne soit appliqué.
- * §524 (issue #173) : `clickPlayers` / `clickPlayersValidate` — au clic seulement quand l'auteur est un joueur ; les créatures que joue le
- * MJ restent automatiques. La validation, elle, vaut pour tous.
+ * The two gestures the setting can ask for around a damage or healing roll: `click` — the author rolls their own dice (a
+ * window) instead of the chained roll; `validate` — the GM confirms before the result is applied. Each follows the side of the author.
  * @param {string} mode
- * @param {{playerAuthor?: boolean}} [who]  L'auteur de l'action est-il un joueur (pas un MJ) ?
+ * @param {{playerAuthor?: boolean}} [who]  Is the author of the roll a player (not a GM)?
  * @returns {{click: boolean, validate: boolean}}
  */
 export function damageSteps(mode, { playerAuthor=false }={}) {
-  const m = (!DAMAGE_MODES.includes(mode) || (mode === "level")) ? "auto" : mode;
-  const players = (m === "clickPlayers") || (m === "clickPlayersValidate");
-  const npc = (m === "clickNpc") || (m === "clickNpcValidate");   // #455: on click for the GM's creatures only
-  return {
-    click: (m === "click") || (m === "clickValidate") || (players && (playerAuthor === true)) || (npc && (playerAuthor !== true)),
-    validate: (m === "validate") || (m === "clickValidate") || (m === "clickPlayersValidate") || (m === "clickNpcValidate")
-  };
+  const side = (playerAuthor === true) ? "players" : "npc";
+  const { click, validate } = readDamageMode(mode);
+  return { click: click[side], validate: validate[side] };
 }
 
 /**
  * #173 (§556): dnd5e's damage dialog for a roll the engine makes on the author's client. "required" — the setting asks the author to
- * roll (`click`): the dialog shows, whatever the client's "Rolls without dialog"; "offered" — it shows only on a client that turned
- * "Rolls without dialog" off (ui/pointer-offers.mjs).
+ * roll (`click`): the dialog shows; "offered" — the roll goes without it (ui/pointer-offers.mjs).
  * @param {{click: boolean}} steps  `damageSteps(…)`.
  * @returns {"required"|"offered"}
  */

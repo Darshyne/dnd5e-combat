@@ -92,6 +92,11 @@ async function onPostUse(activity, usageConfig, results) {
 
 export function registerEnchant() {
   route("dnd5e.postUseActivity", onPostUse, { label: "enchantment: weapon not enchanted" });
+  // #520: a cantrip cast through the weapon deals its damage on the weapon's hit and on the later move, never at the use — the roll
+  // dnd5e chains to a `damage` activity (activity/damage.mjs, `_triggerSubsequentActions`) is withheld.
+  route("dnd5e.preUseActivity", (activity, usageConfig) => {
+    if ( castsWithOwnWeapon(activity) ) usageConfig.subsequentActions = false;
+  }, { label: "cast through the weapon: its damage rolled at the use" });
   // §16.45: the pact's enchantment, rewritten before its creation (chosen damage type, Charisma, name).
   route("dnd5e.preApplyEnchantment", (item, data) => {
     const rewrite = pactRewrites.get(item.uuid);

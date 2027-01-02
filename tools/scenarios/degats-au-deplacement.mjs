@@ -285,13 +285,17 @@ export default {
       await reset();
       const hp0 = await ctx.hp(target);
       const since = await ctx.lastMessageId();
-      await ctx.use({ tokenId: caster.id, itemId: castId, activityId: "dnd5eactivity000", consume: false, targetTokenIds: [target.id],
-        usageConfig: { [MODULE_ID]: { enchantItem: `Actor.${caster.actorId}.Item.${bladeId}` } } });
+      // The use as the sheet makes it: no weapon named, the target designated — the engine takes the one held melee weapon, and
+      // dnd5e's chained damage roll is left to it (the connector's `use` would switch it off itself).
+      await ctx.call("run-script", { waitMs: 20000, args: { caster: caster.id, item: castId, target: target.id }, code: `
+        canvas.tokens.get(args.target).setTarget(true, { releaseOthers: true });
+        const activity = canvas.tokens.get(args.caster).actor.items.get(args.item).system.activities.get("dnd5eactivity000");
+        activity.use({ consume: false, "${MODULE_ID}": { cost: "free" } }).catch(err => console.error("degats-au-deplacement | use", err));` });
       const carried = async () => ((await ctx.call("get-actor", { actorId: caster.actorId })).items ?? []).find(i => i._id === bladeId)?.effects?.length ?? 0;
       let on = 0;
       for ( const stop = Date.now() + 20000; !on && (Date.now() < stop); await pause(500) ) on = await carried();
       if ( !ctx.expect(on > 0, "the held weapon carries the cast") ) return;
-      await pause(2500);
+      await pause(5000);
       const rolled = (await ctx.messagesSince(since)).filter(m => m.type === "damage");
       ctx.expect(!rolled.length && ((await ctx.hp(target)) === hp0), `the cast rolls no damage and the target loses nothing (${rolled.length} damage card, HP ${hp0} → ${await ctx.hp(target)})`);
       ctx.expect((await marks()).length === 0, "no charge on the target before the attack");

@@ -46,6 +46,7 @@ import { TOMB_OF_ANNIHILATION } from "./tomb-of-annihilation.mjs";
 import { ARCANA_UNLEASHED } from "./arcana-unleashed.mjs";
 import { DUNGEON_MASTERS_GUIDE_SECOND_LOT } from "./dungeon-masters-guide-second-lot.mjs";
 import { PLAYERS_HANDBOOK_SECOND_LOT } from "./players-handbook-second-lot.mjs";
+import { WORLD_OF_WARCRAFT } from "./world-of-warcraft.mjs";
 import { MONSTERS } from "./monsters.mjs";
 import { ROGUE } from "./rogue.mjs";
 import { FIGHTER } from "./fighter.mjs";
@@ -107,7 +108,8 @@ export const ENTRY_TABLES = Object.freeze([
   PLAYERS_HANDBOOK_SECOND_LOT,
   RAVENLOFT_FEATURES,
   MONSTER_MANUAL_FEATURES,
-  FEY_STEP
+  FEY_STEP,
+  WORLD_OF_WARCRAFT
 ]);
 
 /**

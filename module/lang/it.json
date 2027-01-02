@@ -655,6 +655,7 @@
   "DND5ECOMBAT.Marque.Huile": "Coperto d'olio",
   "DND5ECOMBAT.Marque.Attache": "Agganciato (una creatura gli sta attaccata)",
   "DND5ECOMBAT.Marque.Immunite": "Immune (tiro salvezza superato)",
+  "DND5ECOMBAT.Marque.MagieDrainee": "Magia prosciugata (incantesimi e oggetti magici segnalati)",
   "DND5ECOMBAT.Marque.Designe": "Designato (gli attacchi contro di lui hanno vantaggio)",
   "DND5ECOMBAT.Huile.Enflammee": "L'olio che ricopre {name} prende fuoco: 5 danni da fuoco.",
   "DND5ECOMBAT.Amadou.Allumer": "Accendi: {item}",

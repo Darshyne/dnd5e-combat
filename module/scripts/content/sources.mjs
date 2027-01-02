@@ -31,6 +31,18 @@ export const SOURCE_IDENTIFIERS = Object.freeze({
   // either; the 2024 entries of those names cite activities the 2014 items do not have. Ids from the issue, not read on disk.
   tcoemerHarmHand0: "tce-hand-of-harm",
   tcoegloGloriousD: "tce-glorious-defense",
+  // Ten more of the same module (issue #518, second part). Seven carry no identifier; Slasher's is the 2024 feat's. Ids read in the
+  // pack of `dnd-tashas-cauldron` 4.1.1.
+  tcoemerHealingHa: "tce-hand-of-healing",
+  tcoemerPhysician: "tce-physicians-touch",
+  tcoemerUltimateM: "tce-hand-of-ultimate-mercy",
+  tcoecloClockwork: "tce-clockwork-cavalcade",
+  tcoeabeWarpingIm: "tce-warping-implosion",
+  tcoeabeRevelatio: "tce-revelation-in-flesh",
+  tcoestaCosmicOme: "tce-cosmic-omen",
+  tcoerogSteadyAim: "tce-steady-aim",
+  tcoeranNaturesVe: "tce-natures-veil",
+  tcoeFeatSlasher0: "tce-slasher",
   // §884: the Fey Step of the fey spirits, one mood per sheet (content/fey-step.mjs); the steeds keep "fey-step".
   "phbelsFumingFeyS.phbaoiFeyStep000": "fey-step-fuming",
   "phbelsMirthfulFe.phbaoiFeyStep000": "fey-step-mirthful",

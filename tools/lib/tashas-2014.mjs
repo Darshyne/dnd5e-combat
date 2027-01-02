@@ -34,6 +34,13 @@ const STAND_INS = {
   }
 };
 
+// Issue #518, second part: ten more namesakes. The scenario reads their identifier only: a name and a type are enough.
+for ( const [id, name] of [["tcoemerHealingHa", "Hand of Healing"], ["tcoemerPhysician", "Physician's Touch"], ["tcoemerUltimateM", "Hand of Ultimate Mercy"],
+  ["tcoecloClockwork", "Clockwork Cavalcade"], ["tcoeabeWarpingIm", "Warping Implosion"], ["tcoeabeRevelatio", "Revelation in Flesh"],
+  ["tcoestaCosmicOme", "Cosmic Omen"], ["tcoerogSteadyAim", "Steady Aim"], ["tcoeranNaturesVe", "Nature's Veil"], ["tcoeFeatSlasher0", "Slasher"]] ) {
+  STAND_INS[id] = { name, type: "feat", system: {} };
+}
+
 /** Is the premium module there? */
 export async function tashasPresent(ctx) {
   return !!(await ctx.call("run-script", { code: `return !!game.packs.get("dnd-tashas-cauldron.tcoe-character-options");` }))?.result;

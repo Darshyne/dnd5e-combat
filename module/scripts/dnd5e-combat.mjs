@@ -15,6 +15,7 @@ import { registerLeash } from "./runtime/summons/leash.mjs";
 import { registerDeath } from "./runtime/health/death.mjs";
 import { registerCoven } from "./runtime/monsters/coven.mjs";
 import { registerReduction } from "./runtime/damage/reduction.mjs";
+import { registerHalvedDamage } from "./runtime/damage/halved-damage.mjs";
 import { registerZones } from "./runtime/areas/zones.mjs";
 import { registerAltitude } from "./runtime/movement/altitude.mjs";
 import { registerFlyingStatus } from "./runtime/movement/flying-status.mjs";
@@ -499,6 +500,7 @@ Hooks.once("init", () => {
   gated(registerSpellWeapons);   // §554: spell weapons in the favorites, hook for neighbours (after concentration removes the traces)
   gated(registerStaleMarks);   // before anything is written on a summoned token
   gated(registerPilot);   // after concentration: the created item is first attached to it
+  gated(registerHalvedDamage);   // before every reader of dnd5e's damage calculation: they read what is really taken
   gated(registerReduction);   // before 0 HP: what the pool absorbs does not reach the creature
   gated(registerDeath);
   gated(registerCoven);   // after 0 HP: the second phase replaces the fall that registerDeath no longer applies (§19.5)

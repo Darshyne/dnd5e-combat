@@ -771,6 +771,9 @@
  *     onDamageTaken?: { types, effect }         the bearer that takes damage of one of these types receives this effect of the
  *                                               item, without Reaction or question ("Freeze", Aversion to Fire;
  *                                               core/damage/damage-traits.mjs)
+ *     halvesDamageWith?: { effect }             while a creature carries this effect of the item, the item's owner halves the damage it
+ *                                               takes (round down, after Resistances) and that creature takes the same amount
+ *                                               (the Cloaker's Attach; core/damage/halved-damage.mjs)
  *     reducesForcedMove?: { distance, units }   the bearer can take its Reaction to shorten by as much a move forced on it
  *                                               (push, pull) — Dwarven Plate; asked, never automatic
  *     castFromBearer?: { distance, units }      the caster's spell range is also measured from a creature carrying an effect

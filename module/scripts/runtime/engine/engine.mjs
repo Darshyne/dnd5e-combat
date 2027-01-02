@@ -12,6 +12,7 @@ import { MODULE_ID } from "../../constants.mjs";
 import { current, undoPlan, wantsDamageRoll, isCriticalHit, mixedCriticalTokens, pendingChoice, pendingAllocation, STEPS, creatureAutoSuccess }
   from "../../core/engine/action.mjs";
 import { isAutoCritical, autoFailSave, typeAutoSave } from "../../core/effects/conditions.mjs";
+import { withShares } from "../../core/damage/halved-damage.mjs";
 import { maximizeDice } from "../../core/health/max-dice.mjs";
 import { spellCastLevel } from "../../core/engine/usage.mjs";
 import { unaffectedBy } from "../../adapter/engine/eligibility.mjs";
@@ -27,6 +28,7 @@ import { ZONE_CHOICE_QUERY, handleZoneChoiceQuery, registerZoneChoiceSetting } f
 import { canJudgeCover, isCoverAvailable, conditionCoverOf } from "../../adapter/attack/cover.mjs";
 import { coverAcBonus } from "../../core/attack/cover.mjs";
 import { readUnitFactors } from "../../adapter/movement/units.mjs";
+import { sharesOf } from "../damage/halved-damage.mjs";
 import { createDispatcher } from "./dispatcher.mjs";
 import { canReactToHit } from "./reactions.mjs";
 import { enqueue } from "../queue.mjs";
@@ -415,7 +417,7 @@ export async function undo(message) {
   const resolution = resolutionOn(carrier);
   if ( resolution?.step !== STEPS.DONE ) return;
   const plan = undoPlan(resolution);
-  for ( const { actor, restore, failures } of plan.hp ) await restoreHp(actor, restore, { failures });
+  for ( const { actor, restore, failures } of withShares(plan.hp, sharesOf(carrier)) ) await restoreHp(actor, restore, { failures });
   await removeEffects(plan.effects);
   await dispatcher.send(carrier.id, { type: "undone" });
   log("resolution cancelled");

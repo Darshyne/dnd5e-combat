@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-1082 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
+1085 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
 tools/scenario.mjs <noms>`. **Scène** : vide = l'« Arène de test » ; sinon la scène que le scénario demande (sauté si elle manque).
 Les scénarios d'un sous-dossier ne font pas partie de la passe complète : `node tools/scenario.mjs tools/scenarios/<dossier>`. Les
 `balayage-*` ne se jouent que nommés. Choisir sans connaître les noms : `--grep <mot>`, `--section <§>`, `--scene <nom>` ; `--list` montre
@@ -934,6 +934,9 @@ la sélection sans rien jouer.
 | `scene-supprimee-vue` |  | §603 | deleted scene viewed by an absent player: world time changes throw nothing once the launcher drops it (Simple Timekeeping) |
 | `secours-roles` |  | §597 | a shipped rule reaches a home copy through its role fallbacks, the official item reads its ids |
 | `securite-requetes` |  | §471 | seulement ce qu'il a le droit de demander (§471) |
+| `self-area-shown-levels` | keep |  | the area shown, its frames and the area created agree from a balcony, GM and player |
+| `self-area-shown-player` | Arène des refus |  | an area on its user is shown first: given up it costs nothing, used it costs once |
+| `self-area-shown` | Arène des refus |  | an area on its user is shown first: given up it costs nothing, used it costs once |
 | `shield-every-hit-player` |  |  | the window, its verdict and its default (#452) |
 | `shield-every-hit` |  | §138 | Shield is offered on every hit, its button says whether the hit will miss (#452) |
 | `shillelagh-weapon-ability` |  |  | Topple's DC and Pole Strike follow the ability of a Shillelagh or pact weapon |

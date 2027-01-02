@@ -8,6 +8,7 @@
 
 import { MODULE_ID } from "../../constants.mjs";
 import { contentOf } from "../content/content.mjs";
+import { castsThroughOwnWeapon, castingWeapons, weaponChargeData } from "../../core/spells/weapon-cast.mjs";
 
 /** What this activity's enchantment targets ("weapon", "ownWeapon"), or null. */
 export function enchantTargetOf(activity) {
@@ -20,6 +21,28 @@ export function enchantableWeapons(activity, actor) {
     const errors = activity.canEnchant?.(item) ?? [];
     return { uuid: item.uuid, name: item.name, img: item.img, refusal: errors.length ? errors.map(e => e.message).join(" ") : null };
   });
+}
+
+/** #520: is this the damage activity of a cantrip cast through one attack with the caster's own weapon (core/spells/weapon-cast.mjs)? */
+export function castsWithOwnWeapon(activity) {
+  if ( (activity?.type !== "damage") || !activity.item ) return false;
+  return castsThroughOwnWeapon({ type: activity.type, entry: contentOf(activity.item).entry,
+    activityTypes: Array.from(activity.item.system?.activities ?? [], a => a.type) });
+}
+
+/** #520: the held melee weapons such a cast can be made with, as cards (ui/cards.mjs). */
+export function ownCastingWeapons(actor) {
+  const weapons = (actor?.items ?? []).filter(i => i.type === "weapon").map(item => ({ item, equipped: item.system?.equipped === true,
+    natural: item.system?.type?.value === "natural",
+    melee: Array.from(item.system?.activities ?? []).some(a => (a.type === "attack") && (a.attack?.type?.value !== "ranged")) }));
+  return castingWeapons(weapons).map(({ item }) => ({ uuid: item.uuid, name: item.name, img: item.img, refusal: null }));
+}
+
+/** #520: places the cast's bare enchantment on the weapon (active GM), which offers its attack and drops after it (`oneAttack`). */
+export async function chargeWeapon(activity, item, { message=null }={}) {
+  const [effect] = await item.createEmbeddedDocuments("ActiveEffect", [weaponChargeData({ name: activity.item.name, img: activity.item.img,
+    activityUuid: activity.uuid, messageUuid: message?.uuid ?? null })]);
+  return effect ?? null;
 }
 
 /** The item's pact rule (`pact`), or null. */

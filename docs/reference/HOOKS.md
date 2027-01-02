@@ -1121,6 +1121,7 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 31. ground item: area placed on use, copy kept
 32. light object: placed on cast _(stop)_
 33. light source: dnd5e consumption not skipped
+34. cast through the weapon: its damage rolled at the use
 
 ### `dnd5e.preUseLinkedSpell`
 

@@ -184,7 +184,7 @@ function onPreRollDamage(config, dialog, message) {
     // §594: `@scaling` is the step of the item that declares the part (a cantrip that enchanted the weapon: its step at the caster's
     // level), not the weapon's (always 0).
     const own = s.item ? fromUuidSync(s.item, { strict: false }) : null;
-    const ownScaling = (own && (own !== activity.item) && /@scaling/.test(s.formula)) ? own.getRollData?.()?.scaling : null;
+    const ownScaling = (own && (own !== activity.item) && /@scaling\b/.test(s.formula)) ? own.getRollData?.()?.scaling : null;
     try { s.formula = tidyDice(Roll.replaceFormulaData(s.formula, ownScaling ? { ...data, scaling: ownScaling } : data, { missing: "0" })); } catch(err) { logQuiet(err); }
   }
   // §594: a part that scales to no die at this level (« 0d8 » below the cantrip's first step) adds nothing.

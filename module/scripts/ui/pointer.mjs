@@ -35,11 +35,11 @@ import { castOnPicked } from "../runtime/areas/pick-targets.mjs";
 import { askPickTargets } from "./pick-targets.mjs";
 import { askWildForm } from "./wildshape.mjs";
 import { isWildShape } from "../adapter/characters/wildshape.mjs";
-import { enchantTargetOf } from "../adapter/spells/enchant.mjs";
+import { enchantTargetOf, castsWithOwnWeapon } from "../adapter/spells/enchant.mjs";
 import { tetherOfActivity, tetheredToken } from "../adapter/spells/tether.mjs";
 import { enchantWith, pactWith } from "../runtime/spells/enchant.mjs";
 import { askPact } from "./pact.mjs";
-import { askEnchantWeapon } from "./enchant.mjs";
+import { askEnchantWeapon, askCastingWeapon } from "./enchant.mjs";
 import { takeForm } from "../runtime/characters/wildshape.mjs";
 import { askSummonForm, askProfile } from "./summon-form.mjs";
 import { castWithForm, castWithProfile } from "../runtime/summons/summon-handover.mjs";
@@ -394,6 +394,17 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
     const usage = [usageConfig, dialogConfig, messageConfig];
     askPact(activity).then(choice => choice ? exclusive(() => pactWith(activity, usage, choice)) : null)
       .catch(err => console.error(`${MODULE_ID} | pact weapon`, err));
+    return false;
+  }
+  // #520: a cantrip cast through the caster's own weapon whose item has no `enchant` activity (Booming Blade of Tasha's module: damage
+  // activities only) — the held melee weapon is chosen, asked when there are several; the use resumes with it noted, and its attack
+  // is offered once the active GM has placed the cast on it (runtime/spells/enchant.mjs).
+  if ( castsWithOwnWeapon(activity) && !ours.enchantItem && !ours.confirmed && activity.actor?.isOwner ) {
+    closeSheetFor(activity);
+    stopTargeting();
+    const usage = [usageConfig, dialogConfig, messageConfig];
+    askCastingWeapon(activity).then(uuid => uuid ? exclusive(() => enchantWith(activity, usage, uuid)) : null)
+      .catch(err => console.error(`${MODULE_ID} | weapon of the cast`, err));
     return false;
   }
   if ( (enchantTargetOf(activity) === "weapon") && !ours.enchantItem && !ours.confirmed && canvas.ready && activity.actor?.isOwner ) {

@@ -35,6 +35,7 @@ import { contentOf, castItemOf, entryOfIdentifier, identifierOf, rangeUnitsOf } 
 import { sculptFor } from "../../core/characters/sculpt.mjs";
 import { declaredBasicsOf } from "../turn/basics.mjs";
 import { projectilesOf } from "../spells/projectiles.mjs";
+import { castsWithOwnWeapon } from "../spells/enchant.mjs";
 import { declarationsOfItem } from "./triggers.mjs";
 import { originItemOf } from "./facts.mjs";
 import { isSpellCast, spellLevelOf, spellSchoolOf } from "../items/scrolls.mjs";
@@ -485,6 +486,9 @@ function readPlan(message) {
       } };
     }
     case "damage":
+      // #520: the damage activity of a cantrip cast through the caster's own weapon (Booming Blade of Tasha's module) rolls nothing by
+      // itself: the weapon's attack is the cast, and the entry's declarations deal the spell's damage (core/spells/weapon-cast.mjs).
+      if ( castsWithOwnWeapon(activity) ) return null;
       // §89: a damage activity whose content removes the damage (`noDamage`: Feint) still applies its effects, like a utility.
       if ( !hasDamageParts(activity) ) {
         const effects = effectsOf(activity, () => "always");

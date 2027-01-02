@@ -13,7 +13,7 @@ export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
  * (token ids whose effects are read), `settings` (client settings of the engine for this cast), `settle` (ms waited before the
  * second reading). A step: `{ do, on, token, at, label }` — `do` is `submit` (dnd5e's use window), `close` (the window in front),
  * `escape`, `rightclick`, `pick` (left click on `token`), `click` (left click at `at`), `drag` (the caster's own token dragged to `at`, the core's way to end a planned movement), `button` (the button of an engine window
- * whose text matches `label`), `enter`; `on` is a pattern the open state must match before the step is played.
+ * whose text matches `label`), `enter`, `look` (what an area shown before its use draws and frames, in `out.look`); `on` is a pattern the open state must match before the step is played.
  */
 export const PROBE = String.raw`
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -250,6 +250,17 @@ for ( const step of args.steps ?? [] ) {
     await pause(400);
     view.dispatchEvent(mk("pointerup", to, { button: 0, buttons: 0 }));
     await pause(500);
+  } else if ( step.do === "look" ) {
+    // An area shown before the use is paid: the pointer passes over it (it must not follow), then what is drawn and framed, and what is already spent.
+    const drawn = () => { const d = canvas.regions._placementContext?.preview?.document; return d ? JSON.stringify(d.toObject().shapes) : null; };
+    const first = drawn();
+    await hoverAt(step.at ?? { x: tok.center.x + (4 * canvas.grid.size), y: tok.center.y + (3 * canvas.grid.size) });
+    await pause(step.hold ?? 300);
+    const region = canvas.regions._placementContext?.preview?.document ?? null;
+    const shape = region?.toObject().shapes[0] ?? null;
+    const frames = (await import("/modules/dnd5e-combat/scripts/ui/area-aim-frames.mjs")).aimFramesNow();
+    out.look = { shape: shape ? { type: shape.type, radius: shape.radius, x: shape.base?.x ?? shape.x, y: shape.base?.y ?? shape.y } : null, still: !!first && (first === drawn()),
+      polygons: region?.polygons.length ?? 0, levels: region ? [...region.levels] : [], lit: frames ? [...frames.lit].sort() : null, during: snapshot() };
   } else if ( step.do === "rest" ) {
     // The pointer rests on a spot: does the dynamic stack unfold a pile there (ui/stack-unfold.mjs)?
     await hoverAt(step.token ? canvas.tokens.get(step.token).center : step.at);

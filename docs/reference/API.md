@@ -21,7 +21,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.path` | `(token, { cells=null, level=null, target=null, reachCells=1, seeing=false }={}, { maxCost=null, extra=0 }={})` | `runtime/engine/actions.mjs` | §179: a path without walking it — toward cells (`cells`, `level`) or a target (`target`, `reachCells`, `seeing`). `maxCost`: the cost ceiling to test (default: what remains to the token this turn, Infinity out of combat… |
 | `api.reason` | _valeur_ |  |  |
 | `api.routes` | `()` | `runtime/router.mjs` | Who listens to what, in which order: for inspection (`api.routes()`). |
-| `api.save` | `(actor, { ability, dc, advantage=false, disadvantage=false, flavor=null }={})` | `runtime/turn/neighbours.mjs` | §180: a saving throw requested of a creature outside a resolution (a neighbor: an NPC's morale check), rolled without a window, visible in chat like the saving throws of NPCs that the engine rolls. Returns `{ total, d20… |
+| `api.save` | `(actor, { ability, dc, advantage=false, disadvantage=false, flavor=null }={})` | `runtime/turn/neighbours.mjs` | §180: a saving throw requested of a creature outside a resolution (a neighbor: an NPC's morale check), rolled like the saving throws of NPCs that the engine rolls and visible in chat: without a window, or in the GM's ro… |
 | `api.skippedRoutes` | `()` | `runtime/router.mjs` | The registrations set aside by `withoutRoutes`: `[{ hook, label, feature }]`. |
 | `api.stopWalks` | `()` | `adapter/movement/movement.mjs` | §102: `api.stopWalks` — stops every engine walk this client started, asked by a neighbour module: the player did not ask for it, and is told what it cost them (ATK-202). Returns nothing. |
 | `api.unitFactors` | _valeur_ |  |  |

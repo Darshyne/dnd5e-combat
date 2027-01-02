@@ -14,7 +14,7 @@ const AT_WILL = "WZKWEXqZd2n1GnEF";
 describe("Tasha's module: data fixes", () => {
   it("every list of fixes is valid, and reaches the shipped content", () => {
     const fixed = Object.entries(TASHAS).filter(([, entry]) => entry.dataFixes);
-    expect(fixed.length).toBe(7);
+    expect(fixed.length).toBe(9);
     for ( const [id, entry] of fixed ) {
       expect(validateDataFixes(entry.dataFixes), id).toEqual([]);
       expect(CONTENT[id].dataFixes, id).toEqual(entry.dataFixes);

@@ -3,7 +3,8 @@
  * two features of the Player's Handbook (2024). The Core tells them apart by their compendium source (`tce-hand-of-harm`,
  * `tce-glorious-defense`). Arène de test: Guerrier, Magicien, Bandit. The module's items when it is installed, stand-ins otherwise
  * (tools/lib/tashas-2014.mjs); the monk and the paladin are the Handbook's, lent for the run.
- *  1. the two items read as their own identifiers; the contrary: a copy without a compendium source keeps the 2024 one, as before;
+ *  1. the two items, and the ten of the issue's second part, read as their own identifiers; the contrary: a copy without a compendium
+ *     source keeps the 2024 one, as before;
  *  2. Hand of Harm: an Unarmed Strike that hits offers it (one Focus Point, necrotic damage), not twice in the turn; the contraries: a weapon's
  *     hit does not offer it, and declined it costs nothing;
  *  3. Glorious Defense: a hit on the exact Armor Class becomes a miss and one use is spent, on the bearer and on an ally within 10 feet; the
@@ -38,7 +39,13 @@ export default {
     for ( const t of [fighter, mage] ) await full(t);
 
     await part(ctx, "Identifiers", async () => {
-      for ( const [id, own, modern] of [["tcoemerHarmHand0", "tce-hand-of-harm", "hand-of-harm"], ["tcoegloGloriousD", "tce-glorious-defense", "glorious-defense"]] ) {
+      for ( const [id, own, modern] of [["tcoemerHarmHand0", "tce-hand-of-harm", "hand-of-harm"], ["tcoegloGloriousD", "tce-glorious-defense", "glorious-defense"],
+        // Second part of the issue: ten more, read the same way.
+        ["tcoemerHealingHa", "tce-hand-of-healing", "hand-of-healing"], ["tcoemerPhysician", "tce-physicians-touch", "physicians-touch"],
+        ["tcoemerUltimateM", "tce-hand-of-ultimate-mercy", "hand-of-ultimate-mercy"], ["tcoecloClockwork", "tce-clockwork-cavalcade", "clockwork-cavalcade"],
+        ["tcoeabeWarpingIm", "tce-warping-implosion", "warping-implosion"], ["tcoeabeRevelatio", "tce-revelation-in-flesh", "revelation-in-flesh"],
+        ["tcoestaCosmicOme", "tce-cosmic-omen", "cosmic-omen"], ["tcoerogSteadyAim", "tce-steady-aim", "steady-aim"],
+        ["tcoeranNaturesVe", "tce-natures-veil", "natures-veil"], ["tcoeFeatSlasher0", "tce-slasher", "slasher"]] ) {
         const item = await lendTashas(ctx, fighter, id), copy = await lendCopy(ctx, fighter, id);
         const seen = [nameOf(await read(fighter, item)), nameOf(await read(fighter, copy))];
         ctx.expect(seen[0] === own, `the 2014 item reads as ${own} (${seen[0]})`);

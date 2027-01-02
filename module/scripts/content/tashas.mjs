@@ -105,6 +105,67 @@ export const TASHAS = Object.freeze({
     ]
   },
 
+  /* Ten more 2014 namesakes (issue #518, second part), told apart the same way. Each 2024 entry names activities or effects the 2014
+     item does not have; these name the 2014 ones, read in `tcoe-character-options` of `dnd-tashas-cauldron` 4.1.1, and follow the 2014
+     rule where the two printings differ. PARTIEL until played on the bench: on the contributor's world, see the pull request for what was
+     played. Left as they are, on purpose: Bastion of Law (its 2014 data already gives the 30 feet the 2024 entry adds), Interception and
+     Primal Companion (the 2014 items have no activity to offer or to command), Psionic Power (the pool of two subclasses whose powers are
+     items of their own). */
+
+  // Hand of Healing (Way of Mercy 3): a creature the monk touches; "self" in the data.
+  // PARTIEL: the condition Physician's Touch lets it end (level 6) and its free use within Flurry of Blows are left to the table.
+  "tce-hand-of-healing": { ranges: { oNjqo48BsqLuKOqC: { value: 5, units: "ft" } } },
+  // Physician's Touch (Way of Mercy 6): the item's activity is the Hand of Harm part, the Poisoned condition lasts to the end of the monk's
+  // next turn (the data: one turn, ended at the start of the bearer's); touch, "self" in the data.
+  "tce-physicians-touch": { ranges: { KgJ2pGMUI0SKzTjI: { value: 5, units: "ft" } }, effectEnds: { kxAAgx3bNpb9ecqg: "casterTurnEnd" } },
+  // Hand of Ultimate Mercy (Way of Mercy 17): the same rule as the 2024 one (back to life, the five conditions ended); it costs 5 ki
+  // points, the data takes 1.
+  "tce-hand-of-ultimate-mercy": {
+    curesAll: ["dead", "blinded", "deafened", "paralyzed", "poisoned", "stunned"],
+    dataFixes: [{ path: "system.activities.vELdrGKeAA4UI9iE.consumption.targets",
+      from: [{ type: "itemUses", value: "1", target: "Compendium.dnd5e.classfeatures.Item.10b6z2W1txNkrGP7" }],
+      value: [{ type: "itemUses", value: "5", target: "Compendium.dnd5e.classfeatures.Item.10b6z2W1txNkrGP7" }] }]
+  },
+  // Clockwork Cavalcade (Clockwork Soul 18): the same rule as the 2024 one, 100 Hit Points divided among creatures chosen in the Cube.
+  "tce-clockwork-cavalcade": {
+    pickTargets: { activities: ["5m4wEvyzxq2WsPDc", "ngeoeLSJ6NECIPdT"], radius: 30, units: "ft", self: true, check: "allies" },
+    healPool: { activities: ["5m4wEvyzxq2WsPDc", "ngeoeLSJ6NECIPdT"], choose: true }
+  },
+  // Warping Implosion (Aberrant Mind 18): the same rule as the 2024 one. The 2014 data already carries the action and the use.
+  "tce-warping-implosion": {
+    teleport: { activity: "4IrRqlJGqTBU21hY", distance: 120, units: "ft", area: "left" },
+    triggers: [{ on: "failedSave", if: { "activity.id": "4IrRqlJGqTBU21hY" }, do: [{ type: "move", mode: "pull", distance: 30, units: "ft", toward: "area" }] }]
+  },
+  // Revelation in Flesh (Aberrant Mind 14): a flying speed as high as the walking speed; the data's Flying effect carries no change.
+  // PARTIEL: the swimming speed (twice the walking speed) and the sight of invisible creatures are left to the table.
+  "tce-revelation-in-flesh": { effectChanges: { m0d0L4SFPSGME5AA: [{ key: "system.attributes.movement.fly", type: "upgrade", value: "@walk" }] } },
+  // Cosmic Omen (Circle of Stars 6): the same rule as the 2024 one; the 2014 item has one activity for both omens, and its data spends no
+  // use (a number of times equal to the proficiency bonus). PARTIEL, as the 2024 entry: saving throws and ability checks are left to the player.
+  "tce-cosmic-omen": {
+    triggers: [
+      { on: "enemyAttacks", if: { "source.nearSelf": { distance: 30, units: "ft" }, "self.seesSource": true },
+        do: [{ type: "use", activity: "PyO9oVSAfunorP8B" }, { type: "penalty", formula: "1d6" }] },
+      { on: "allyAttacks", if: { "source.nearSelf": { distance: 30, units: "ft" }, "self.seesSource": true },
+        do: [{ type: "use", activity: "PyO9oVSAfunorP8B" }, { type: "bonus", formula: "1d6" }] }
+    ],
+    dataFixes: [{ path: "system.activities.PyO9oVSAfunorP8B.consumption.targets", from: [], value: [{ type: "itemUses", value: "1" }] }]
+  },
+  // Steady Aim (Rogue 3, optional): the same rule as the 2024 one. The 2014 item applies an effect of its own, which carries the
+  // Advantage: no trace is needed.
+  "tce-steady-aim": {
+    usageLimits: { Mk1YukkTELvELr1e: { unmoved: true } },
+    holdsStill: true,
+    triggers: [
+      { on: "preAttackRoll", via: "effect", if: { "source.hasEffect": "tce-steady-aim" }, do: [{ type: "advantage" }, { type: "consume", side: "source" }] },
+      { on: "endOfTurn", via: "effect", do: [{ type: "remove", currentTurn: true }] }
+    ]
+  },
+  // Nature's Veil (Ranger 10, optional): Invisible up to the start of the ranger's next turn; the 2024 one lasts until the end of that turn.
+  "tce-natures-veil": { effectEnds: { Vj8Gay17nvrQmE7I: "casterTurnStart" } },
+  // Slasher: the same rule as the 2024 feat, on the 2014 item's own effect.
+  "tce-slasher": { hitRider: { effect: "a61zLBFmFr4h8D6O", damageType: "slashing", oncePerTurn: true },
+    effectEnds: { a61zLBFmFr4h8D6O: "casterTurnStart" }, critMark: { damageType: "slashing", side: "by" } },
+
   /* Data fixes: spells */
 
   // Duration: 6 hours (10 minutes is the casting time).

@@ -33,12 +33,13 @@ function wrathOf(actor) {
   return null;
 }
 
-async function onDamaged(actor, changes) {
+async function onDamaged(actor, changes, at=Date.now()) {
   if ( !(changes?.total < 0) || !actor ) return;
   const found = wrathOf(actor);
   if ( !found ) return;
   const noted = actor.getFlag(MODULE_ID, "damagedBy");
-  const fresh = !!noted?.uuid && ((Date.now() - (noted.at ?? 0)) <= FRESH_MS);
+  // #529: judged at the moment of the wound (`at`), not when its turn comes in the queue: the save of an earlier wound may wait in its roll window.
+  const fresh = !!noted?.uuid && ((at - (noted.at ?? 0)) <= FRESH_MS);
   const damager = fresh ? fromUuidSync(noted.uuid, { strict: false }) : null;
   const token = tokenOf(actor);
   const inCombat = !!game.combat?.started && !!game.combat.combatants.find(c => c.actor === actor);
@@ -76,8 +77,10 @@ async function onTurn(combat, prior, current) {
 }
 
 export function registerWrath() {
-  route("dnd5e.damageActor", (actor, changes) => enqueue(`wrath:${actor?.uuid}`, () => onDamaged(actor, changes)),
-    { executor: true, label: "cursed weapon: wrath save not rolled" });
+  route("dnd5e.damageActor", (actor, changes) => {
+    const at = Date.now();
+    return enqueue(`wrath:${actor?.uuid}`, () => onDamaged(actor, changes, at));
+  }, { executor: true, label: "cursed weapon: wrath save not rolled" });
   route("combatTurnChange", (combat, prior, current) => enqueue("wrath:turn", () => onTurn(combat, prior, current)),
     { executor: true, label: "cursed weapon: wrath not ended" });
 }

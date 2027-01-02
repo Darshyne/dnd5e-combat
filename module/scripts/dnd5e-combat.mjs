@@ -317,7 +317,7 @@ import { registerConnectionTest, openConnectionTest } from "./ui/connection-test
  *   actions it lacks ("on demand" and "in combat" modes).
  * §180: `flee(token, from, { extra, dryRun })` → `{ moved, from, to, reason? }` — move away from a threat as far as the
  *   turn's movement allows (plus `extra`), or only test it (`dryRun`); `save(actor, { ability, dc, advantage,
- *   disadvantage, flavor })` → `{ total, d20, dc, success }` — a save outside resolution, without a window; `drop(token)` →
+ *   disadvantage, flavor })` → `{ total, d20, dc, success }` — a save outside resolution (#529: in the GM's roll window when the table leaves them their saves); `drop(token)` →
  *   `{ items, pile, kept }` — drop what one holds (like the "Drop" order).
  * `vision.canSee(observer, target)` (§178): does the observer see the target, by the engine's vision rules (light, walls,
  *   Darkvision, fog and Darkness, Invisible — so a successful Stealth —, Blinded)? `true` / `false`, or `null` when it

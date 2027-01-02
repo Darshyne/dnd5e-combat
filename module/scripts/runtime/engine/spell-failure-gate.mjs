@@ -7,6 +7,7 @@
 import { identifierOf, contentOf } from "../../adapter/content/content.mjs";
 import { originActorOf, borneItemOf } from "../../adapter/engine/facts.mjs";
 import { failureFor, savesToCast, spellFailed } from "../../core/spells/spell-failure.mjs";
+import { rollSaveHere } from "./auto-roll.mjs";
 import { log, loc, say, locEsc, notice, waitForDice } from "../shared.mjs";
 
 /** A chat card that says what the gate decided (read by the scenarios: flag `gate`). */
@@ -42,11 +43,11 @@ export function failureAgainst(activity, actor) {
 
 /**
  * Arcana family 3 (`spellFailure.save`, Power Word Pain): the caster's saving throw to cast, shown and awaited; true if the spell goes
- * through. Failed: the spell is lost before anything is spent (the slot is kept).
+ * through. Failed: the spell is lost before anything is spent (the slot is kept). `alone`: never in a roll window (`rollSaveHere`).
  */
-async function passSaveToCast(activity, origin, rule) {
-  const rolls = await origin.actor.rollSavingThrow({ ability: rule.save, target: rule.dc }, { configure: false },
-    { data: { flavor: loc("PorteSauvegardeLancer", { item: rule.name, spell: activity.item.name }) } });
+async function passSaveToCast(activity, origin, rule, { alone=false }={}) {
+  const rolls = await rollSaveHere(origin.actor, configure => origin.actor.rollSavingThrow({ ability: rule.save, target: rule.dc }, { configure },
+    { data: { flavor: loc("PorteSauvegardeLancer", { item: rule.name, spell: activity.item.name }) } }), { alone });
   const roll = rolls?.[0] ?? null;
   const total = roll?.total ?? null;
   const failed = !Number.isFinite(total) || (total < rule.dc);
@@ -58,9 +59,9 @@ async function passSaveToCast(activity, origin, rule) {
 }
 
 /** The d100 (Slow) then each saving throw to cast (Power Word Pain); true if the spell goes through. */
-export async function passFailures(activity, origin, failure) {
+export async function passFailures(activity, origin, failure, { alone=false }={}) {
   if ( failure.chance && !(await passFailure(activity, origin, failure.chance)) ) return false;
-  for ( const rule of failure.saves ) if ( !(await passSaveToCast(activity, origin, rule)) ) return false;
+  for ( const rule of failure.saves ) if ( !(await passSaveToCast(activity, origin, rule, { alone })) ) return false;
   return true;
 }
 

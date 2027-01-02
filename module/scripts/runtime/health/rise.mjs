@@ -12,6 +12,7 @@ import { riseAtZeroOf, settleRise, resetRise, beginRise, endRise } from "../../a
 import { askChoice } from "../../adapter/engine/choices.mjs";
 import { ensureDowned, AFTER_ZERO_HP_MS } from "../../adapter/health/death.mjs";
 import { tokenOf } from "../../adapter/engine/facts.mjs";
+import { rollSaveHere } from "../engine/auto-roll.mjs";
 import { enqueue } from "../queue.mjs";
 import { route } from "../router.mjs";
 import { log, loc, notice, sleep, logQuiet } from "../shared.mjs";
@@ -45,8 +46,10 @@ async function decide(actor, item, rule, activity) {
     if ( rule.save ) {
       let dc = 10;
       try { dc = Math.max(1, Math.round(Roll.safeEval(Roll.replaceFormulaData(rule.save.dc, { ...actor.getRollData(), damage: lastDamage.get(actor.uuid) ?? 0 })))); } catch(err) { logQuiet(err); /* DC 10 */ }
-      const rolls = await actor.rollSavingThrow({ ability: rule.save.ability, target: dc }, { configure: false },
-        { data: { flavor: loc("Relever.Carte", { item: item.name, name: actor.name, dc }) } });
+      const due = () => !actor.statuses?.has("dead") && ((actor.system.attributes?.hp?.value ?? 1) <= 0);
+      const rolls = await rollSaveHere(actor, configure => (due() ? actor.rollSavingThrow({ ability: rule.save.ability, target: dc }, { configure },
+        { data: { flavor: loc("Relever.Carte", { item: item.name, name: actor.name, dc }) } }) : null));
+      if ( !due() ) return false;   // #529: healed, or killed, while the roll window waited
       const total = rolls?.[0]?.total;
       if ( !(Number.isFinite(total) && (total >= dc)) ) {
         log(`${item.name}: ${actor.name} fails (${total} vs DC ${dc})`);

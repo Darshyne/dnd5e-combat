@@ -125,4 +125,9 @@ describe("the GM switch of the saving throws row (#363)", () => {
     expect(gmSaveWindow({ ask: true, foretold: 3 })).toBe(false);
     expect(gmSaveWindow({ ask: false, scripted: true, foretold: 3 })).toBe(false);
   });
+
+  it("nor for a creature a connected player rolls for: the Players side of the row is not built yet (#529)", () => {
+    expect(gmSaveWindow({ ask: true, player: "user1" })).toBe(false);
+    expect(gmSaveWindow({ ask: true, player: null })).toBe(true);
+  });
 });

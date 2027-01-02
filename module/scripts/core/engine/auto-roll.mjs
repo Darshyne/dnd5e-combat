@@ -80,8 +80,9 @@ export function isCustom(level, state) {
 /**
  * #363: does a saving throw the GM's client rolls open its roll window first? When the GM switch is off (`ask`), but never for a use
  * made by a scenario tool (`scripted`: it plays with nobody at the screen) nor on a foretold die (Portent: nothing is left to choose).
- * @param {{ask: boolean, scripted?: boolean, foretold?: number|null}} save
+ * #529: nor for a creature a connected player rolls for (`player`): the Players side of the row is not built yet.
+ * @param {{ask: boolean, scripted?: boolean, foretold?: number|null, player?: string|null}} save
  */
-export function gmSaveWindow({ ask, scripted=false, foretold=null }) {
-  return (ask === true) && !scripted && (foretold === null);
+export function gmSaveWindow({ ask, scripted=false, foretold=null, player=null }) {
+  return (ask === true) && !scripted && (foretold === null) && !player;
 }

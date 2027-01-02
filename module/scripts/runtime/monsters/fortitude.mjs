@@ -10,6 +10,7 @@ import { fortitudeOf, pendingFortitude, clearFortitude } from "../../adapter/mon
 import { ensureDowned, AFTER_ZERO_HP_MS } from "../../adapter/health/death.mjs";
 import { tokenOf } from "../../adapter/engine/facts.mjs";
 import { vanishIfAtZero } from "../summons/pilot.mjs";
+import { rollSaveHere } from "../engine/auto-roll.mjs";
 import { enqueue } from "../queue.mjs";
 import { route } from "../router.mjs";
 import { log, loc, notice, sleep } from "../shared.mjs";
@@ -28,12 +29,14 @@ function onZero(actor) {
     await sleep(AFTER_ZERO_HP_MS);
     const pending = pendingFortitude(actor);
     if ( !pending ) return;
-    if ( (actor.system.attributes?.hp?.value ?? 1) > 0 ) return clearFortitude(actor);
+    const atZero = () => (actor.system.attributes?.hp?.value ?? 1) <= 0;
+    if ( !atZero() ) return clearFortitude(actor);
     const { dc, item } = pending;
-    const rolls = await actor.rollSavingThrow({ ability: "con", target: dc }, { configure: false },
-      { data: { flavor: loc("Robustesse.Carte", { item, dc }), flags: { [MODULE_ID]: { fortitude: { actor: actor.uuid, dc } } } } });
+    const rolls = await rollSaveHere(actor, configure => (atZero() ? actor.rollSavingThrow({ ability: "con", target: dc }, { configure },
+      { data: { flavor: loc("Robustesse.Carte", { item, dc }), flags: { [MODULE_ID]: { fortitude: { actor: actor.uuid, dc } } } } }) : null));
     const total = rolls?.[0]?.total;
     await clearFortitude(actor);
+    if ( !atZero() ) return;   // #529: healed while the roll window waited
     if ( Number.isFinite(total) && (total >= dc) ) {
       // HP > 0: `clearDeathMarks` (adapter/health/death.mjs) removes the engine's marks and Stable; the condition that dnd5e
       // places automatically at 0 HP (flag `autoDowned`) is removed here.

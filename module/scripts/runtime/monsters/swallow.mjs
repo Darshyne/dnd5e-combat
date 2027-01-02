@@ -27,6 +27,7 @@ import {
 } from "../../adapter/monsters/swallow.mjs";
 import { committedPosition, turnKeyAt, turnKeyOf } from "../../adapter/turn/turn.mjs";
 import { placeItemEffect } from "../../adapter/effects/effects.mjs";
+import { rollSaveHere } from "../engine/auto-roll.mjs";
 import { route } from "../router.mjs";
 import { log, loc, rolledAndShown } from "../shared.mjs";
 import { askAnyway } from "../turn/turn.mjs";
@@ -238,7 +239,7 @@ async function regurgitateChecks(combat, prior) {
     const swallowerToken = actor.token ?? actor.getActiveTokens?.(false, true)?.[0];
     const dc = rule.regurgitate.save.dc.value;
     const ability = rule.regurgitate.save.ability?.first?.() ?? Array.from(rule.regurgitate.save.ability ?? ["con"])[0];
-    const rolls = await actor.rollSavingThrow({ ability, target: dc }, { configure: false });
+    const rolls = await rollSaveHere(actor, configure => actor.rollSavingThrow({ ability, target: dc }, { configure }));
     const result = rolls?.[0]?.total ?? rolls?.total ?? null;
     const kept = (result !== null) && (result >= dc);
     log(`${actor.name}: ${total} damage from inside this turn - saving throw ${result} vs DC ${dc}: ${kept ? "keeps" : "regurgitates"}`);

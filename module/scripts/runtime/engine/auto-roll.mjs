@@ -4,8 +4,10 @@
  * that beats the table. The damage rows are `damageFlow` (runtime/engine/flow.mjs). Rules: core/engine/auto-roll.mjs.
  */
 import { MODULE_ID } from "../../constants.mjs";
-import { ATTACK_SWITCHES, SAVE_SWITCHES, LUCKY_WINDOW, attackAlone } from "../../core/engine/auto-roll.mjs";
+import { ATTACK_SWITCHES, SAVE_SWITCHES, LUCKY_WINDOW, attackAlone, gmSaveWindow } from "../../core/engine/auto-roll.mjs";
 import { luckBeforeFor } from "../../adapter/rolls/luck-before.mjs";
+import { rollerFor } from "../../adapter/spells/concentration.mjs";
+import { rollInWindow } from "../../adapter/table/dialogs.mjs";
 import { automationLevel } from "./levels.mjs";
 
 const read = key => { try { return game.settings.get(MODULE_ID, key) !== false; } catch { return true; /* not declared yet */ } };
@@ -30,6 +32,20 @@ export function attackGoesAlone(actor) {
 /** #363: do the saving throws the GM's client rolls (NPC, character with no player online) go by themselves? */
 export function savesAutoNpc() {
   return read(SAVE_SWITCHES.npc);
+}
+
+/**
+ * #529: a saving throw this client rolls for a creature outside a save request (Topple, Undead Fortitude, a ward's save…). With the GM
+ * switch of the saves row off, on a GM's client, and no connected player to roll for the creature: its roll window first (`rollInWindow`:
+ * in line, closed at the end of the delay, then rolled without a window); otherwise at once, as before.
+ * @param {Actor} actor
+ * @param {(configure: boolean) => Promise<object[]|null>|null} roll  As for `rollInWindow`: it builds its arguments anew at each call;
+ *   null when no roll is due any more (the creature was healed, or died, while its window waited).
+ * @param {object} [options]
+ * @param {boolean} [options.alone]  Never a window: a use made by a scenario tool, or a roll somebody waits for with a limit of their own.
+ */
+export function rollSaveHere(actor, roll, { alone=false }={}) {
+  return gmSaveWindow({ ask: game.user.isGM && !savesAutoNpc(), scripted: alone, player: rollerFor(actor) }) ? rollInWindow(actor, roll) : roll(false);
 }
 
 export function registerAutoRoll() {

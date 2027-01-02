@@ -35,6 +35,7 @@ import { rollerFor } from "../../adapter/spells/concentration.mjs";
 import { answerWaitMs, closeRollDialogAfter } from "../../adapter/table/dialogs.mjs";
 import { queryPlayer, waitLabel } from "../../adapter/table/player-wait.mjs";
 import { endOnDamageDealt } from "../effects/breaks.mjs";
+import { rollSaveHere } from "../engine/auto-roll.mjs";
 import { route } from "../router.mjs";
 import { enqueue } from "../queue.mjs";
 import { log, loc, notice, logQuiet } from "../shared.mjs";
@@ -119,6 +120,7 @@ async function slow(source, target, weapon) {
 /**
  * The Topple Constitution saving throw, on this client: roll window (`configure`, closed at the combat windows' delay,
  * then rolled alone) or without a window. Returns the total, or null with no roll.
+ * #529: without `configure` it is the GM's client that rolls: through `rollSaveHere` (at once for a player who did not answer).
  */
 async function rollToppleSave({ token: uuid, dc, weapon, configure=false }, { user=null }={}) {
   // §472: only the GM sends this query in play; from a player, it drops (safety refusal, not forceable).
@@ -130,7 +132,7 @@ async function rollToppleSave({ token: uuid, dc, weapon, configure=false }, { us
     { data: { flavor: loc("Botte.Carte.topple", { weapon: weapon ?? "", name: target.name, dc }),
       flags: { [MODULE_ID]: { mastery: { kind: "topple", target: target.uuid, dc } } } } });
   const cancel = configure ? closeRollDialogAfter(actor, () => {}, null, { awaiting: "roll" }) : () => {};
-  let rolls = await roll(configure);
+  let rolls = await (configure ? roll(true) : rollSaveHere(actor, roll));
   cancel();
   if ( !rolls?.length && configure ) rolls = await roll(false);
   const total = rolls?.[0]?.total;

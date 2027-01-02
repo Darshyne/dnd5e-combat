@@ -41,6 +41,7 @@ import { HEROES_OF_FAERUN_F8_MYTHAL } from "./heroes-of-faerun-f8-mythal.mjs";
 import { RAVENLOFT } from "./ravenloft.mjs";
 import { MONSTER_MANUAL_FEATURES } from "./monster-manual-features.mjs";
 import { RAVENLOFT_FEATURES } from "./ravenloft-features.mjs";
+import { TASHAS_SECOND_LOT } from "./tashas-second-lot.mjs";
 import { TASHAS } from "./tashas.mjs";
 import { TOMB_OF_ANNIHILATION } from "./tomb-of-annihilation.mjs";
 import { ARCANA_UNLEASHED } from "./arcana-unleashed.mjs";
@@ -107,7 +108,8 @@ export const ENTRY_TABLES = Object.freeze([
   PLAYERS_HANDBOOK_SECOND_LOT,
   RAVENLOFT_FEATURES,
   MONSTER_MANUAL_FEATURES,
-  FEY_STEP
+  FEY_STEP,
+  TASHAS_SECOND_LOT
 ]);
 
 /**

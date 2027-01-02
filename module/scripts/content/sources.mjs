@@ -386,7 +386,26 @@ export const SOURCE_IDENTIFIERS = Object.freeze({
   cWEx0aUNtgAiphWk: "xmm-warrior-commander-greatsword",
   "mmWillowisp00000.mmVanish00000000": "xmm-will-o-wisp-vanish",
   "mmWorg0000000000.mmBite0000000000": "xmm-worg-bite",
-  "mmYeti0000000000.mmFearOfFire0000": "xmm-yeti-fear-of-fire"
+  "mmYeti0000000000.mmFearOfFire0000": "xmm-yeti-fear-of-fire",
+  // Tasha's Cauldron of Everything (dnd-tashas-cauldron), second lot: features whose items share an identifier or carry none.
+  tcoecreAnimating: "animating-performance",
+  tcoescrAwakenedS: "awakened-spellbook",
+  tcoewilBlazingRe: "blazing-revival",
+  tcoefatGraspingT: "grasping-tentacles",
+  tcoegloLivingLeg: "living-legend",
+  tcoewatMortalBul: "mortal-bulwark",
+  tcoealcAlchemica: "tce-alchemical-savant",
+  tcoeartArcaneFir: "tce-arcane-firearm",
+  tcoebatArcaneJol: "tce-arcane-jolt",
+  YqW8puLc9i6P8NR5: "tce-beast-of-the-land-charge",
+  tcoepsiBulwarkOf: "tce-bulwark-of-force",
+  tcoealcChemicalM: "tce-chemical-mastery",
+  jb0lrORzTp8wh9SQ: "tce-dancing-item-irrepressible-dance",
+  tcoeartEldritchC: "tce-eldritch-cannon",
+  tcoeHomunculusSe: "tce-homunculus-servant",
+  tcoebatSteelDefe: "tce-steel-defender",
+  NfC9HJrj1kIymWH2: "tce-steel-defender-deflect-attack",
+  "7YJU0jxReRQ14Y2y": "tce-wildfire-spirit-fiery-teleportation"
 });
 
 /**

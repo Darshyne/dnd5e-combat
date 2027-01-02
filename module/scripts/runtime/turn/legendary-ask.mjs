@@ -12,6 +12,9 @@
  *  - Nobody took an action: this client writes the update that was cancelled, marked so that it goes through.
  *  - An action was taken: nothing is written. The GM is told that it is done, the turn end is noted on the combat (`WAIT`, which a
  *    reload keeps), and the GM's next "next turn" passes as on any other turn. A player's waits for it.
+ *  - The action was given up: before it left (aiming cancelled, window closed) or, #549, after it was paid, when the engine erases the
+ *    use and gives the action back (landing not chosen, summon not placed, roll window closed). The question is put once more.
+ *  - The turn that ends is an event's, a piloted object's or, #549, that of an object let into the tracker: nothing is asked.
  *  - Asked again for the same turn while an action is under way (the GM presses "next turn"): the action is no longer waited for, and
  *    that press is the GM's: the turn passes without another one.
  *  - The client that asked writes the update itself if the GM leaves while the turn is held (`userConnected`), unless it waits for the GM's
@@ -30,10 +33,12 @@ import { isPilotedCombatant } from "../../adapter/summons/pilot.mjs";
 import { markAwaiting } from "../../adapter/table/awaiting.mjs";
 import { timedWait, inLine, combatWindowSeconds, localPrompts, answerPrompt } from "../../adapter/table/dialogs.mjs";
 import { playerWaits } from "../../adapter/table/player-wait.mjs";
+import { isObjectCombatant } from "../../adapter/turn/object-combatants.mjs";
 import { currentTurnKey } from "../../adapter/turn/turn.mjs";
 import { openUsages } from "../engine/lifecycle.mjs";
 import { currentTeleport } from "../movement/teleport.mjs";
 import { isEvent } from "./combat-events.mjs";
+import { legendaryGivenBack, legendaryOrder } from "./legendary-refund.mjs";
 import { legendaryIssues } from "./turn.mjs";
 import { route } from "../router.mjs";
 import { log, loc, locEsc, sleep, viaActiveGM } from "../shared.mjs";
@@ -107,7 +112,7 @@ function onPreUpdateCombat(combat, changes, options) {
   if ( !("turn" in changes) && !("round" in changes) ) return true;
   if ( !combat.started || !combat.combatant?.actor || (combat !== game.combat) ) return true;
   if ( !holdable({ ask: asks(), gm: !!game.users.activeGM, direction: options?.direction, answered: !!options?.[MODULE_ID]?.[ASKED],
-    event: isEvent(combat.combatant), piloted: isPilotedCombatant(combat.combatant) }) ) return true;
+    event: isEvent(combat.combatant), piloted: isPilotedCombatant(combat.combatant), object: isObjectCombatant(combat.combatant) }) ) return true;
   const asked = { combatId: combat.id, combatantId: combat.combatant.id, round: combat.round, turn: combat.turn, gm: game.users.activeGM.id,
     changes: { ...("round" in changes ? { round: changes.round } : {}), ...("turn" in changes ? { turn: changes.turn } : {}) } };
   const key = holdKey(asked);
@@ -291,7 +296,7 @@ function onResolution(resolution) {
 
 /**
  * Uses the chosen activity as from the sheet and waits until it is settled.
- * @returns {Promise<"not started"|"settled"|"released"|"moved"|"long">}
+ * @returns {Promise<"not started"|"settled"|"given back"|"released"|"moved"|"long">}
  */
 async function play(combat, asked, combatant, option, hold) {
   const actor = combatant.actor;
@@ -300,6 +305,7 @@ async function play(combat, asked, combatant, option, hold) {
   let released = false;
   hold.release = () => { released = true; };
   const mine = action = { prefix: `${actor.uuid}.`, begun: 0, used: 0, ended: null, last: Date.now(), cards: new Map() };
+  const since = legendaryOrder();
   try {
     // The engine aims only when the user has no target: those left from the turn that just ended are released, as at a turn change.
     canvas.tokens?.setTargets?.([]);
@@ -326,9 +332,10 @@ async function play(combat, asked, combatant, option, hold) {
       if ( !stillAt(placeOf(combat), asked) ) return "moved";
       if ( (now - usedAt) > HOLD_MAX_MS ) return "long";
       const state = settleState({ openUses: openUsages().length, steps: [...mine.cards.values()], windows: inLine.state().length,
-        questions: playerWaits().length, teleport: !!currentTeleport(), attacksLeft: attacksLeft(actor) },
+        questions: playerWaits().length, teleport: !!currentTeleport(), attacksLeft: attacksLeft(actor),
+        givenBack: legendaryGivenBack(actor, since) },
       { sinceUse: now - usedAt, sinceStep: now - mine.last, sinceQuiet: (quietAt === null) ? 0 : now - quietAt, followMs });
-      if ( state === "settled" ) return state;
+      if ( (state === "settled") || (state === "given back") ) return state;
       quietAt = (state === "quiet") ? (quietAt ?? now) : null;
       await sleep(250);
     }

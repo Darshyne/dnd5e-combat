@@ -31,3 +31,12 @@ export function refusesCombatant(combatant, options) {
   if ( options?.[MODULE_ID]?.objectCombatant === true ) return false;
   return neverCombatant(combatant.token ?? { actor: combatant.actor });
 }
+
+/**
+ * #549: is this combatant an object that was let into the tracker (`allowObject`)? Same judgement as its refusal. Its turn is not a
+ * creature's turn: nothing that comes « after another creature's turn » follows it.
+ * @param {Combatant|null} combatant
+ */
+export function isObjectCombatant(combatant) {
+  return !!combatant && neverCombatant(combatant.token ?? { actor: combatant.actor });
+}

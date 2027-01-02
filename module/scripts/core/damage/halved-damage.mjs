@@ -45,7 +45,7 @@ export function withShares(hp, shares) {
   const out = hp.map(h => ({ ...h }));
   for ( const s of shares ) {
     const own = out.findLast(h => h.actor === s.actor);   // the one written last
-    if ( !own ) { out.push({ ...s }); continue; }
+    if ( !own ) { out.push({ actor: s.actor, restore: s.restore, failures: s.failures }); continue; }
     own.restore = { ...own.restore, value: Math.max(own.restore.value, s.restore.value), temp: Math.max(own.restore.temp ?? 0, s.restore.temp ?? 0) };
     if ( s.failures > 0 ) own.failures = (own.failures ?? 0) + s.failures;
   }

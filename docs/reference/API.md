@@ -155,7 +155,7 @@ fonctions (`active`, `reason`…) sont l'état du module. `mcp` : fonctions de t
 | `api.correction.apply` | `(input)` | `runtime/table/correction.mjs` | Applies a correction (GM). Returns `{ ok, message, lines }` or `{ ok: false, reason }`. @param {object} input @param {string} input.activity uuid of the activity (on the character's sheet). @param {number\|null} [input.l… |
 | `api.correction.open` | `(subject)` | `ui/correction.mjs` | Opens the correction window (GM) on an item or an activity. |
 | `api.correction.shape` | `(activity)` | `runtime/table/correction.mjs` | Does the activity make an attack roll, impose a saving throw, have damage, effects? |
-| `api.correction.undo` | `(messageId)` | `runtime/table/correction.mjs` | GM: undoes a correction — the HP given back as a difference (the damage comes back, a healing is taken back; Unconscious / Dead then leave with their owners, see below), the placed effects removed, the concentration tak… |
+| `api.correction.undo` | `(messageId)` | `runtime/table/correction.mjs` | GM: undoes a correction — the HP given back as a difference (the damage comes back, its shares included, a healing is taken back; Unconscious / Dead then leave with their owners, see below), the placed effects removed,… |
 
 ## `api.debug`
 

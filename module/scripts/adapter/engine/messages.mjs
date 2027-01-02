@@ -535,7 +535,8 @@ export async function applyDamageToToken(tokenUuid, raw, originMessage, { multip
       rolled: damages.map(d => ({ type: d.type, value: d.value })),
       before,
       after: readHp(actor),
-      shields
+      shields,
+      message: originMessage?.id ?? null
     };
   });
 }

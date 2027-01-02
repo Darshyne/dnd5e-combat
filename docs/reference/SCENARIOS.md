@@ -2,7 +2,7 @@
 
 > Généré par `npm run reference` (`tools/reference.mjs`) : ne pas modifier à la main. `npm test` échoue si cette page n'est plus à jour.
 
-1084 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
+1085 scénarios (`tools/scenarios/`), joués dans le client du MJ par le connecteur : `node tools/reload.mjs && node
 tools/scenario.mjs <noms>`. **Scène** : vide = l'« Arène de test » ; sinon la scène que le scénario demande (sauté si elle manque).
 Les scénarios d'un sous-dossier ne font pas partie de la passe complète : `node tools/scenario.mjs tools/scenarios/<dossier>`. Les
 `balayage-*` ne se jouent que nommés. Choisir sans connaître les noms : `--grep <mot>`, `--section <§>`, `--scene <nom>` ; `--list` montre
@@ -191,6 +191,7 @@ la sélection sans rien jouer.
 | `cible-enfouie` |  | §589 | a burrowed creature is behind total cover: no attack, no area from above |
 | `clerc` |  | §27 | Impact divin, Incantation puissante, Prêtre de guerre, Disciple de la Vie, Guérisseur béni, Guérison suprême |
 | `click-move-deselect` |  |  | click-to-move with Foundry's « Left Click to Release » on, GM and player (issue #43) |
+| `cloaker-correction-undo` | Arène des refus |  | a correction on it, or on both, and its undo; the undo of an action that brought a retaliation |
 | `cloaker-shared-damage-player` | Arène des refus |  | the attached player character strikes it: half each, seen by the player |
 | `cloaker-shared-damage` | Arène des refus |  | attached, it takes half the damage and its target the same amount (GM) |
 | `college-esprits` |  | §96 | Esprits vengeur, brute, couard, diseur de bonne aventure, prêtre, de l'ombre ; Canalisation renforcée |

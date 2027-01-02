@@ -52,8 +52,9 @@ function onCalculateDamage(actor, damages, options) {
 
 function onPreApplyDamage(actor, amount, updates, options) {
   if ( !(amount > 0) || leftAlone(options) || !bearerOf(actor) ) return;
-  const message = [options?.origin, options?.originatingMessage].find(m => m instanceof ChatMessage) ?? null;
-  updates[`flags.${MODULE_ID}.${FLAG}`] = { id: foundry.utils.randomID(), amount, message: message?.id ?? null };
+  // What the damage comes from, for the undo: the GM's correction card, else the damage message.
+  const message = options?.[MODULE_ID]?.correction ?? [options?.origin, options?.originatingMessage].find(m => m instanceof ChatMessage)?.id ?? null;
+  updates[`flags.${MODULE_ID}.${FLAG}`] = { id: foundry.utils.randomID(), amount, message };
 }
 
 /** Active GM: the bearer is read at once, before the end of the effect that the same write may bring (the owner at 0 Hit Points). */
@@ -73,7 +74,8 @@ async function share(actor, { item, token, actor: bearer }, amount, message) {
   const taken = await inHpOrder(bearer, async now => {
     const before = hpOf(now), failures = failuresOf(now);
     await now.applyDamage(amount, { [MODULE_ID]: { shared: true } });
-    return { before, failures: Math.max(0, failuresOf(now) - failures) };
+    const after = hpOf(now);
+    return { before, lost: { value: before.value - after.value, temp: before.temp - after.temp }, failures: Math.max(0, failuresOf(now) - failures) };
   });
   if ( !taken ) return;   // deleted meanwhile
   const source = actor.token?.name ?? actor.name;
@@ -84,13 +86,15 @@ async function share(actor, { item, token, actor: bearer }, amount, message) {
 }
 
 /**
- * The shares that the damage of an action gave, for its undo (runtime/engine/engine.mjs): `{ actor, restore, failures }`.
- * @param {ChatMessage} carrier  The message that holds the resolution; its damage message names it (`applied.carrier`).
+ * The shares that the damage of an action gave, for its undo (runtime/engine/engine.mjs), or a GM's correction
+ * (runtime/table/correction.mjs): `{ actor, restore, lost, failures }`.
+ * @param {ChatMessage} carrier  The message that holds the resolution; its damage message names it (`applied.carrier`). Or the correction card.
+ * @param {{message?: string}[]} [log]  The resolution's log: damage it brought outside its own roll (a retaliation) names its message.
  */
-export function sharesOf(carrier) {
-  const ofAction = id => (id === carrier.id) || (!!id && (game.messages.get(id)?.getFlag(MODULE_ID, "applied")?.carrier === carrier.id));
+export function sharesOf(carrier, log=[]) {
+  const ofAction = id => (id === carrier.id) || (!!id && log.some(l => l.message === id)) || (!!id && (game.messages.get(id)?.getFlag(MODULE_ID, "applied")?.carrier === carrier.id));
   return game.messages.contents.map(m => m.getFlag(MODULE_ID, "shared")).filter(s => s?.before && ofAction(s.message))
-    .map(s => ({ actor: s.to, restore: s.before, failures: s.failures }));
+    .map(s => ({ actor: s.to, restore: s.before, lost: s.lost, failures: s.failures }));
 }
 
 export function registerHalvedDamage() {

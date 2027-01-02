@@ -17,6 +17,7 @@ vi.mock("../module/scripts/runtime/router.mjs", () => ({ route: () => {} }));
 vi.mock("../module/scripts/runtime/engine/actions.mjs", () => ({ joinToken: async () => ({ arrived: true }) }));
 vi.mock("../module/scripts/runtime/engine/triggers.mjs", () => ({ saveActivityOf: () => null }));
 vi.mock("../module/scripts/runtime/engine/lifecycle.mjs", () => ({ endUsage: () => {} }));
+vi.mock("../module/scripts/runtime/engine/auto-roll.mjs", () => ({ rollSaveHere: (actor, roll) => roll(false) }));
 vi.mock("../module/scripts/runtime/engine/relaunch.mjs", () => ({ relaunchUse: () => {} }));
 vi.mock("../module/scripts/runtime/turn/turn.mjs", () => ({ askAnyway: async () => false }));
 vi.mock("../module/scripts/runtime/table/shown-name.mjs", () => ({ shownName: t => t.name }));

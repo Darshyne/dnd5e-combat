@@ -35,6 +35,7 @@ import { matching } from "./triggers.mjs";
 import { attackReactors, askAttackReactions, rememberAttackMods } from "./reactions.mjs";
 import { keepPendingAttack } from "./actions.mjs";
 import { seersOf, foretellFor } from "../../adapter/characters/portent.mjs";
+import { rollSaveHere } from "./auto-roll.mjs";
 import { route } from "../router.mjs";
 import { log, loc, say, locEsc, notice, waitForDice } from "../shared.mjs";
 import { isSpellCast, scrollReadingFor, scrollActivityOf } from "../../adapter/items/scrolls.mjs";
@@ -83,8 +84,8 @@ function wardsAgainst(activity, origin, targets) {
   return out;
 }
 
-/** The attacker makes the saving throw of each ward; false as soon as they fail one. */
-async function passWards(activity, origin, wards) {
+/** The attacker makes the saving throw of each ward; false as soon as they fail one. `alone`: never in a roll window (`rollSaveHere`). */
+async function passWards(activity, origin, wards, { alone=false }={}) {
   for ( const { declaration, step, token } of wards ) {
     // §298 (pass C3): Sanctuary — "the creature must choose a new target or lose the attack or spell". Failed against this
     // target, a new attempt against it in the same turn is lost automatically (the action with it), without a new saving throw.
@@ -102,7 +103,7 @@ async function passWards(activity, origin, wards) {
     const ability = save?.save?.ability?.first?.() ?? Array.from(save?.save?.ability ?? [])[0];
     const dc = save?.save?.dc?.value;
     if ( !save || !ability || !Number.isFinite(dc) ) { log(`${declaration.name}: ward without a readable saving throw, ignored`); continue; }
-    const rolls = await origin.actor.rollSavingThrow({ ability, target: dc }, { configure: false });
+    const rolls = await rollSaveHere(origin.actor, configure => origin.actor.rollSavingThrow({ ability, target: dc }, { configure }), { alone });
     const total = rolls?.[0]?.total ?? null;
     const success = (total !== null) && (total >= dc);
     log(`${declaration.name}: ${origin.name} attacks ${token.name}, ${ability} saving throw ${total} vs DC ${dc}: ${success ? "succeeded" : "failed"}`);
@@ -377,11 +378,14 @@ function onPreUseActivity(activity, usageConfig, dialogConfig, messageConfig) {
   // both) replaced them with its own (seen on 2026-09-24: the Ray relaunched with no target, or on the caster).
   const chosen = Array.from(game.user.targets).map(t => t.id);
   // The relaunch is registered: whoever chains uses (a spell's projectiles) waits for it instead of believing the refusal.
+  // #529: the saves of this gate open no roll window for a scenario tool's use, nor for a use made as a Reaction (an Opportunity Attack,
+  // `flags.reaction` of its card): the mover is already released and the marks of that attack last 30 s (adapter/engine/marks.mjs).
+  const alone = !!auto || !!messageConfig?.data?.flags?.[MODULE_ID]?.reaction;
   holdUsage(activity, suspendUse(activity.uuid, (async () => {
     if ( scrollCheck && !(await passScrollCheck(activity, origin, scrollCheck)) ) return;
     // §298: the failed (Slow) or countered spell does not go off, but its action is lost.
-    if ( failure && !(await passFailures(activity, origin, failure)) ) return wasteUse(activity);
-    if ( wards.length && !(await passWards(activity, origin, wards)) ) return void endUsage(activity);   // #418 (already ended when wasted)
+    if ( failure && !(await passFailures(activity, origin, failure, { alone })) ) return wasteUse(activity);
+    if ( wards.length && !(await passWards(activity, origin, wards, { alone })) ) return void endUsage(activity);   // #418 (already ended when wasted)
     if ( candidates.length && !(await passCounters(activity, origin, candidates, { auto, castLevel })) ) return wasteUse(activity);
     // §344: the absorbed spell dissipates; the committed resources are lost.
     if ( targeted.length && !(await passTargeted(activity, origin, targeted, { auto })) ) return wasteUse(activity);
@@ -453,7 +457,10 @@ async function passSpellAside(activity, origin, { usageConfig={}, perceived=true
   // What the caster's own effects set against casting (a saving throw to cast, a failure chance): a spell cast as a Reaction is no
   // exception. Lost, it does not go off and its Reaction is spent, like any spell that fails at the gate above.
   const failure = failureAgainst(activity, origin.actor);
-  if ( failure && !(await passFailures(activity, origin, failure)) ) {
+  // #529: no roll window for the save to cast here. The client that asked for this Reaction waits for its answer with a limit of its own
+  // (`answerWaitMs`, sized for two windows in a row): a third one could outlast it, and the Reaction would be dropped as answered too late.
+  // A smite spell passes here too and is left as it was.
+  if ( failure && !(await passFailures(activity, origin, failure, { alone: true })) ) {
     await wasteUse(activity);
     return false;
   }

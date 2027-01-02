@@ -449,7 +449,7 @@ export const COMMANDS = {
           // ("Hammer of Thunderbolts": "the target and each creature within 9 m of it other than you"), each with its own save.
           const struck = target ? [target, ...(step.around ? creaturesAround(target, step.around, source) : [])] : [];
           for ( const victim of struck ) {
-            // §345: the condition only on a failed save (Giant Slayer), rolled here, without a window.
+            // §345: the condition only on a failed save (Giant Slayer), rolled here (`requestSave`).
             if ( step.save && victim.actor ) {
               const saved = await requestSave(victim.actor, { ability: step.save.ability, dc: step.save.dc, flavor: step.name ?? null });
               log(`${step.name ?? "condition"}: ${victim.name} ${step.save.ability} saving throw ${saved?.total ?? "?"} vs DC ${step.save.dc}: ${saved?.success ? "succeeded" : "failed"}`);

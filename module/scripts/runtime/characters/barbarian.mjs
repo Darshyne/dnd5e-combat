@@ -21,6 +21,7 @@ import { contentOf, identifierOf } from "../../adapter/content/content.mjs";
 import { tokenOf, originItemOf } from "../../adapter/engine/facts.mjs";
 import { placeItemEffect } from "../../adapter/effects/effects.mjs";
 import { timedWait } from "../../adapter/table/dialogs.mjs";
+import { rollSaveHere } from "../engine/auto-roll.mjs";
 import { route } from "../router.mjs";
 import { enqueue } from "../queue.mjs";
 import { log, loc, notice, sleep, say, locEsc } from "../shared.mjs";
@@ -102,8 +103,10 @@ function onZero(actor) {
     const found = relentlessAtZero(actor);
     if ( !found || ((actor.system.attributes?.hp?.value ?? 1) > 0) ) return;
     const dc = found.activity.save?.dc?.value ?? 10;
-    const rolls = await actor.rollSavingThrow({ ability: "con", target: dc }, { configure: false },
-      { data: { flavor: loc("Rage.ImplacableCarte", { name: actor.name, dc }), flags: { [MODULE_ID]: { relentless: { actor: actor.uuid, dc } } } } });
+    const due = () => !actor.statuses?.has("dead") && ((actor.system.attributes?.hp?.value ?? 1) <= 0);
+    const rolls = await rollSaveHere(actor, configure => (due() ? actor.rollSavingThrow({ ability: "con", target: dc }, { configure },
+      { data: { flavor: loc("Rage.ImplacableCarte", { name: actor.name, dc }), flags: { [MODULE_ID]: { relentless: { actor: actor.uuid, dc } } } } }) : null));
+    if ( !due() ) return;   // #529: healed, or killed, while the roll window waited
     const total = rolls?.[0]?.total;
     if ( Number.isFinite(total) && (total >= dc) ) {
       const hp = 2 * (actor.classes?.barbarian?.system?.levels ?? 1);

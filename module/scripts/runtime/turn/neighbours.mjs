@@ -5,6 +5,7 @@
  */
 import { checkUse, spendUse, basicAction, BASIC_ACTION_FLAGS } from "../../core/turn/turn.mjs";
 import { windowDisengaged } from "../engine/reactions.mjs";
+import { rollSaveHere } from "../engine/auto-roll.mjs";
 import { combatantFor, isOwnTurn, readBudget, writeBudget } from "../../adapter/turn/turn.mjs";
 import { basicBanOf } from "../../adapter/turn/basic-bans.mjs";
 import { dropHeld } from "../../adapter/spells/orders.mjs";
@@ -65,16 +66,16 @@ export async function takeBasicAction(actor, kind) {
 }
 
 /**
- * §180: a saving throw requested of a creature outside a resolution (a neighbor: an NPC's morale check), rolled without a
- * window, visible in chat like the saving throws of NPCs that the engine rolls. Returns `{ total, d20, dc, success }`, or null if
- * nothing was rolled. `flavor`: the card's title.
+ * §180: a saving throw requested of a creature outside a resolution (a neighbor: an NPC's morale check), rolled like the saving
+ * throws of NPCs that the engine rolls and visible in chat: without a window, or in the GM's roll window when the automatic roll table
+ * leaves them their creatures' saves (#529). Returns `{ total, d20, dc, success }`, or null if nothing was rolled. `flavor`: the card's title.
  * @param {Actor} actor
  * @param {{ ability: string, dc: number, advantage?: boolean, disadvantage?: boolean, flavor?: string }} request
  */
 export async function requestSave(actor, { ability, dc, advantage=false, disadvantage=false, flavor=null }={}) {
   if ( !actor || !ability ) return null;
-  const rolls = await actor.rollSavingThrow({ ability, target: dc, advantage, disadvantage }, { configure: false },
-    flavor ? { data: { flavor } } : {});
+  const rolls = await rollSaveHere(actor, configure => actor.rollSavingThrow({ ability, target: dc, advantage, disadvantage }, { configure },
+    flavor ? { data: { flavor } } : {}));
   const roll = rolls?.[0];
   if ( !roll ) return null;
   return { total: roll.total, d20: roll.d20?.total ?? null, dc, success: Number.isFinite(dc) ? (roll.total >= dc) : null };

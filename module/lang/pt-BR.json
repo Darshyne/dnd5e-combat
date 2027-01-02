@@ -203,6 +203,7 @@
   "DND5ECOMBAT.Egide.Creer.Oui": "Criar a proteção",
   "DND5ECOMBAT.Egide.Creer.Non": "Agora não",
   "DND5ECOMBAT.PartageDegats": "{item}: {name} sofre {n} de dano, assim como {bearer}.",
+  "DND5ECOMBAT.PartageDegatsAvis": "{n} de dano compartilhado",
   "DND5ECOMBAT.ReactionSort": "{caster} conjura {spell}. Reagir?",
   "DND5ECOMBAT.ReactionCible": "{caster} escolheu você como alvo de {spell}. Reagir?",
   "DND5ECOMBAT.PorteAttaquePerdue": "{name} falha na salvaguarda contra {item}: {target} está fora de alcance, o ataque é perdido (ou escolha outro alvo).",

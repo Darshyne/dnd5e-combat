@@ -555,7 +555,7 @@ function damageRolled(resolution, { messageId, damages, critical=null, oneTarget
  * What was applied. `before` / `after`: HP read by the adapter (null if no damage);
  * `effects`: UUIDs of the effects created. This log is what makes cancelling possible.
  * `extra`: damage taken outside the targets, because of the action (retort, §16.9: the attacker hits a creature under
- * Fire Shield) — `{ token, actor, before, after, name }`, logged to be cancelled along with it.
+ * Fire Shield) — `{ token, actor, before, after, name, message }`, logged to be cancelled along with it.
  */
 function applied(resolution, { entries, extra=[] }) {
   if ( !resolution.applying || (resolution.step !== STEPS.AWAITING_ROLLS) ) return same(resolution);
@@ -573,7 +573,8 @@ function applied(resolution, { entries, extra=[] }) {
     return { ...t, damage, effects: entry.effects ?? [] };
   });
   for ( const e of extra ) {
-    if ( e.before && e.after ) log.push({ at: "applyDamage", token: e.token, actor: e.actor, before: e.before, after: e.after, kind: "retaliation", name: e.name ?? null });
+    if ( e.before && e.after ) log.push({ at: "applyDamage", token: e.token, actor: e.actor, before: e.before, after: e.after, kind: "retaliation", name: e.name ?? null,
+      ...(e.message ? { message: e.message } : {}) });
   }
   const commands = [];
   if ( resolution.damageRoll ) commands.push({ type: "echo", on: "damage" });

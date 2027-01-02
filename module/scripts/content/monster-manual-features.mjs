@@ -217,8 +217,11 @@ export const MONSTER_MANUAL_FEATURES = Object.freeze({
   // the GM's to add.
   "xmm-clay-golem-hasten": { noOpportunity: "afterUse" },
   // Cloaker, Attach: The attached creature can spend its action on a DC 14 Strength (Athletics) check to remove the cloaker's Blinded attachment.
-  // Partial: the help of a creature close by, and the damage the target shares with the cloaker, are the GM's.
-  "xmm-cloaker-attach": { actionEnds: { m1rBdxxAM8FGk5gI: { by: "bearer", roll: "check" } }, escapeCheck: { ability: "str", skill: "ath", dc: 14 } },
+  // While attached, the cloaker halves the damage it takes and the target takes the same amount; its fall ends the attachment.
+  // Partial: the help of a creature close by, the cloaker letting go for 5 feet of movement (the effect removed), and its being unable
+  // to attach to another creature meanwhile, are the GM's.
+  "xmm-cloaker-attach": { actionEnds: { m1rBdxxAM8FGk5gI: { by: "bearer", roll: "check" } }, escapeCheck: { ability: "str", skill: "ath", dc: 14 },
+    halvesDamageWith: { effect: "m1rBdxxAM8FGk5gI" }, endsWhen: { zeroHp: "caster" } },
   // Couatl, Constrict: A creature larger than Large is left unaffected by the constriction: no save, no damage, no grapple.
   "xmm-couatl-constrict": { targets: { unaffectedIf: { not: { "target.sizeAtMost": "lg" } } } },
   // Darkmantle, Crush: The covered creature can spend its action on a DC 13 Strength (Athletics) check to pull the darkmantle off, removing the

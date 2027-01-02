@@ -176,6 +176,7 @@ describe("circulation 3 — validated position (`_source`), not animated", () =>
 const TYPED_DAMAGE_EXCEPTIONS = {
   "runtime/engine/engine-commands.mjs#COMMANDS": "« elle tombe à 0 PV » (Regard mortel, K2 §323) : des dégâts égaux à ses PV, sans type ni résistance",
   "runtime/engine/triggers.mjs#onDamaged": "Lien protecteur sans formule (§156) : le lanceur subit le même montant que le porteur, déjà après ses résistances, sans type",
+  "runtime/damage/halved-damage.mjs#share": "the Cloaker's target takes the same amount as the Cloaker, already after the Cloaker's resistances, without type",
   "runtime/health/ward.mjs#settleHeldWard": "Arcana lot 9 (6b), Vestige Recovery declined: the rest of damage already reduced by the creature's resistances at preApplyDamage, without type"
 };
 
@@ -424,6 +425,7 @@ const DIRECT_HP_EXCEPTIONS = {
   "runtime/characters/smite.mjs#blastAround": "before §892 — creatures around the target, after their saves",
   "runtime/characters/smite.mjs#onMissed": "before §892 — half damage on a miss, nothing else is applied to that target then",
   "runtime/damage/lifesteal.mjs#onApplyDamage": "before §892 — healing of the attacker as its damage lands",
+  "runtime/damage/halved-damage.mjs#share": "inside `inHpOrder`: this call IS the creature's turn",
   "runtime/engine/engine-commands.mjs#COMMANDS": "before §892 — « it drops to 0 HP »: the amount is every Hit Point left, clamped at 0 whatever else lands",
   "runtime/health/ward.mjs#settleHeldWard": "before §892 — the rest of a held damage, after a reaction window",
   "runtime/monsters/drain.mjs#drain": "before §892 — healing of the drinker as its damage lands",

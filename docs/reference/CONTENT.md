@@ -118,7 +118,7 @@ précis en jeu : `api.content.of(item)`, `api.content.inspect(actor)`.
 | `endsCurses` | 2 | `greater-restoration`, `remove-curse` |
 | `endsOnUse` | 2 | `dispel-evil-and-good`, `mooncloak` |
 | `endsOwnConditions` | 2 | `rhw-inquisitor-of-the-sword-metabolic-control`, `self-restoration` |
-| `endsWhen` | 62 | `animated-shield`, `banishment`, `bestow-curse`, `bladesong`, `boon-of-the-bright-sun`, `bulwark-of-force`, … |
+| `endsWhen` | 63 | `animated-shield`, `banishment`, `bestow-curse`, `bladesong`, `boon-of-the-bright-sun`, `bulwark-of-force`, … |
 | `endurance` | 1 | `relentless-endurance` |
 | `enterOnPose` | 1 | `conjure-celestial` |
 | `escapeCheck` | 5 | `chain`, `dmg-falling-net-trap`, `rope`, `xmm-cloaker-attach`, `xmm-darkmantle-crush` |
@@ -159,6 +159,7 @@ précis en jeu : `api.content.of(item)`, `api.content.inspect(actor)`.
 | `greatWeaponFighting` | 2 | `boon-of-erupting-spellpower`, `great-weapon-fighting` |
 | `halfOnMiss` | 2 | `acid-arrow`, `melfs-acid-arrow` |
 | `haltOnReaction` | 2 | `relentless-avenger`, `sentinel` |
+| `halvesDamageWith` | 1 | `xmm-cloaker-attach` |
 | `hardToPerceive` | 1 | `cloak-of-elvenkind` |
 | `headlock` | 1 | `street-justice` |
 | `healingRerolls` | 1 | `healer` |
@@ -509,7 +510,7 @@ An item's effective entry is built from layers, the later one winning: text read
 content, tables registered by other modules (`api.content.register`, in registration order), world override, the item's own
 flags. Layers are not merged "key by key" in one way: each key has its strategy (`core/content/merge.mjs`, `MERGE`).
 
-**Replaced whole** (303 keys): every key not listed below. The upper layer's value stands alone — a table that declares
+**Replaced whole** (304 keys): every key not listed below. The upper layer's value stands alone — a table that declares
 `dataFixes` or `spellFixes` under an identifier removes the ones shipped for it.
 
 | Strategy | What the upper layer does | Keys |

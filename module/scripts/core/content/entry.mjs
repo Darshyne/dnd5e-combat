@@ -18,6 +18,7 @@ import { WEAPON_MATERIALS, WEAPON_FOCUS_WEAPONS } from "../spells/hands.mjs";
 import { validateRoles } from "./roles.mjs";
 import { validateSaveDisadvantageAgainst } from "../engine/eligibility.mjs";
 import { validateOnDamageTaken } from "../damage/damage-traits.mjs";
+import { validateHalvesDamageWith } from "../damage/halved-damage.mjs";
 import { validateReducesForcedMove } from "../movement/forced-move.mjs";
 import { validateSaveResist } from "../rolls/save-resist.mjs";
 import { validateLowersSave } from "../rolls/lowers-save.mjs";
@@ -135,6 +136,7 @@ export function validateEntry(entry, { facts={}, at="" }={}) {
   }
   if ( "saveDisadvantageAgainst" in entry ) errors.push(...validateSaveDisadvantageAgainst(entry.saveDisadvantageAgainst, at));
   if ( "onDamageTaken" in entry ) errors.push(...validateOnDamageTaken(entry.onDamageTaken, at, DAMAGE_TYPES, isId));
+  if ( "halvesDamageWith" in entry ) errors.push(...validateHalvesDamageWith(entry.halvesDamageWith, at, isId));
   if ( "reducesForcedMove" in entry ) errors.push(...validateReducesForcedMove(entry.reducesForcedMove, at));
   if ( "saveResist" in entry ) errors.push(...validateSaveResist(entry.saveResist, at, isId));
   if ( "lowersSave" in entry ) errors.push(...validateLowersSave(entry.lowersSave, at, isId));

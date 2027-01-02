@@ -27,7 +27,9 @@
 import { MODULE_ID, hpByEngine } from "../../constants.mjs";
 import { applyEffectsToToken } from "../../adapter/engine/apply-effects.mjs";
 import { criticalMaximizes } from "../../adapter/attack/criticals.mjs";
+import { inHpOrder } from "../../adapter/health/hp-order.mjs";
 import { areaRulesOf, isInstantaneous } from "../../adapter/areas/areas.mjs";
+import { sharesOf } from "../damage/halved-damage.mjs";
 import { route } from "../router.mjs";
 import { log, loc, esc } from "../shared.mjs";
 
@@ -193,10 +195,14 @@ export async function applyCorrection(input) {
   for ( const { token, damages } of perTarget ) {
     if ( refs.length ) undo.effects.push(...await applyEffectsToToken(message, token.uuid, refs));
     if ( !damages.length ) continue;
-    const before = hpOf(token.actor);
-    await token.actor.applyDamage(damages);
-    const after = hpOf(token.actor);
-    undo.hp.push({ actor: token.actor.uuid, value: before.value - after.value, temp: before.temp - after.temp });
+    // In the creature's turn: another target's damage may reach it too (a share, runtime/damage/halved-damage.mjs, found again by this card).
+    const lost = await inHpOrder(token.actor, async actor => {
+      const before = hpOf(actor);
+      await actor.applyDamage(damages, { [MODULE_ID]: { correction: message.id } });
+      const after = hpOf(actor);
+      return { value: before.value - after.value, temp: before.temp - after.temp };
+    });
+    if ( lost ) undo.hp.push({ actor: token.actor.uuid, ...lost });
   }
   await message.setFlag(MODULE_ID, "correction", { ...message.getFlag(MODULE_ID, "correction"), undo });
   log(`correction: ${original.item.name} by ${actor.name} on ${tokens.map(t => t.name).join(", ") || "nobody"}`);
@@ -245,7 +251,7 @@ export function undoOf(message) {
 }
 
 /**
- * GM: undoes a correction — the HP given back as a difference (the damage comes back, a healing is taken back; Unconscious /
+ * GM: undoes a correction — the HP given back as a difference (the damage comes back, its shares included, a healing is taken back; Unconscious /
  * Dead then leave with their owners, see below), the placed effects removed, the concentration taken up broken (and what
  * depends on it, area included), the area's regions removed, the consumption given back by dnd5e (`activity.refund`).
  */
@@ -254,13 +260,15 @@ export async function undoCorrection(messageId) {
   const message = game.messages.get(messageId);
   const undo = undoOf(message);
   if ( !undo ) return false;
-  for ( const { actor: uuid, value, temp } of undo.hp ?? [] ) {
-    const actor = fromUuidSync(uuid, { strict: false });
-    if ( !actor ) continue;
-    const hp = actor.system.attributes.hp;
-    const max = (Number(hp.max) || 0) + (Number(hp.tempmax) || 0);
-    await actor.update({ "system.attributes.hp.value": Math.clamp((Number(hp.value) || 0) + value, 0, max || Infinity),
-      "system.attributes.hp.temp": Math.max(0, (Number(hp.temp) || 0) + temp) }, hpByEngine());
+  const shares = sharesOf(message).map(s => ({ actor: s.actor, ...s.lost }));
+  for ( const { actor: uuid, value, temp } of [...(undo.hp ?? []), ...shares] ) {
+    const found = fromUuidSync(uuid, { strict: false });
+    if ( found ) await inHpOrder(found, actor => {
+      const hp = actor.system.attributes.hp;
+      const max = (Number(hp.max) || 0) + (Number(hp.tempmax) || 0);
+      return actor.update({ "system.attributes.hp.value": Math.clamp((Number(hp.value) || 0) + value, 0, max || Infinity),
+        "system.attributes.hp.temp": Math.max(0, (Number(hp.temp) || 0) + temp) }, hpByEngine());
+    });
   }
   // Dead / Unconscious are not touched here (#397): Hit Points back above 0 make their owners take them off — the engine's marks
   // (runtime/health/death.mjs, `clearDeathMarks`), dnd5e's `autoDowned` ones (`updateDowned`), a knockout

@@ -791,16 +791,17 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 ### `dnd5e.calculateDamage`
 
-1. damage taken: parts not noted
-2. regeneration: damage types not read
-3. Undead Fortitude: damage types not read
-4. trait answering a damage type: types not read
-5. drain: drained portion not read
-6. bite: amount not read
-7. life steal: amount not read
-8. oil: fire damage not noted
-9. flammable: fire damage not noted
-10. floating texts: damage by type
+1. damage halved with a bearer: not halved
+2. damage taken: parts not noted
+3. regeneration: damage types not read
+4. Undead Fortitude: damage types not read
+5. trait answering a damage type: types not read
+6. drain: drained portion not read
+7. bite: amount not read
+8. life steal: amount not read
+9. oil: fire damage not noted
+10. flammable: fire damage not noted
+11. floating texts: damage by type
 
 ### `dnd5e.createMeasuredTemplate`
 
@@ -941,11 +942,12 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 ### `dnd5e.preApplyDamage`
 
-1. pool: damage not absorbed
-2. 0 HP: failures not counted
-3. damage taken: source not recorded
-4. healing blocked
-5. floating texts: damage by type
+1. damage halved with a bearer: share not noted
+2. pool: damage not absorbed
+3. 0 HP: failures not counted
+4. damage taken: source not recorded
+5. healing blocked
+6. floating texts: damage by type
 
 ### `dnd5e.preApplyEnchantment`
 
@@ -1557,31 +1559,32 @@ ne s'exécute que chez le MJ actif. **stop** : il peut annuler le hook en rendan
 
 1. prototype token: another token's marks kept
 2. piloted object: spell ends at 0 HP _(MJ)_
-3. Dead / Unconscious / Stable not applied or not removed _(MJ)_
-4. second phase not played _(MJ)_
-5. follow: a follower that dies stops following
-6. mount: fall at 0 HP not checked _(MJ)_
-7. hover: a neighbour's claim asked again
-8. menu HUD column: not repainted
-9. Dodge not ended (Incapacitated or Speed 0) _(MJ)_
-10. vision: sources to rebuild
-11. auras: recalculation requested
-12. Undead Fortitude: saving throw not rolled _(MJ)_
-13. feat effect not synced _(MJ)_
-14. rise at 0 Hit Points not played _(MJ)_
-15. Bloodied / drop to 0 windows not opened _(MJ)_
-16. effect end at 0 HP: not played _(MJ)_
-17. seesBloodied window not opened _(MJ)_
-18. Relentless Rage not played _(MJ)_
-19. knocked out: not woken up _(MJ)_
-20. armor training: shield AC not updated _(MJ)_
-21. granted speed not synced _(MJ)_
-22. hearing: ranges to read again
-23. Wild Shape: end at 0 Hit Points _(MJ)_
-24. floating texts: hit points changed by the engine
-25. perception: Devil's Sight or blind hearing not granted after an update
-26. weapon mastery window not refreshed
-27. sneak: cones redrawn
+3. damage halved with a bearer: share not applied _(MJ)_
+4. Dead / Unconscious / Stable not applied or not removed _(MJ)_
+5. second phase not played _(MJ)_
+6. follow: a follower that dies stops following
+7. mount: fall at 0 HP not checked _(MJ)_
+8. hover: a neighbour's claim asked again
+9. menu HUD column: not repainted
+10. Dodge not ended (Incapacitated or Speed 0) _(MJ)_
+11. vision: sources to rebuild
+12. auras: recalculation requested
+13. Undead Fortitude: saving throw not rolled _(MJ)_
+14. feat effect not synced _(MJ)_
+15. rise at 0 Hit Points not played _(MJ)_
+16. Bloodied / drop to 0 windows not opened _(MJ)_
+17. effect end at 0 HP: not played _(MJ)_
+18. seesBloodied window not opened _(MJ)_
+19. Relentless Rage not played _(MJ)_
+20. knocked out: not woken up _(MJ)_
+21. armor training: shield AC not updated _(MJ)_
+22. granted speed not synced _(MJ)_
+23. hearing: ranges to read again
+24. Wild Shape: end at 0 Hit Points _(MJ)_
+25. floating texts: hit points changed by the engine
+26. perception: Devil's Sight or blind hearing not granted after an update
+27. weapon mastery window not refreshed
+28. sneak: cones redrawn
 
 ### `updateAmbientLight`
 

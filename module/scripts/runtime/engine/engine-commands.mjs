@@ -478,7 +478,7 @@ export const COMMANDS = {
       if ( tier?.zero && target?.actor ) {
         const hpNow = target.actor.system?.attributes?.hp ?? {};
         const total = Number(hpNow.value ?? 0) + Number(hpNow.temp ?? 0);
-        if ( total > 0 ) { await target.actor.applyDamage(total); log(`${activity?.item?.name}: ${target.name} at ${tier.hp} HP drops to 0 HP`); }
+        if ( total > 0 ) { await target.actor.applyDamage(total, { [MODULE_ID]: { exact: true } }); log(`${activity?.item?.name}: ${target.name} at ${tier.hp} HP drops to 0 HP`); }
       }
       entries.push({ token: entry.token, actor: entry.actor, before: hp?.before ?? null, after: hp?.after ?? null, effects });
       for ( const r of retaliations ) {

@@ -33,9 +33,11 @@ export const RELEASES = Object.freeze([
     // DRAFT, written before the release on 4c32c05b: add here what is merged later. `tested`: NO full bench pass on this code yet. Each change was
     // played with its own scenarios and their neighbours, on these versions of Foundry, dnd5e and the books; the neighbours' versions are
     // those of 0.311.0. Update this comment and `tested` after the pre-release pass.
-    // Screenshots still missing for both features.
     version: "0.312.0",
-    features: [{ id: "zoneSurSoi", refs: ["#532", "#555"] }, { id: "distanceTeleport", refs: ["#548", "#554"] }],
+    features: [
+      { id: "zoneSurSoi", refs: ["#532", "#555"], image: "docs/releases/0.312.0/area-on-caster.webp" },
+      { id: "distanceTeleport", refs: ["#548", "#554"], image: "docs/releases/0.312.0/teleport-distance.webp" }
+    ],
     fixes: [
       "manteleurPartage", { id: "declencheurPortee", refs: ["#540"] }, "chuteSansReaction", { id: "teleportMur", refs: ["#544"] },
       { id: "volBordSol", refs: ["#547"] }, { id: "reponsesAttendues", refs: ["#494"] }, { id: "modeNormal", refs: ["#535", "#536"] },
@@ -43,6 +45,7 @@ export const RELEASES = Object.freeze([
     ],
     changes: ["cleDegatsPartages"],
     names: { fixed: { spells: 2, features: 1, creatures: 2 } },
+    credits: [{ name: "Forgotten Adventures", url: "https://www.forgotten-adventures.net" }],
     tested: {
       foundry: "14.371",
       system: "6.1.2",

@@ -386,7 +386,21 @@ export const SOURCE_IDENTIFIERS = Object.freeze({
   cWEx0aUNtgAiphWk: "xmm-warrior-commander-greatsword",
   "mmWillowisp00000.mmVanish00000000": "xmm-will-o-wisp-vanish",
   "mmWorg0000000000.mmBite0000000000": "xmm-worg-bite",
-  "mmYeti0000000000.mmFearOfFire0000": "xmm-yeti-fear-of-fire"
+  "mmYeti0000000000.mmFearOfFire0000": "xmm-yeti-fear-of-fire",
+  // Adventures in Faerûn (dnd-adventures-faerun), second lot: features whose items share an identifier or carry none.
+  MlwHFUOiTJ3hSPr8: "fraif-biha-babir-tail-marid-form-only",
+  aWOJR6VNvZoKnQiZ: "fraif-cultist-of-bane-determined-survivor",
+  XgyI7nMMlkBTtKmp: "fraif-cultist-of-bhaal-cursed-blade",
+  d5v96MsQsm8zIe7a: "fraif-dead-three-scion-culling-aura",
+  "8wryFjdk7jqjeNX1": "fraif-drow-of-lolth-drow-hand-crossbow",
+  "3wOC5dZIMHbtFVVv": "fraif-karas-chembryl-tyrants-blade",
+  "6QT5WotOgpcztHWT": "fraif-nimblewright-steed-hooves",
+  Jgxb6hmQ9fLQGVkm: "fraif-queen-forfallen-inspiring-presence",
+  fhCQRM6BzKY0CRdG: "fraif-spirit-dragon-wyrmling-time-warping-breath",
+  GvMP5gvamm1Ovfmv: "fraif-spore-of-moander-consume",
+  cfbTvFtHXkGWfIOb: "fraif-valindra-shadowmantle-disrupt-life",
+  qOcbsULcrJpjT93o: "fraif-werewyvern-stinger-wyvern-or-hybrid-form-only",
+  "8rKGjLScrbdZJ9YW": "fraif-zlan-stoke-paranoia"
 });
 
 /**

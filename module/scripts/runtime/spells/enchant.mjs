@@ -5,7 +5,7 @@
  */
 
 import { MODULE_ID } from "../../constants.mjs";
-import { enchantTargetOf, applyEnchantmentTo, pactRuleOf, conjureWeapon } from "../../adapter/spells/enchant.mjs";
+import { enchantTargetOf, applyEnchantmentTo, pactRuleOf, conjureWeapon, castsWithOwnWeapon, chargeWeapon } from "../../adapter/spells/enchant.mjs";
 import { rewritePactChanges } from "../../core/characters/pact.mjs";
 import { concentrationOn } from "../../adapter/summons/summons.mjs";
 import { tokenOnViewedScene } from "../../adapter/vision/vision.mjs";
@@ -33,6 +33,13 @@ async function handleEnchant({ activity: activityUuid, item: itemUuid, profile, 
   const item = await fromUuid(itemUuid);
   if ( !activity || !item || (user && !activity.actor?.testUserPermission(user, "OWNER")) ) return null;
   const message = messageUuid ? await fromUuid(messageUuid) : null;
+  // #520: a cantrip cast through the weapon whose item has no `enchant` activity — the weapon carries a bare enchantment of the spell.
+  if ( castsWithOwnWeapon(activity) ) {
+    if ( item.actor !== activity.actor ) return null;
+    const charge = await chargeWeapon(activity, item, { message });
+    if ( charge ) log(`${item.parent?.name ?? "?"}: ${item.name} carries ${charge.name} for one attack`);
+    return charge ? charge.name : null;
+  }
   const concentration = concUuid ? await fromUuid(concUuid) : null;
   const pact = pactRuleOf(activity.item);
   if ( pact ) {
@@ -72,7 +79,7 @@ export async function pactWith(activity, usage, { itemUuid=null, conjureUuid=nul
 
 async function onPostUse(activity, usageConfig, results) {
   const itemUuid = usageConfig?.[MODULE_ID]?.enchantItem;
-  if ( !itemUuid || !enchantTargetOf(activity) ) return;
+  if ( !itemUuid || !(enchantTargetOf(activity) || castsWithOwnWeapon(activity)) ) return;
   const concentration = results?.effects?.find?.(e => e.statuses?.has?.("concentrating")) ?? concentrationOn(activity.item);
   const payload = { activity: activity.uuid, item: itemUuid, profile: usageConfig.enchantmentProfile,
     message: results?.message?.uuid ?? null, concentration: concentration?.uuid ?? null, pactDamage: usageConfig[MODULE_ID]?.pactDamage ?? null };

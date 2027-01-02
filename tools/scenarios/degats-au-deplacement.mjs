@@ -12,6 +12,11 @@
  *  4. the other shape, the one the system gives a weapon cantrip (True Strike of the Player's Handbook, lent with the identifier
  *     `booming-blade`, an invented name and its enchantment emptied): the caster's own weapon (an invented one) is enchanted, its
  *     attack hits, the target is marked, a willing step deals one d8 thunder. Not applicable without the Player's Handbook.
+ *  5. the third shape (issue #520), the one `dnd-tashas-cauldron` gives Booming Blade: two `damage` activities and an effect, no attack
+ *     and no enchant activity (an invented item of that shape, with the module's ids). At level 5, used on the designated target: no
+ *     damage is rolled and the target loses nothing; the caster's held weapon carries the cast; its attack hits with one d8 thunder
+ *     more, the target is marked, the cast is gone from the weapon; a willing step deals two d8. The contrary: the item's own effect
+ *     is not placed on the target by the use.
  * Lent item, AC, HP, spellcasting level, positions restored.
  */
 import { ARENE_SORTS } from "../lib/stages.mjs";
@@ -39,6 +44,28 @@ function cantrip() {
       }
     },
     flags: { [MODULE_ID]: { lentFrom: "scenario:degats-au-deplacement" } }
+  };
+}
+
+/** The invented cantrip of the third shape (#520): the two damage activities and the effect of the premium item, its ids, no text. */
+function damageShaped() {
+  const part = number => ({ number, denomination: 8, bonus: "", types: ["thunder"], scaling: { mode: "whole", number: 1, formula: "" } });
+  const damage = (id, name, number, effects) => ({ _id: id, type: "damage", name, activation: { type: "action", value: 1 },
+    damage: { critical: { allow: false, bonus: "" }, parts: [part(number)] }, effects });
+  return {
+    name: "Invented Thunder Charge", type: "spell", img: "icons/svg/sword.svg",
+    system: {
+      identifier: "booming-blade", level: 0, school: "evo", method: "atwill", prepared: 1,
+      activation: { type: "action", value: 1 }, range: { value: "5", units: "ft" },
+      target: { affects: { type: "creature", count: "1" } }, duration: { value: "1", units: "round" },
+      activities: {
+        dnd5eactivity000: damage("dnd5eactivity000", "Invented Charge", 1, [{ _id: "OgjPuMVhMBzVcwR9" }]),
+        B6jKoGyDvVXnNnLF: damage("B6jKoGyDvVXnNnLF", "Invented Extra", 0, [])
+      }
+    },
+    effects: [{ _id: "OgjPuMVhMBzVcwR9", name: "Invented Energy", img: "icons/svg/aura.svg", transfer: false, disabled: false,
+      duration: { value: 1, units: "turns" } }],
+    flags: { [MODULE_ID]: { lentFrom: "scenario:degats-au-deplacement:damage" } }
   };
 }
 
@@ -230,6 +257,63 @@ export default {
       ctx.expect((await marks()).length === 1, "the target carries the charge (placed for the spell, not for the weapon)");
       const cards = await step();
       ctx.expect(cards.length === 1 && /^1d8/.test(formulas(cards)), `one willing square: 1d8 thunder (${formulas(cards)})`);
+      ctx.expect((await marks()).length === 0, "the charge ended");
+    });
+
+    await part("damage shape (#520): no damage at the cast, the held weapon attacks, 1d8 more on the hit, 2d8 on the willing step", async () => {
+      await setLevel(5);
+      for ( let i = 0; (i < 3) && ((await current()) !== caster.id); i++ ) { await ctx.call("previous-turn", { combatId: ctx.ownCombat }); await pause(1200); }
+      // Only one item under the identifier at a time: whatever an earlier part left goes away.
+      const own = (await ctx.call("get-actor", { actorId: caster.actorId })).items ?? [];
+      for ( const i of own.filter(x => String(x.flags?.[MODULE_ID]?.lentFrom ?? "").startsWith("scenario:degats-au-deplacement")) ) {
+        await ctx.call("remove-embedded-item", { documentType: "Actor", id: caster.actorId, itemId: i._id }).catch(() => {});
+      }
+      const lent = await ctx.call("upsert-actor-item", { actorId: caster.actorId, itemData: damageShaped(),
+        match: { path: `flags.${MODULE_ID}.lentFrom`, value: "scenario:degats-au-deplacement:damage" } });
+      const castId = lent.itemId ?? lent.id;
+      ctx.restore(() => ctx.call("remove-embedded-item", { documentType: "Actor", id: caster.actorId, itemId: castId }).catch(() => {}));
+      const blade = await ctx.call("upsert-actor-item", { actorId: caster.actorId, itemData: {
+        name: "Invented Practice Blade", type: "weapon", img: "icons/svg/sword.svg",
+        system: { equipped: true, type: { value: "simpleM" }, damage: { base: { number: 1, denomination: 4, types: ["piercing"] } }, range: { reach: 5, units: "ft" },
+          activities: { dasMoveDmgWpn001: { _id: "dasMoveDmgWpn001", type: "attack", activation: { type: "action", value: 1 },
+            attack: { type: { value: "melee", classification: "weapon" } }, damage: { includeBase: true, parts: [] } } } },
+        flags: { [MODULE_ID]: { lentFrom: "scenario:degats-au-deplacement:blade" } } },
+        match: { path: `flags.${MODULE_ID}.lentFrom`, value: "scenario:degats-au-deplacement:blade" } });
+      const bladeId = blade.itemId ?? blade.id;
+      ctx.restore(() => ctx.call("remove-embedded-item", { documentType: "Actor", id: caster.actorId, itemId: bladeId }).catch(() => {}));
+      await pause(800);
+      await reset();
+      const hp0 = await ctx.hp(target);
+      const since = await ctx.lastMessageId();
+      await ctx.use({ tokenId: caster.id, itemId: castId, activityId: "dnd5eactivity000", consume: false, targetTokenIds: [target.id],
+        usageConfig: { [MODULE_ID]: { enchantItem: `Actor.${caster.actorId}.Item.${bladeId}` } } });
+      const carried = async () => ((await ctx.call("get-actor", { actorId: caster.actorId })).items ?? []).find(i => i._id === bladeId)?.effects?.length ?? 0;
+      let on = 0;
+      for ( const stop = Date.now() + 20000; !on && (Date.now() < stop); await pause(500) ) on = await carried();
+      if ( !ctx.expect(on > 0, "the held weapon carries the cast") ) return;
+      await pause(2500);
+      const rolled = (await ctx.messagesSince(since)).filter(m => m.type === "damage");
+      ctx.expect(!rolled.length && ((await ctx.hp(target)) === hp0), `the cast rolls no damage and the target loses nothing (${rolled.length} damage card, HP ${hp0} → ${await ctx.hp(target)})`);
+      ctx.expect((await marks()).length === 0, "no charge on the target before the attack");
+      ctx.expect(!(await ctx.effects(target)).some(e => e.name === "Invented Energy"), "the item's own effect is not placed by the use");
+      let hit = null;
+      for ( let i = 0; (i < 4) && !hit; i++ ) {
+        const from = await ctx.lastMessageId();
+        const used = await ctx.use({ tokenId: caster.id, itemId: bladeId, activityType: "attack", consume: false, targetTokenIds: [target.id],
+          usageConfig: { [MODULE_ID]: { cost: "free" } } });
+        const res = used?.usageMessageId ? await ctx.settle(used.usageMessageId, { timeoutMs: 45000 }).catch(() => null) : null;
+        await pause(2500);
+        if ( res?.targets?.some(t => t.hit) ) hit = (await ctx.messagesSince(from)).filter(m => m.type === "damage");
+        if ( !hit && !(await carried()) ) break;   // a miss drops the cast too: one try only
+      }
+      if ( !ctx.expect(!!hit, "the weapon's attack hits") ) return;
+      const bonuses = hit.flatMap(m => m.flags?.[MODULE_ID]?.bonuses ?? []);
+      ctx.expect(bonuses.some(b => (b.damageType === "thunder") && /^1d8$/.test(String(b.formula))),
+        `level 5: the hit carries 1d8 thunder (${JSON.stringify(bonuses.map(b => `${b.formula} ${b.damageType}`))}; rolls ${formulas(hit)})`);
+      ctx.expect((await carried()) === 0, "the cast is gone from the weapon after its attack");
+      ctx.expect((await marks()).length === 1, "the target carries the charge");
+      const cards = await step();
+      ctx.expect(cards.length === 1 && /^2d8/.test(formulas(cards)), `one willing square: 2d8 thunder at level 5 (${formulas(cards)})`);
       ctx.expect((await marks()).length === 0, "the charge ended");
     });
 

@@ -4,11 +4,14 @@
  * the identifier is the dnd5e one (`formatIdentifier` of the English name), and no activity or effect id is cited, so the same
  * rule holds for an imported or homebrew copy that carries the identifier (or reaches it through an alias, §579).
  *
- * The spell may come in two shapes, both handled:
+ * The spell may come in three shapes, all handled:
  *  - an `enchant` activity on the caster's own weapon (the shape of True Strike 2024): `enchantTarget` + `oneAttack` offer the
  *    attack at once and drop the enchantment after it; the spell's `hit` declarations hold for the weapon it enchanted
  *    (`outcomeSourcesOf`, adapter/engine/usage.mjs);
  *  - an `attack` activity of the spell itself (a conversion from text): its `hit` declarations hold as for any item.
+ *  - `damage` activities only, neither of the two above (the premium module's own item, issue #520): the held melee weapon is chosen,
+ *    carries a bare enchantment of the spell and is handled as in the first shape; the activity's own dice are not rolled
+ *    (core/spells/weapon-cast.mjs).
  *
  * Data fixes (Core#63), for the official premium module `dnd-tashas-cauldron` (read on 4.0.0, checked again on 4.1.1): values of
  * its items and spells that differ from the book, corrected by identifier (`dataFixes`, core/content/data-fixes.mjs). Every fix names the

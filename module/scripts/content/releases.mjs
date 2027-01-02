@@ -30,6 +30,34 @@ const PHB = "dnd-players-handbook";
 
 export const RELEASES = Object.freeze([
   {
+    // DRAFT, written before the release on 4c32c05b: add here what is merged later. `tested`: NO full bench pass on this code yet. Each change was
+    // played with its own scenarios and their neighbours, on these versions of Foundry, dnd5e and the books; the neighbours' versions are
+    // those of 0.311.0. Update this comment and `tested` after the pre-release pass.
+    // Screenshots still missing for both features.
+    version: "0.312.0",
+    features: [{ id: "zoneSurSoi", refs: ["#532", "#555"] }, { id: "distanceTeleport", refs: ["#548", "#554"] }],
+    fixes: [
+      "manteleurPartage", { id: "declencheurPortee", refs: ["#540"] }, "chuteSansReaction", { id: "teleportMur", refs: ["#544"] },
+      { id: "volBordSol", refs: ["#547"] }, { id: "reponsesAttendues", refs: ["#494"] }, { id: "modeNormal", refs: ["#535", "#536"] },
+      { id: "offreSousEffet", refs: ["#541"] }
+    ],
+    changes: ["cleDegatsPartages"],
+    names: { fixed: { spells: 2, features: 1, creatures: 2 } },
+    tested: {
+      foundry: "14.371",
+      system: "6.1.2",
+      books: {
+        [PHB]: "3.0.0", "dnd-monster-manual": "1.4.0", "dnd-dungeon-masters-guide": "3.0.0", "dnd-ravenloft-horrors-within": "2.0.0",
+        "dnd-heroes-borderlands": "1.1.0", "dnd-heroes-faerun": "2.1.1"
+      },
+      modules: {
+        "darsh-dnd-ui": "0.47.0", "darsh-loot": "0.29.2", "dnd5e-lumiere": "0.17.0", "darsh-animations": "0.22.0", "darsh-homebrew": "0.7.0"
+      }
+    },
+    risks: [{ id: "attenteReponses" }],
+    checks: []
+  },
+  {
     // `tested`: no single full bench pass on this code, two passes that cover the suite. Pre-release pass of 2026-12-31 on 669cb41a, three benches (resume-2026-12-31-20-01-nuit.md):
     // 619 scenarios of the suite's 1001 played, 606 held at first try, 6 at the second, 5 failed, 2 not applicable; the other 382 were not
     // played on it. Of the 5, four were the scenarios' own faults (1c31e49b, ba88d397) and one a real bug, fixed in 8cccfa4b: 21 mouse

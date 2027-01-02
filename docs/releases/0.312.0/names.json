@@ -1,0 +1,19 @@
+{
+  "added": {},
+  "fixed": {
+    "spells": {
+      "dnd-players-handbook": ["Dimension Door", "Misty Step"]
+    },
+    "features": {
+      "dnd-players-handbook": ["Portent"]
+    },
+    "creatures": {
+      "dnd-players-handbook": {
+        "Fey Steed": ["Fey Step"]
+      },
+      "dnd-monster-manual": {
+        "Cloaker": ["Attach"]
+      }
+    }
+  }
+}

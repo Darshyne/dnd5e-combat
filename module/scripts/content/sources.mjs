@@ -386,7 +386,29 @@ export const SOURCE_IDENTIFIERS = Object.freeze({
   cWEx0aUNtgAiphWk: "xmm-warrior-commander-greatsword",
   "mmWillowisp00000.mmVanish00000000": "xmm-will-o-wisp-vanish",
   "mmWorg0000000000.mmBite0000000000": "xmm-worg-bite",
-  "mmYeti0000000000.mmFearOfFire0000": "xmm-yeti-fear-of-fire"
+  "mmYeti0000000000.mmFearOfFire0000": "xmm-yeti-fear-of-fire",
+  // Eberron: Forge of the Artificer (`dnd-forge-artificer` 2.0.0, pack `actors`): features of its creatures. Their items carry an
+  // identifier several creatures or a Player's Handbook rule share, or none; each is bound to an identifier of its own (content/forge-of-the-artificer.mjs).
+  jr6TkHSsoKgb5G31: "efa-cannith-artificer-battering-mace",
+  kejJnh4eA9NUFFVd: "efa-daask-bruiser-smackback",
+  Y4Nr1fWPuaomtwSw: "efa-dreaming-dark-infiltrator-mind-curse",
+  rF24KBaObYUYHrXR: "efa-dreaming-dark-mindkiller-primal-fear",
+  h4PpieYYQErpsC9S: "efa-emerald-claw-commander-flail",
+  ukpJitjhpfxQc6Yb: "efa-emerald-claw-knight-flail",
+  FbsMcR48cEN40KB5: "efa-kundarak-warden-arcane-whip",
+  Rha7Aaoc8aTqUXEX: "efa-lyrandar-scion-thunderbolt",
+  EvhGH1ScD1fYVTrq: "efa-medani-inquisitive-crooked-staff",
+  iBdt405I7XLGhuLy: "efa-medani-inquisitive-inquisitive-eye",
+  V96NNhQ5MqRt2mcX: "efa-medani-inquisitive-spontaneous-barrier",
+  b5zpTgAy7494LDeW: "efa-orien-enforcer-lightning-cage",
+  WoHnqFrL9QuOcKAM: "efa-sentinel-marshal-longsword",
+  VpFbHvLUlFrZ6nqN: "efa-sivis-scribe-words-of-reason",
+  "efaSteelDefender.KBYgxiZh6rWCyrhh": "efa-steel-defender-deflect-attack",
+  SNtQY1dNTtNEURuq: "efa-tarkanan-marauder-aberrant-strike",
+  M2fIEIcFCTNU8JJr: "efa-tharashk-hunter-mark-of-tharashk",
+  "1UWcQihgGEWHVBuV": "efa-vadalis-heir-lunar-wisp",
+  auSo2QetyWkCGUCR: "efa-vadalis-heir-spur-beast",
+  "5huhvUyRZjuxb0LC": "efa-vulkoori-venom-priest-intensify-poison"
 });
 
 /**
